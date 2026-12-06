@@ -2281,8 +2281,29 @@ def Style_polist_Search1208(request, orderfield='style_text'):
     ).order_by(orderfield)
 
 
-    # 2. 篩選
-    f = Style_polistFilter(request.GET, queryset=base_qs)
+    # 2. 此頁列出的篩選器使用重複參數支援多選；其他頁面仍沿用原 FilterSet。
+    multi_filter_fields = {
+        "bulk_text": "bulk_text",
+        "customer_text": "customer_text",
+        "sea_text": "sea_text",
+        "planfty_text": "planfty_text",
+        "prodtype_text": "prodtype_text",
+        "buy_text": "buy_text",
+        "crdmon_text": "crdmon_text",
+    }
+    selected_filters = {
+        parameter: [value for value in request.GET.getlist(parameter) if value]
+        for parameter in multi_filter_fields
+    }
+    filter_data = request.GET.copy()
+    for parameter in multi_filter_fields:
+        filter_data.pop(parameter, None)
+    f = Style_polistFilter(filter_data, queryset=base_qs)
+    filtered_qs = f.qs
+    for parameter, field_name in multi_filter_fields.items():
+        selected_values = selected_filters[parameter]
+        if selected_values:
+            filtered_qs = filtered_qs.filter(**{f"{field_name}__in": selected_values})
 
     # 3. 大幅優化：計算全站總計 (避免直接對已群組的 QS 再次 Aggregate)
     # 直接使用原始過濾結果進行基本的 SUM
@@ -2290,9 +2311,9 @@ def Style_polist_Search1208(request, orderfield='style_text'):
     #     total_qty=Sum('poqty_int'),
     #     total_fob=Sum('amt_dec')
     # )
-    sum_result = f.qs.order_by().aggregate(total_qty=Sum('QTY'), total_fob=Sum('FOB'))
+    sum_result = filtered_qs.order_by().aggregate(total_qty=Sum('QTY'), total_fob=Sum('FOB'))
     # 4. 分頁處理
-    paginator = Paginator(f.qs, 30)
+    paginator = Paginator(filtered_qs, 30)
     page = request.GET.get('page', 1)
     try:
         page_obj = paginator.page(page)
@@ -2345,6 +2366,23 @@ def Style_polist_Search1208(request, orderfield='style_text'):
     styleid = [item['styleid'] for item in page_list]
     styleid_json = json.dumps(styleid, cls=DjangoJSONEncoder)
 
+    selected_filter_display = {}
+    for parameter, selected_values in selected_filters.items():
+        labels = {
+            str(value): str(label)
+            for value, label in f.form.fields[parameter].choices
+            if value
+        }
+        selected_labels = [
+            labels[value] for value in selected_values if value in labels
+        ]
+        selected_filter_display[parameter] = (
+            selected_labels[0]
+            if len(selected_labels) == 1
+            else f"已選 {len(selected_labels)} 個"
+            if selected_labels
+            else "全部"
+        )
     # 7. 移除 context 中的 'list': f.qs 阻斷潛在的全表載入問題
     context = {
         'page_obj': page_obj,
@@ -2354,7 +2392,9 @@ def Style_polist_Search1208(request, orderfield='style_text'):
         'pages': pages,
         'jsonid': styleid_json,
         'fobqty': fobqty,
-        'sum_result': sum_result
+        'sum_result': sum_result,
+        'selected_filters': selected_filters,
+        'selected_filter_display': selected_filter_display,
     }
 
     return render(request, 'Style_polist_Search1208.html', context)
