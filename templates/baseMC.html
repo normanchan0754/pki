@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+{% load static %}
+{% load core_tags_filters %}
+{#{% load django_tables2 %}#}
+<html lang="en">
+<head>
+    <!-- 必须的 meta 标签 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {# jquery #}
+    <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
+    <script src="{% static 'js/luxon.min.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <link href="{% static 'js/bootstrap-table/dist/bootstrap-table.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet"
+          href="{% static 'js/bootstrap-table/dist/extensions/sticky-header/bootstrap-table-sticky-header.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'js/bootstrap-table/dist/extensions/fixed-columns/bootstrap-table-fixed-columns.css' %}">
+    <link rel="stylesheet" href="{% static 'css/font-awesome/css/all.css' %}">
+    <script type="text/javascript" src="{% static 'js/loader.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'css/flatpickr.min.css' %}">
+    <script src="{% static 'js/flatpickr.js' %}"></script>
+    <style>
+        .dropdown-submenu {
+            position: relative;
+        }
+
+        .dropdown-submenu .dropdown-menu {
+            top: 0;
+            left: 100%;
+            margin-top: -1px;
+        }
+    </style>
+
+    <title>越南寶仁</title>
+    <style>
+        .flex-scroll-x {
+            overflow-x: auto;
+            white-space: nowrap;
+            flex-wrap: nowrap;
+        }
+
+        .sortCls {
+            cursor: pointer;
+        }
+    </style>
+
+</head>
+<body>
+<div class="container mx-auto col-lg-12">
+    <main>
+        <div class="nav-scroller bg-body shadow-sm">
+            <nav class="nav nav-tabs">
+                <ul class="nav">
+                    <li>
+                        <a class="fa fa-home nav-link" href="{% url 'pkiapp:index' %}">HOME</a>
+                    </li>
+                    <li>
+                        <a class="nav-link" href="{% url 'pkiapp:mcpocketcapacity' %}">需求</a>
+                    </li>
+                    <li>
+                        <a class="nav-link" href="{% url 'pkiapp:mcpo_master_list' typetext='MAY TUI' %}">排單开袋机</a>
+                    </li>
+                    <li>
+                        <a class="nav-link" href="{% url 'pkiapp:mcplan' typetext='MAY TUI' %}">已排</a>
+                    </li>
+                    <li>
+                        <a class="nav-link" href="{% url 'pkiapp:mcplanlist' %}">機器</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% block content %}
+            {# 显示内容#}
+        {% endblock %}
+    </main>
+</div>
+
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/bootstrap-table.min.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/export/bootstrap-table-export.min.js' %}"></script>
+<script src="{% static 'js/tableExport/tableExport.min.js' %}"></script>
+<script src="{% static 'js/tableExport/jspdf.min.js' %}"></script>
+<script src="{% static 'js/tableExport/jspdf.plugin.autotable.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/editable/bootstrap-table-editable.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/filter-control/bootstrap-table-filter-control.min.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/toolbar/bootstrap-table-toolbar.min.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/sticky-header/bootstrap-table-sticky-header.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/fixed-columns/bootstrap-table-fixed-columns.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/key-events/bootstrap-table-key-events.min.js' %}"></script>
+
+<script>
+    $(document).ready(function () {
+        $('.dropdown-submenu a.test').on("click", function (e) {
+            $(this).next('ul').toggle();
+            e.stopPropagation();
+            e.preventDefault();
+        });
+    });
+</script>
+</body>
+</html>
+
+
+
+

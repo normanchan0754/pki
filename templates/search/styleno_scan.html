@@ -1,0 +1,3346 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1"
+    >
+
+    <title>Model Scanner</title>
+
+    <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+            rel="stylesheet"
+    >
+
+    <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/bootstrap-table.min.css"
+            rel="stylesheet"
+    >
+
+    <style>
+        body {
+            background: #f5f5f5;
+        }
+
+
+        .scanner-container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+
+        /* =========================
+           Camera Fullscreen
+           ========================= */
+
+        #cameraArea {
+            position: fixed;
+
+            inset: 0;
+
+            width: 100vw;
+            height: 100vh;
+
+            z-index: 9999;
+
+            background: #000;
+
+            overflow: hidden;
+        }
+
+
+        .camera-view {
+            position: relative;
+
+            width: 100%;
+            height: 100%;
+
+            overflow: hidden;
+
+            background: #000;
+
+            z-index: 1;
+        }
+
+        #video {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+
+        /* =========================
+           Camera Close
+           ========================= */
+
+        #cameraCloseBtn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 20;
+            width: 44px;
+            height: 44px;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.55);
+            color: #fff;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+
+        /* =========================
+           Scan Frame
+           ========================= */
+
+        .scan-frame {
+            position: absolute;
+            left: 10%;
+            top: 35%;
+            width: 80%;
+            height: 30%;
+            border: 2px solid #00ff66;
+            box-sizing: border-box;
+            pointer-events: auto;
+            touch-action: none;
+            cursor: move;
+            z-index: 5;
+        }
+
+
+        /* =========================
+           Scan Frame Corners
+           ========================= */
+
+        .scan-frame .corner {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            border-color: #00ff66;
+            border-style: solid;
+        }
+
+
+        .scan-frame .tl {
+            left: -2px;
+            top: -2px;
+            border-width: 4px 0 0 4px;
+        }
+
+
+        .scan-frame .tr {
+            right: -2px;
+            top: -2px;
+
+            border-width: 4px 4px 0 0;
+        }
+
+
+        .scan-frame .bl {
+            left: -2px;
+            bottom: -2px;
+            border-width: 0 0 4px 4px;
+        }
+
+
+        .scan-frame .br {
+            right: -2px;
+            bottom: -2px;
+
+            border-width: 0 4px 4px 0;
+        }
+
+
+        /* =========================
+           Scan Hint
+           ========================= */
+
+        .scan-hint {
+            position: absolute;
+
+            bottom: -35px;
+            left: 50%;
+
+            transform: translateX(-50%);
+
+            color: white;
+
+            background: rgba(0, 0, 0, .55);
+
+            padding: 5px 12px;
+
+            border-radius: 5px;
+
+            font-size: 14px;
+
+            white-space: nowrap;
+        }
+
+
+        /* =========================
+           Camera Buttons
+           ========================= */
+
+        .camera-buttons {
+            position: fixed;
+
+            left: 0;
+            right: 0;
+
+            bottom: calc(
+                    20px + env(safe-area-inset-bottom)
+            );
+
+            z-index: 10001;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            gap: 20px;
+
+            padding: 10px;
+        }
+
+        .camera-buttons button {
+            display: inline-flex;
+
+            align-items: center;
+            justify-content: center;
+
+            min-width: 120px;
+            min-height: 48px;
+
+            padding: 12px 22px;
+
+            border-radius: 50px;
+
+            font-size: 16px;
+
+            pointer-events: auto;
+        }
+
+
+        #albumBtn,
+        #takePhotoBtn {
+            border-radius: 50px;
+
+            padding: 12px 22px;
+        }
+
+
+        /* =========================
+           Photo Area
+           ========================= */
+
+        #photoArea {
+            display: none;
+
+            position: relative;
+
+            inset: 0;
+
+            width: 100vw;
+            height: 100vh;
+
+            z-index: 9998;
+
+            background: #000;
+
+            overflow: hidden;
+        }
+
+
+        #photo {
+            width: 100%;
+            height: 100%;
+
+            display: block;
+
+            object-fit: contain;
+        }
+
+
+        /* =========================
+           OCR
+           ========================= */
+
+        #ocrBoxes {
+            position: absolute;
+
+            inset: 0;
+        }
+
+
+        .ocr-box {
+            position: absolute;
+
+            border: 3px solid red;
+
+            background: rgba(255, 255, 0, .12);
+
+            cursor: pointer;
+
+            box-sizing: border-box;
+        }
+
+
+        .ocr-box:hover {
+            border-color: lime;
+
+            background: rgba(0, 255, 0, .25);
+        }
+
+
+        .ocr-box.selected {
+            border-color: lime;
+
+            background: rgba(0, 255, 0, .35);
+        }
+
+
+        .ocr-label {
+            display: none;
+
+            position: absolute;
+            left: 50%;
+            top: -35px;
+            transform: translateX(-50%);
+
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+
+            padding: 4px 10px;
+
+            font-size: 15px;
+            line-height: 20px;
+
+            white-space: nowrap;
+            border-radius: 4px;
+
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .ocr-box:hover .ocr-label {
+            display: block;
+        }
+
+        .ocr-box.selected .ocr-label {
+            display: block;
+        }
+
+
+        .selected .ocr-label {
+            background: green;
+        }
+
+
+        /* =========================
+           Other
+           ========================= */
+
+        .scan-button {
+            min-width: 150px;
+
+            font-size: 18px;
+        }
+
+
+        #progressArea {
+            display: none;
+        }
+
+
+        #resultMessage {
+            min-height: 30px;
+        }
+
+        #progressArea {
+            display: none;
+            position: absolute;
+            z-index: 100;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            max-width: 500px;
+            padding: 18px 20px;
+            background: rgba(0, 0, 0, 0.75);
+            border-radius: 12px;
+            color: white;
+        }
+
+        #progressArea .progress {
+            height: 10px;
+        }
+
+        #ocrMessage {
+            color: white !important;
+            font-size: 16px;
+        }
+
+        /* =========================
+           Model Info Panel
+           ========================= */
+
+        #modelInfoPanel {
+            position: fixed;
+
+            left: 0;
+            right: 0;
+            bottom: 0;
+
+            z-index: 10000;
+
+            background: white;
+
+            border-radius: 18px 18px 0 0;
+
+            box-shadow: 0 -5px 25px rgba(0, 0, 0, .25);
+
+            padding: 20px;
+
+            max-height: 75vh;
+
+            overflow-y: auto;
+
+            transform: translateY(100%);
+
+            transition: transform .25s ease;
+
+            display: none;
+        }
+
+        #modelInfoPanel.show {
+            display: block;
+            transform: translateY(0);
+        }
+
+        #closeModelInfo {
+            position: absolute;
+
+            right: 15px;
+            top: 12px;
+
+            width: 36px;
+            height: 36px;
+
+            border: 0;
+            border-radius: 50%;
+
+            background: #eee;
+
+            font-size: 20px;
+
+            z-index: 2;
+        }
+
+        .model-info-title {
+            font-size: 24px;
+            font-weight: bold;
+
+            padding-right: 45px;
+        }
+
+        .model-info-image {
+            margin-top: 15px;
+
+            text-align: center;
+        }
+
+        .model-info-image img {
+            max-width: 100%;
+            max-height: 280px;
+
+            object-fit: contain;
+
+            border-radius: 8px;
+        }
+
+        .model-info-body {
+            margin-top: 15px;
+
+            font-size: 16px;
+        }
+
+        .model-info-row {
+            display: flex;
+
+            padding: 8px 0;
+
+            border-bottom: 1px solid #eee;
+        }
+
+        .model-info-label {
+            width: 120px;
+
+            font-weight: bold;
+
+            color: #666;
+        }
+
+        .model-info-value {
+            flex: 1;
+        }
+
+        .camera-close,
+        .result-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            z-index: 100;
+
+            width: 44px;
+            height: 44px;
+
+            border: none;
+            border-radius: 50%;
+
+            background: rgba(0, 0, 0, .6);
+            color: white;
+
+            font-size: 24px;
+            line-height: 44px;
+
+            cursor: pointer;
+        }
+    </style>
+
+
+</head>
+
+
+<body>
+
+
+<div class="container-fluid p-0">
+
+    <!-- =========================
+         Camera
+         ========================= -->
+
+    <div id="cameraArea">
+
+        <!-- 關閉相機 -->
+        <button
+                id="closeCameraBtn"
+                type="button"
+                class="camera-close"
+        >
+            ✕
+        </button>
+
+
+        <div class="camera-view">
+
+            <video
+                    id="video"
+                    autoplay
+                    playsinline
+                    muted
+            ></video>
+
+
+            <!-- 掃描框 -->
+            <div
+                    id="scanFrame"
+                    class="scan-frame"
+            >
+
+                <div class="corner tl"></div>
+                <div class="corner tr"></div>
+                <div class="corner bl"></div>
+                <div class="corner br"></div>
+
+                <div class="scan-hint">
+                    將型號放入框內
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- 相機底部按鈕 -->
+
+        <div class="camera-buttons">
+
+            <button
+                    id="albumBtn"
+                    type="button"
+                    class="btn btn-secondary"
+            >
+                🖼 相冊
+            </button>
+
+
+            <button
+                    id="takePhotoBtn"
+                    type="button"
+                    class="btn btn-success"
+            >
+                📸 拍照
+            </button>
+
+
+            <input
+                    type="file"
+                    id="albumInput"
+                    accept="image/*"
+                    style="display:none"
+            >
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================
+         Photo Preview
+         ========================= -->
+
+    <div id="photoArea">
+        <button
+                id="closeResultBtn"
+                type="button"
+                class="result-close"
+        >
+            ✕
+        </button>
+        <img
+                id="photo"
+                alt="Captured image"
+        >
+
+        <div id="ocrBoxes"></div>
+        <div id="progressArea">
+
+            <div class="progress">
+
+                <div
+                        id="ocrProgress"
+                        class="progress-bar progress-bar-striped progress-bar-animated"
+                        style="width:0%"
+                >
+                    0%
+                </div>
+
+            </div>
+
+            <div
+                    id="ocrMessage"
+                    class="text-center mt-2"
+            >
+                🔍 正在分析照片，請稍候...
+            </div>
+
+        </div>
+
+        <!-- 照片底部操作 -->
+
+        <div class="photo-buttons">
+
+            <button
+                    id="retakeBtn"
+                    type="button"
+                    class="btn btn-secondary"
+            >
+                🔄 重拍
+            </button>
+
+
+            <button
+                    id="scanResultBtn"
+                    type="button"
+                    class="btn btn-primary"
+            >
+                🔍 掃描結果
+            </button>
+
+        </div>
+
+    </div>
+    <!-- Model Info Panel -->
+    <div id="modelInfoPanel">
+
+        <button
+                id="closeModelInfo"
+                type="button"
+        >
+            ✕
+        </button>
+
+        <div class="model-info-header">
+            <div
+                    id="modelInfoTitle"
+                    class="model-info-title"
+            >
+                型號
+            </div>
+        </div>
+
+        <div
+                id="modelInfoImage"
+                class="model-info-image"
+        >
+        </div>
+
+        <div
+                id="modelInfoBody"
+                class="model-info-body"
+        >
+        </div>
+
+    </div>
+
+    <!-- =========================
+         Canvas
+         ========================= -->
+
+    <canvas
+            id="canvas"
+            style="display:none"
+    ></canvas>
+
+
+    <!-- =========================
+         OCR Result
+         ========================= -->
+
+    <div
+            id="resultArea"
+            style="display:none"
+    >
+
+
+        <!-- =========================
+             OCR / Style Candidates
+             ========================= -->
+
+        <div
+                id="styleCandidates"
+                class="mt-3"
+                style="display:none"
+        >
+
+            <div class="fw-bold mb-2">
+                🔍 識別結果
+            </div>
+
+
+            <div
+                    id="styleCandidateList"
+                    class="list-group"
+            ></div>
+
+        </div>
+
+
+        <!-- =========================
+             Search
+             ========================= -->
+
+        <div class="mt-3">
+
+            <label class="form-label">
+
+                <strong>
+                    型號
+                </strong>
+
+            </label>
+
+
+            <div class="input-group">
+
+                <input
+                        id="searchInput"
+                        class="form-control form-control-lg"
+                        placeholder="點擊照片中的型號"
+                >
+
+
+                <button
+                        id="searchBtn"
+                        class="btn btn-primary"
+                >
+                    🔍 搜尋
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <div
+                id="resultMessage"
+                class="text-muted mt-2"
+        ></div>
+
+
+        <!-- =========================
+             Search Result
+             ========================= -->
+
+        <div class="card shadow-sm mt-3">
+
+            <div class="card-header">
+
+                <strong>
+                    📊 Search Result
+                </strong>
+
+            </div>
+
+
+            <div class="card-body p-0">
+
+                <table
+                        id="resultTable"
+                        class="table"
+                ></table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/bootstrap-table.min.js"></script>
+
+
+<script>
+    console.log("URL =", location.href);
+    console.log("protocol =", location.protocol);
+    console.log("secure =", window.isSecureContext);
+    console.log("mediaDevices =", navigator.mediaDevices);
+
+
+    /* =========================================================
+       Global
+    ========================================================= */
+
+    let stream = null;
+
+    let originalImage = null;
+
+    let ocrResults = [];
+
+    let processingCanvas = document.createElement("canvas");
+
+
+    /* =========================================================
+       Elements
+    ========================================================= */
+
+    const video =
+        document.getElementById("video");
+
+    const canvas =
+        document.getElementById("canvas");
+
+    const photo =
+        document.getElementById("photo");
+
+    const cameraArea =
+        document.getElementById("cameraArea");
+
+    const photoArea =
+        document.getElementById("photoArea");
+
+    const ocrBoxes =
+        document.getElementById("ocrBoxes");
+
+
+    const takePhotoBtn =
+        document.getElementById("takePhotoBtn");
+
+    const retakeBtn =
+        document.getElementById("retakeBtn");
+
+    const albumBtn =
+        document.getElementById("albumBtn");
+
+    const albumInput =
+        document.getElementById("albumInput");
+
+    const scanResultBtn =
+        document.getElementById("scanResultBtn");
+
+    const closeCameraBtn =
+        document.getElementById("closeCameraBtn");
+
+    const progressArea =
+        document.getElementById("progressArea");
+
+    const ocrProgress =
+        document.getElementById("ocrProgress");
+
+    const ocrMessage =
+        document.getElementById("ocrMessage");
+
+    const searchInput =
+        document.getElementById("searchInput");
+
+    const searchBtn =
+        document.getElementById("searchBtn");
+
+    const resultMessage =
+        document.getElementById("resultMessage");
+
+    const scanFrame =
+        document.getElementById("scanFrame");
+    const modelInfoPanel =
+        document.getElementById(
+            "modelInfoPanel"
+        );
+
+    const modelInfoTitle =
+        document.getElementById(
+            "modelInfoTitle"
+        );
+
+    const modelInfoImage =
+        document.getElementById(
+            "modelInfoImage"
+        );
+
+    const modelInfoBody =
+        document.getElementById(
+            "modelInfoBody"
+        );
+
+    const closeModelInfo =
+        document.getElementById(
+            "closeModelInfo"
+        );
+    let draggingFrame = false;
+    let frameStartX = 0;
+    let frameStartY = 0;
+    let frameStartLeft = 0;
+    let frameStartTop = 0;
+
+
+    closeCameraBtn.addEventListener(
+        "click",
+        function () {
+
+            stopCamera();
+
+            cameraArea.style.display = "none";
+
+            photoArea.style.display = "none";
+
+            document.body.style.overflow = "";
+
+            if (window.history.length > 1) {
+                window.history.back();
+            }
+
+        }
+    );
+
+    closeResultBtn.addEventListener(
+        "click",
+        async function () {
+
+            photoArea.style.display = "none";
+
+            ocrBoxes.innerHTML = "";
+
+            ocrResults = [];
+
+            searchInput.value = "";
+
+            resultMessage.innerText = "";
+
+            retakeBtn.style.display = "none";
+
+            cameraArea.style.display = "block";
+
+            await startCamera();
+        }
+    );
+    closeModelInfo.addEventListener(
+        "click",
+        function () {
+
+            modelInfoPanel.classList.remove(
+                "show"
+            );
+
+        }
+    );
+    scanFrame.addEventListener(
+        "pointerdown",
+        function (e) {
+
+            draggingFrame = true;
+
+            scanFrame.setPointerCapture(
+                e.pointerId
+            );
+
+            frameStartX = e.clientX;
+            frameStartY = e.clientY;
+
+            frameStartLeft =
+                scanFrame.offsetLeft;
+
+            frameStartTop =
+                scanFrame.offsetTop;
+        }
+    );
+
+
+    scanFrame.addEventListener(
+        "pointermove",
+        function (e) {
+
+            if (!draggingFrame) {
+                return;
+            }
+
+            const dx =
+                e.clientX - frameStartX;
+
+            const dy =
+                e.clientY - frameStartY;
+
+            const parent =
+                scanFrame.parentElement;
+
+            let left =
+                frameStartLeft + dx;
+
+            let top =
+                frameStartTop + dy;
+
+            left = Math.max(
+                0,
+                Math.min(
+                    left,
+                    parent.clientWidth -
+                    scanFrame.offsetWidth
+                )
+            );
+
+            top = Math.max(
+                0,
+                Math.min(
+                    top,
+                    parent.clientHeight -
+                    scanFrame.offsetHeight
+                )
+            );
+
+            scanFrame.style.left =
+                `${left}px`;
+
+            scanFrame.style.top =
+                `${top}px`;
+        }
+    );
+
+    scanFrame.addEventListener(
+        "pointerup",
+        function (e) {
+
+            draggingFrame = false;
+
+            scanFrame.releasePointerCapture(
+                e.pointerId
+            );
+        }
+    );
+
+    scanFrame.addEventListener(
+        "pointercancel",
+        function () {
+
+            draggingFrame = false;
+        }
+    );
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        async function () {
+
+            await startCamera();
+
+        }
+    );
+    albumBtn.addEventListener(
+        "click",
+        function () {
+
+            albumInput.click();
+
+        }
+    );
+    albumInput.addEventListener(
+        "change",
+        function () {
+
+            const file =
+                albumInput.files[0];
+
+            if (!file) {
+                return;
+            }
+
+            processAlbumImage(file);
+
+            /*
+             * 讓同一張照片可以再次選
+             */
+            albumInput.value = "";
+
+        }
+    );
+    /* =========================================================
+       Bootstrap Table
+    ========================================================= */
+
+    $("#resultTable").bootstrapTable({
+
+        columns: [
+
+            {
+                field: "style",
+                title: "Style"
+            },
+
+            {
+                field: "po",
+                title: "PO"
+            },
+
+            {
+                field: "qty",
+                title: "Qty"
+            }
+
+        ],
+
+        data: [],
+
+        pagination: true,
+
+        pageSize: 20
+
+    });
+
+
+    /* =========================================================
+       Start Camera
+    ========================================================= */
+    async function startCamera() {
+
+        try {
+
+            if (!window.isSecureContext) {
+                throw new Error(
+                    "NOT_SECURE_CONTEXT"
+                );
+            }
+
+            if (!navigator.mediaDevices) {
+                throw new Error(
+                    "MEDIA_DEVICES_NOT_AVAILABLE"
+                );
+            }
+
+
+            stream =
+                await navigator.mediaDevices.getUserMedia({
+
+                    video: {
+
+                        facingMode: {
+                            ideal: "environment"
+                        },
+
+                        width: {
+                            ideal: 1920
+                        },
+
+                        height: {
+                            ideal: 1080
+                        }
+
+                    },
+
+                    audio: false
+
+                });
+
+
+            video.srcObject =
+                stream;
+
+
+            await video.play();
+
+
+            takePhotoBtn.style.display =
+                "inline-block";
+
+
+        } catch (error) {
+
+            console.error(
+                "Camera Error:",
+                error
+            );
+
+            alert(
+                "Camera Error\n\n" +
+                error.name +
+                "\n" +
+                error.message
+            );
+
+        }
+    }
+
+
+    /* =========================================================
+       Take Photo
+    ========================================================= */
+
+    takePhotoBtn.addEventListener(
+        "click",
+        takePhoto
+    );
+
+
+    function takePhoto() {
+
+        if (!stream) {
+            return;
+        }
+
+
+        const videoWidth =
+            video.videoWidth;
+
+        const videoHeight =
+            video.videoHeight;
+
+
+        if (
+            !videoWidth ||
+            !videoHeight
+        ) {
+
+            alert(
+                "相機畫面尚未準備完成"
+            );
+
+            return;
+        }
+
+
+        /*
+         * camera-view 的實際顯示尺寸
+         */
+        const videoRect =
+            video.getBoundingClientRect();
+
+
+        /*
+         * scanFrame 在畫面中的位置
+         */
+        const frameRect =
+            document
+                .getElementById("scanFrame")
+                .getBoundingClientRect();
+
+
+        /*
+         * 因為 video 使用 object-fit: cover
+         *
+         * 必須計算實際顯示的影像區域
+         */
+        const videoRatio =
+            videoWidth /
+            videoHeight;
+
+        const displayRatio =
+            videoRect.width /
+            videoRect.height;
+
+
+        let displayWidth;
+        let displayHeight;
+        let offsetX = 0;
+        let offsetY = 0;
+
+
+        if (
+            videoRatio >
+            displayRatio
+        ) {
+
+            /*
+             * 左右被裁切
+             */
+            displayHeight =
+                videoRect.height;
+
+            displayWidth =
+                displayHeight *
+                videoRatio;
+
+            offsetX =
+                (displayWidth -
+                    videoRect.width) / 2;
+
+        } else {
+
+            /*
+             * 上下被裁切
+             */
+            displayWidth =
+                videoRect.width;
+
+            displayHeight =
+                displayWidth /
+                videoRatio;
+
+            offsetY =
+                (displayHeight -
+                    videoRect.height) / 2;
+        }
+
+
+        /*
+         * scanFrame 相對 video
+         */
+        const frameX =
+            frameRect.left -
+            videoRect.left;
+
+        const frameY =
+            frameRect.top -
+            videoRect.top;
+
+
+        /*
+         * 轉換到原始 camera 座標
+         */
+        const scaleX =
+            videoWidth /
+            displayWidth;
+
+        const scaleY =
+            videoHeight /
+            displayHeight;
+
+
+        const sourceX =
+            (frameX +
+                offsetX) *
+            scaleX;
+
+        const sourceY =
+            (frameY +
+                offsetY) *
+            scaleY;
+
+
+        const sourceWidth =
+            frameRect.width *
+            scaleX;
+
+        const sourceHeight =
+            frameRect.height *
+            scaleY;
+
+
+        /*
+         * Canvas
+         */
+        canvas.width =
+            Math.round(
+                sourceWidth
+            );
+
+        canvas.height =
+            Math.round(
+                sourceHeight
+            );
+
+
+        const ctx =
+            canvas.getContext(
+                "2d",
+                {
+                    willReadFrequently: true
+                }
+            );
+
+
+        ctx.drawImage(
+            video,
+
+            sourceX,
+            sourceY,
+
+            sourceWidth,
+            sourceHeight,
+
+            0,
+            0,
+
+            canvas.width,
+            canvas.height
+        );
+
+
+        /*
+         * JPEG
+         */
+        originalImage =
+            canvas.toDataURL(
+                "image/jpeg",
+                0.95
+            );
+
+
+        /*
+         * 顯示拍下來的「框內照片」
+         */
+        photo.onload = function () {
+
+            cameraArea.style.display = "none";
+            photoArea.style.display = "block";
+
+            takePhotoBtn.style.display = "none";
+            retakeBtn.style.display = "inline-block";
+
+            runOCR();
+
+        };
+
+        photo.src = originalImage;
+
+        stopCamera();
+
+    }
+
+    /* =========================================================
+       Stop Camera
+    ========================================================= */
+
+    function stopCamera() {
+
+        if (!stream) {
+            return;
+        }
+
+
+        stream
+            .getTracks()
+            .forEach(track => track.stop());
+
+
+        stream = null;
+
+    }
+
+
+    /* =========================================================
+       Retake
+    ========================================================= */
+
+    retakeBtn.addEventListener(
+        "click",
+        async function () {
+
+            stopCamera();
+
+            ocrResults = [];
+            ocrBoxes.innerHTML = "";
+            searchInput.value = "";
+            resultMessage.innerText = "";
+
+            $("#resultTable").bootstrapTable(
+                "load",
+                []
+            );
+
+            photoArea.style.display = "none";
+            cameraArea.style.display = "block";
+
+            retakeBtn.style.display = "none";
+            takePhotoBtn.style.display = "inline-block";
+
+            await startCamera();
+        }
+    );
+
+    async function resetScanner() {
+
+        stopCamera();
+
+        ocrResults = [];
+
+        ocrBoxes.innerHTML = "";
+
+        searchInput.value = "";
+
+        resultMessage.innerText = "";
+
+        $("#resultTable").bootstrapTable(
+            "load",
+            []
+        );
+
+        document.getElementById(
+            "styleCandidates"
+        ).style.display = "none";
+
+        document.getElementById(
+            "styleCandidateList"
+        ).innerHTML = "";
+
+        photoArea.style.display =
+            "none";
+
+        cameraArea.style.display =
+            "block";
+
+        retakeBtn.style.display =
+            "none";
+
+        takePhotoBtn.style.display =
+            "inline-block";
+
+        await startCamera();
+    }
+
+    /* =========================================================
+       OCR Main
+    ========================================================= */
+
+    async function runOCR() {
+
+        progressArea.style.display = "block";
+        ocrProgress.style.width = "0%";
+        ocrProgress.innerText = "正在分析中...";
+        ocrMessage.innerText =
+            "🔍 正在分析照片，請稍候...";
+        ocrResults = [];
+
+        const original =
+            createOriginalImage();
+
+
+        const gray =
+            createGrayImage();
+
+        const clean =
+            removeTableLines(
+                gray
+            );
+
+
+        const images = [
+
+            {% comment %}            {
+                            name: "原圖",
+                            canvas: original
+                        },
+
+                        {
+                            name: "灰階",
+                            canvas: gray
+                        },{% endcomment %}
+
+            {
+                name: "去表格線",
+                canvas: clean
+            }
+
+        ];
+
+        for (const item of images) {
+
+            ocrMessage.innerText =
+                "正在辨識：" + item.name;
+
+            try {
+
+                const psms = [
+                    11
+                ];
+
+
+                for (
+                    const psm of psms
+                    ) {
+
+
+                    const result =
+                        await recognizeCanvas(
+                            item.canvas,
+                            psm
+                        );
+
+                    collectOCR(
+                        result,
+                        item.canvas
+                    );
+
+                }
+
+
+                console.log(
+                    item.name,
+                    "ocrResults after collect =",
+                    ocrResults
+                );
+
+            } catch (error) {
+
+                console.error(
+                    item.name,
+                    error
+                );
+            }
+        }
+
+        /*
+         * 合併相同文字
+         */
+        ocrResults =
+            mergeOCRResults(
+                ocrResults
+            );
+
+        /*
+         * 排序
+         *
+         * 優先：
+         * 1. hits 多
+         * 2. confidence 高
+         */
+        ocrResults.sort(
+            (a, b) => {
+
+                const scoreA =
+                    modelScore(a);
+
+                const scoreB =
+                    modelScore(b);
+
+                if (scoreB !== scoreA) {
+                    return scoreB - scoreA;
+                }
+
+                return (
+                    a.bbox.y0 -
+                    b.bbox.y0
+                );
+            }
+        );
+
+        drawOCRBoxes();
+
+
+        if (ocrResults.length) {
+
+            resultMessage.innerText =
+                `找到 ${ocrResults.length} 個候選文字，正在匹配型號...`;
+
+
+            try {
+                const matches =
+                    await findStyleCandidatesFromOCR(
+                        ocrResults
+                    );
+                if (
+                    !matches ||
+                    matches.length === 0
+                ) {
+
+                    progressArea.style.display =
+                        "none";
+
+                    alert(
+                        "沒有找到相符的型號，請重新拍照。"
+                    );
+
+                    await resetScanner();
+
+                    return;
+                }
+
+
+            } catch (error) {
+
+                console.error(
+                    "Style Match Error:",
+                    error
+                );
+
+                progressArea.style.display =
+                    "none";
+
+                alert(
+                    "型號匹配失敗，請重新拍照。"
+                );
+
+                await resetScanner();
+
+                return;
+            }
+
+        } else {
+
+            progressArea.style.display =
+                "none";
+
+            alert(
+                "沒有識別到型號，請重新拍照。"
+            );
+
+            await resetScanner();
+
+            return;
+        }
+        progressArea.style.display = "none";
+    }
+
+    function mergeOCRResults(items) {
+
+        const map =
+            new Map();
+
+
+        items.forEach(item => {
+
+            const key =
+                item.text
+                    .replace(/\s/g, "")
+                    .toUpperCase();
+
+
+            if (!key) {
+                return;
+            }
+
+
+            if (!map.has(key)) {
+
+                map.set(
+                    key,
+                    {
+                        ...item,
+                        text: key,
+                        hits: 1
+                    }
+                );
+
+                return;
+            }
+
+
+            const old =
+                map.get(key);
+
+
+            old.hits++;
+
+
+            /*
+             * 保留 confidence 比較高的 bbox
+             */
+            if (
+                item.confidence >
+                old.confidence
+            ) {
+
+                old.confidence =
+                    item.confidence;
+
+                old.bbox =
+                    item.bbox;
+            }
+
+        });
+
+
+        return Array.from(
+            map.values()
+        );
+    }
+
+    function modelScore(item) {
+
+        const text =
+            item.text.toUpperCase();
+
+        let score =
+            item.confidence;
+
+
+        /*
+         * 同一文字被多次 OCR 識別
+         *
+         * 非常重要
+         */
+        if (item.hits) {
+
+            score +=
+                Math.min(
+                    item.hits * 15,
+                    45
+                );
+        }
+
+
+        /*
+         * 英文 + 數字
+         */
+        if (/[A-Z]/.test(text)) {
+            score += 10;
+        }
+
+        if (/[0-9]/.test(text)) {
+            score += 10;
+        }
+
+
+        /*
+         * 常見型號長度
+         */
+        if (
+            text.length >= 6 &&
+            text.length <= 15
+        ) {
+            score += 10;
+        }
+
+
+        return score;
+    }
+
+    /* =========================================================
+       Original Image
+    ========================================================= */
+
+    function createOriginalImage() {
+
+        const scale = 2;
+
+        const canvas =
+            document.createElement("canvas");
+
+        canvas.width =
+            photo.naturalWidth * scale;
+
+        canvas.height =
+            photo.naturalHeight * scale;
+
+        const ctx =
+            canvas.getContext(
+                "2d",
+                {
+                    willReadFrequently: true
+                }
+            );
+
+        ctx.imageSmoothingEnabled = false;
+
+        ctx.drawImage(
+            photo,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        return canvas;
+    }
+
+
+    /* =========================================================
+       Gray Image
+    ========================================================= */
+
+    function createGrayImage() {
+
+        const src =
+            createOriginalImage();
+
+        const canvas =
+            document.createElement("canvas");
+
+        canvas.width =
+            src.width;
+
+        canvas.height =
+            src.height;
+
+        const ctx =
+            canvas.getContext(
+                "2d",
+                {
+                    willReadFrequently: true
+                }
+            );
+
+        ctx.drawImage(
+            src,
+            0,
+            0
+        );
+
+        const imageData =
+            ctx.getImageData(
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+        const data =
+            imageData.data;
+
+
+        for (
+            let i = 0;
+            i < data.length;
+            i += 4
+        ) {
+
+            const gray =
+                0.299 * data[i] +
+                0.587 * data[i + 1] +
+                0.114 * data[i + 2];
+
+
+            /*
+             * 增加對比
+             */
+            const value =
+                Math.max(
+                    0,
+                    Math.min(
+                        255,
+                        (gray - 128) * 1.8 + 128
+                    )
+                );
+
+
+            data[i] =
+                value;
+
+            data[i + 1] =
+                value;
+
+            data[i + 2] =
+                value;
+
+        }
+
+
+        ctx.putImageData(
+            imageData,
+            0,
+            0
+        );
+
+
+        return canvas;
+    }
+
+
+    /* =========================================================
+       Threshold Image
+    ========================================================= */
+
+
+    /* =========================================================
+       OCR Canvas
+    ========================================================= */
+
+    async function recognizeCanvas(
+        canvas,
+        psm = 11
+    ) {
+
+        return await Tesseract.recognize(
+            canvas,
+            "eng",
+            {
+                logger:
+                    function (message) {
+
+                        {#console.log(#}
+                        {#    message#}
+                        {#);#}
+
+                    },
+
+                tessedit_pageseg_mode:
+                psm,
+
+                {#tessedit_char_whitelist:#}
+                {#    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"#}
+            }
+        );
+    }
+
+
+    /* =========================================================
+       Collect OCR
+    ========================================================= */
+
+    function collectOCR(
+        result,
+        sourceCanvas
+    ) {
+
+        const words =
+            result.data.words || [];
+
+
+        const scaleX =
+            photo.naturalWidth /
+            sourceCanvas.width;
+
+        const scaleY =
+            photo.naturalHeight /
+            sourceCanvas.height;
+
+
+        words.forEach(function (word) {
+
+            if (
+                !word ||
+                !word.bbox
+            ) {
+                return;
+            }
+
+            const rawText =
+                word.text || "";
+
+            const text =
+                cleanModel(rawText);
+
+            if (!text) {
+                return;
+            }
+
+            const bbox = {
+
+                x0:
+                    word.bbox.x0 *
+                    scaleX,
+
+                y0:
+                    word.bbox.y0 *
+                    scaleY,
+
+                x1:
+                    word.bbox.x1 *
+                    scaleX,
+
+                y1:
+                    word.bbox.y1 *
+                    scaleY
+
+            };
+
+            ocrResults.push({
+
+                text: text,
+
+                rawText: rawText,
+
+                confidence:
+                    word.confidence || 0,
+
+                bbox: bbox,
+
+                hits: 1,
+
+                source: "word"
+
+            });
+
+        });
+    }
+
+    /* =========================================================
+       Is Model
+    ========================================================= */
+
+
+
+    /* =========================================================
+       Clean Model
+    ========================================================= */
+
+    function cleanModel(text) {
+
+        if (!text) {
+            return "";
+        }
+
+        text = text
+            .toUpperCase()
+            .replace(/[^A-Z0-9]/g, "");
+
+        // 少於 3 位
+        if (text.length < 3) {
+            return "";
+        }
+
+        // 全數字
+        if (/^\d+$/.test(text)) {
+            return "";
+        }
+
+        // 全字母
+        if (/^[A-Z]+$/.test(text)) {
+            return "";
+        }
+
+        return text;
+    }
+
+
+    /* =========================================================
+       Remove Duplicates
+    ========================================================= */
+
+
+
+    /* =========================================================
+       Draw OCR Boxes
+    ========================================================= */
+
+    function drawOCRBoxes() {
+
+        ocrBoxes.innerHTML = "";
+
+        const naturalWidth =
+            photo.naturalWidth;
+
+        const naturalHeight =
+            photo.naturalHeight;
+
+        if (
+            !naturalWidth ||
+            !naturalHeight
+        ) {
+            return;
+        }
+
+        const photoRect =
+            photo.getBoundingClientRect();
+
+        const containerRect =
+            ocrBoxes.getBoundingClientRect();
+
+        /*
+         * photo 使用 object-fit: contain
+         *
+         * 計算真正的圖片顯示尺寸
+         */
+        const imageRatio =
+            naturalWidth / naturalHeight;
+
+        const containerRatio =
+            photoRect.width /
+            photoRect.height;
+
+        let displayWidth;
+        let displayHeight;
+
+        let offsetX = 0;
+        let offsetY = 0;
+
+        if (imageRatio > containerRatio) {
+
+            // 左右滿版，上下留黑邊
+            displayWidth =
+                photoRect.width;
+
+            displayHeight =
+                displayWidth /
+                imageRatio;
+
+            offsetY =
+                (photoRect.height -
+                    displayHeight) / 2;
+
+        } else {
+
+            // 上下滿版，左右留黑邊
+            displayHeight =
+                photoRect.height;
+
+            displayWidth =
+                displayHeight *
+                imageRatio;
+
+            offsetX =
+                (photoRect.width -
+                    displayWidth) / 2;
+        }
+
+
+        ocrResults.forEach(
+            (item, index) => {
+
+                if (!item.bbox) {
+                    return;
+                }
+
+                const box =
+                    document.createElement(
+                        "div"
+                    );
+
+                box.className =
+                    "ocr-box";
+
+                box.dataset.index =
+                    index;
+
+
+                /*
+                 * OCR 原圖座標
+                 */
+                const paddingX = 20;
+                const paddingY = 12;
+
+                const x =
+                    Math.max(
+                        0,
+                        item.bbox.x0 - paddingX
+                    );
+
+                const y =
+                    Math.max(
+                        0,
+                        item.bbox.y0 - paddingY
+                    );
+
+                const w =
+                    Math.min(
+                        naturalWidth - x,
+                        item.bbox.x1 -
+                        item.bbox.x0 +
+                        paddingX * 2
+                    );
+
+                const h =
+                    Math.min(
+                        naturalHeight - y,
+                        item.bbox.y1 -
+                        item.bbox.y0 +
+                        paddingY * 2
+                    );
+
+
+                /*
+                 * 原圖座標
+                 * → 實際顯示照片座標
+                 */
+                const displayX =
+                    offsetX +
+                    x / naturalWidth *
+                    displayWidth;
+
+                const displayY =
+                    offsetY +
+                    y / naturalHeight *
+                    displayHeight;
+
+                const displayW =
+                    w / naturalWidth *
+                    displayWidth;
+
+                const displayH =
+                    h / naturalHeight *
+                    displayHeight;
+
+
+                /*
+                 * 相對 ocrBoxes
+                 */
+                const left =
+                    photoRect.left -
+                    containerRect.left +
+                    displayX;
+
+                const top =
+                    photoRect.top -
+                    containerRect.top +
+                    displayY;
+
+
+                /*
+                 * 用 px，不再用百分比
+                 */
+                box.style.left =
+                    left + "px";
+
+                box.style.top =
+                    top + "px";
+
+                box.style.width =
+                    displayW + "px";
+
+                box.style.height =
+                    displayH + "px";
+
+
+                /*
+                 * 型號文字先隱藏
+                 */
+                const label =
+                    document.createElement(
+                        "div"
+                    );
+
+                label.className =
+                    "ocr-label";
+
+                label.innerText =
+                    item.text;
+
+                box.appendChild(
+                    label
+                );
+
+
+                box.addEventListener(
+                    "click",
+                    function () {
+
+                        selectOCR(
+                            index
+                        );
+
+                    }
+                );
+
+
+                ocrBoxes.appendChild(
+                    box
+                );
+
+            }
+        );
+    }
+
+
+    /* =========================================================
+       Select OCR
+    ========================================================= */
+
+    async function selectOCR(index) {
+
+        const item =
+            ocrResults[index];
+
+
+        if (!item) {
+            return;
+        }
+
+        /*
+         * 清除選擇
+         */
+
+        document
+            .querySelectorAll(".ocr-box")
+            .forEach(box => {
+
+                box.classList.remove(
+                    "selected"
+                );
+
+            });
+
+
+        const selected =
+            document.querySelector(
+                `.ocr-box[data-index="${index}"]`
+            );
+
+
+        if (selected) {
+
+            selected.classList.add(
+                "selected"
+            );
+
+        }
+
+
+        /*
+         * 先顯示目前 OCR
+         */
+
+        searchInput.value =
+            item.text;
+
+
+        resultMessage.innerText =
+            "正在重新辨識選中的文字...";
+
+
+        /*
+         * 對選中區域重新 OCR
+         */
+
+        const refined =
+            await refineOCR(
+                item.bbox
+            );
+
+
+        if (refined) {
+
+            searchInput.value =
+                refined;
+
+        }
+
+
+        resultMessage.innerText =
+            "已選擇型號：" +
+            searchInput.value;
+
+
+        /*
+         * 自動搜尋 Django
+         */
+
+        await searchModel(
+            searchInput.value
+        );
+
+    }
+
+
+    /* =========================================================
+       Refine OCR
+    ========================================================= */
+
+    async function refineOCR(bbox) {
+
+        try {
+
+            const padding = 20;
+
+            const bboxWidth =
+                bbox.x1 - bbox.x0;
+
+            const bboxHeight =
+                bbox.y1 - bbox.y0;
+
+
+            /*
+             * OCR 框太小，不做二次 OCR
+             */
+            if (
+                bboxWidth < 3 ||
+                bboxHeight < 3
+            ) {
+
+                console.log(
+                    "Skip refine OCR: bbox too small",
+                    bbox
+                );
+
+                return null;
+            }
+            if (
+                bboxWidth < 20 ||
+                bboxHeight < 10
+            ) {
+                console.log(
+                    "Skip refine OCR: bbox too small",
+                    bbox
+                );
+
+                return null;
+            }
+        } catch
+            (error) {
+
+            console.error(
+                "Refine OCR error:",
+                error
+            );
+
+        }
+
+
+        return null;
+
+    }
+
+
+    /* =========================================================
+       Search
+    ========================================================= */
+
+    searchBtn.addEventListener(
+        "click",
+        function () {
+
+            searchModel(
+                searchInput.value
+            );
+
+        }
+    );
+
+
+    searchInput.addEventListener(
+        "keydown",
+        function (event) {
+
+            if (
+                event.key === "Enter"
+            ) {
+
+                searchModel(
+                    searchInput.value
+                );
+
+            }
+
+        }
+    );
+
+
+    /* =========================================================
+       Django Search
+    ========================================================= */
+    async function searchModel() {
+
+        const keyword =
+            searchInput.value.trim();
+
+        if (!keyword) {
+            return;
+        }
+
+        const url =
+            "{% url 'pkiapp:styleno-search' %}" +
+            "?keyword=" +
+            encodeURIComponent(keyword);
+
+        const response =
+            await fetch(url);
+
+        if (!response.ok) {
+
+            console.error(
+                "Search error:",
+                response.status
+            );
+
+            return;
+        }
+
+        const data =
+            await response.json();
+
+        console.log(
+            "Django search:",
+            keyword,
+            data
+        );
+
+        if (
+            data.rows &&
+            data.rows.length
+        ) {
+
+            const row =
+                data.rows[0];
+
+            console.log(
+                "Panel data:",
+                row
+            );
+
+            showModelInfo(
+                row
+            );
+
+            /*
+             * 原來的搜尋結果表
+             */
+            $("#resultTable")
+                .bootstrapTable(
+                    "load",
+                    data.rows
+                );
+        }
+    }
+
+    async function findStyleCandidatesFromOCR() {
+
+        /*
+         * 取得所有 OCR 結果
+         *
+         * 不再限制前 10 個
+         */
+        const texts = [
+            ...new Set(
+                ocrResults
+                    .map(item =>
+                        cleanModel(item.text)
+                    )
+                    .filter(text =>
+                        text.length >= 3
+                    )
+            )
+        ];
+
+
+        console.log(
+            "OCR candidates:",
+            texts
+        );
+
+
+        if (!texts.length) {
+
+            console.log(
+                "沒有 OCR candidate"
+            );
+
+            return;
+        }
+
+
+        /*
+         * 同時搜尋 Django
+         */
+        const matches =
+            await Promise.all(
+                texts.map(
+                    async function (text) {
+
+                        try {
+
+                            const url =
+                                "{% url 'pkiapp:styleno-search' %}" +
+                                "?keyword=" +
+                                encodeURIComponent(
+                                    text
+                                );
+
+
+                            const response =
+                                await fetch(url);
+
+
+                            if (!response.ok) {
+
+                                console.error(
+                                    "Search error:",
+                                    text,
+                                    response.status
+                                );
+
+                                return null;
+                            }
+
+
+                            const data =
+                                await response.json();
+
+
+                            console.log(
+                                "DB search:",
+                                text,
+                                data
+                            );
+
+
+                            if (
+                                data.total > 0
+                            ) {
+
+                                return {
+                                    name: text,
+                                    score: 100,
+                                    rows: data.rows,
+                                    total: data.total
+                                };
+
+                            }
+
+
+                            return null;
+
+                        } catch (error) {
+
+                            console.error(
+                                "Search exception:",
+                                text,
+                                error
+                            );
+
+                            return null;
+                        }
+
+                    }
+                )
+            );
+
+
+        /*
+         * 只保留 DB 找得到的
+         */
+        const results =
+            matches.filter(
+                item => item !== null
+            );
+
+
+        console.log(
+            "Matched styles:",
+            results
+        );
+
+
+        /*
+         * 顯示候選型號
+         */
+        showStyleCandidates(
+            results
+        );
+
+
+        /*
+         * 如果有找到，第一個自動載入結果
+         */
+        if (results.length) {
+
+            const best =
+                results[0];
+
+
+            searchInput.value =
+                best.name;
+
+
+            $("#resultTable")
+                .bootstrapTable(
+                    "load",
+                    best.rows
+                );
+
+
+            resultMessage.innerText =
+                `找到 ${results.length} 個型號`;
+
+        } else {
+
+            resultMessage.innerText =
+                "OCR 有結果，但資料庫沒有找到相符型號";
+
+        }
+        return results;
+
+    }
+
+    function showStyleCandidates(results) {
+
+        const box =
+            document.getElementById(
+                "styleCandidates"
+            );
+
+        const list =
+            document.getElementById(
+                "styleCandidateList"
+            );
+
+        list.innerHTML = "";
+
+        if (
+            !results ||
+            !results.length
+        ) {
+
+            box.style.display =
+                "none";
+
+            return;
+        }
+
+        box.style.display =
+            "block";
+
+
+        results.forEach(
+            function (item, index) {
+
+                const button =
+                    document.createElement(
+                        "button"
+                    );
+
+                button.type =
+                    "button";
+
+                button.className =
+                    "list-group-item list-group-item-action d-flex justify-content-between align-items-center";
+
+
+                button.innerHTML = `
+                <span>
+                    ${
+                    index === 0
+                        ? "⭐ "
+                        : ""
+                }
+                    <strong>
+                        ${item.name}
+                    </strong>
+                </span>
+
+                <span class="badge bg-secondary">
+                    ${item.score}%
+                </span>
+            `;
+
+
+                button.addEventListener(
+                    "click",
+                    async function () {
+
+                        searchInput.value =
+                            item.name;
+
+                        box.style.display =
+                            "none";
+
+                        await searchModel(
+                            item.name
+                        );
+
+                    }
+                );
+
+
+                list.appendChild(
+                    button
+                );
+
+            }
+        );
+    }
+
+    async function processAlbumImage(file) {
+
+        const image =
+            new Image();
+
+        image.onload =
+            function () {
+
+                /*
+                 * 目前掃描框比例
+                 *
+                 * 80% width
+                 * 30% height
+                 */
+                const cropX = 0;
+                const cropY = 0;
+
+                const cropWidth =
+                    image.width;
+
+                const cropHeight =
+                    image.height;
+
+
+                canvas.width =
+                    Math.round(
+                        cropWidth
+                    );
+
+                canvas.height =
+                    Math.round(
+                        cropHeight
+                    );
+
+
+                const ctx =
+                    canvas.getContext(
+                        "2d",
+                        {
+                            willReadFrequently: true
+                        }
+                    );
+
+
+                ctx.drawImage(
+                    image,
+
+                    cropX,
+                    cropY,
+
+                    cropWidth,
+                    cropHeight,
+
+                    0,
+                    0,
+
+                    canvas.width,
+                    canvas.height
+                );
+
+
+                originalImage =
+                    canvas.toDataURL(
+                        "image/jpeg",
+                        0.95
+                    );
+
+
+                /*
+                 * 顯示照片
+                 */
+                photo.onload = function () {
+
+                    cameraArea.style.display = "none";
+
+                    photoArea.style.display = "block";
+
+                    runOCR();
+
+                };
+
+
+                photo.src =
+                    originalImage;
+
+            };
+
+
+        image.onerror =
+            function () {
+
+                alert(
+                    "無法讀取圖片"
+                );
+
+            };
+
+
+        image.src =
+            URL.createObjectURL(file);
+    }
+
+    function removeTableLines(sourceCanvas) {
+
+        const canvas =
+            document.createElement("canvas");
+
+        canvas.width =
+            sourceCanvas.width;
+
+        canvas.height =
+            sourceCanvas.height;
+
+        const ctx =
+            canvas.getContext(
+                "2d",
+                {
+                    willReadFrequently: true
+                }
+            );
+
+
+        ctx.drawImage(
+            sourceCanvas,
+            0,
+            0
+        );
+
+
+        const imageData =
+            ctx.getImageData(
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+        const data =
+            imageData.data;
+
+        const width =
+            canvas.width;
+
+        const height =
+            canvas.height;
+
+
+        /*
+         * 先轉成二值圖
+         */
+        const binary =
+            new Uint8Array(
+                width * height
+            );
+
+
+        for (
+            let y = 0;
+            y < height;
+            y++
+        ) {
+
+            for (
+                let x = 0;
+                x < width;
+                x++
+            ) {
+
+                const i =
+                    (y * width + x) * 4;
+
+                const gray =
+                    0.299 * data[i] +
+                    0.587 * data[i + 1] +
+                    0.114 * data[i + 2];
+
+
+                binary[
+                y * width + x
+                    ] =
+                    gray < 180
+                        ? 1
+                        : 0;
+            }
+        }
+
+
+        /*
+         * 找水平線
+         */
+        const horizontal =
+            new Uint8Array(
+                width * height
+            );
+
+
+        const minHorizontalLength =
+            Math.max(
+                30,
+                Math.floor(
+                    width * 0.08
+                )
+            );
+
+
+        for (
+            let y = 0;
+            y < height;
+            y++
+        ) {
+
+            let start = -1;
+
+            for (
+                let x = 0;
+                x <= width;
+                x++
+            ) {
+
+                const black =
+                    x < width &&
+                    binary[
+                    y * width + x
+                        ];
+
+
+                if (
+                    black &&
+                    start === -1
+                ) {
+
+                    start = x;
+
+                }
+
+
+                if (
+                    (!black || x === width) &&
+                    start !== -1
+                ) {
+
+                    const length =
+                        x - start;
+
+
+                    if (
+                        length >=
+                        minHorizontalLength
+                    ) {
+
+                        for (
+                            let xx = start;
+                            xx < x;
+                            xx++
+                        ) {
+
+                            horizontal[
+                            y * width + xx
+                                ] = 1;
+
+                        }
+
+                    }
+
+
+                    start = -1;
+                }
+            }
+        }
+
+
+        /*
+         * 找垂直線
+         */
+        const vertical =
+            new Uint8Array(
+                width * height
+            );
+
+
+        const minVerticalLength =
+            Math.max(
+                30,
+                Math.floor(
+                    height * 0.05
+                )
+            );
+
+
+        for (
+            let x = 0;
+            x < width;
+            x++
+        ) {
+
+            let start = -1;
+
+            for (
+                let y = 0;
+                y <= height;
+                y++
+            ) {
+
+                const black =
+                    y < height &&
+                    binary[
+                    y * width + x
+                        ];
+
+
+                if (
+                    black &&
+                    start === -1
+                ) {
+
+                    start = y;
+
+                }
+
+
+                if (
+                    (!black || y === height) &&
+                    start !== -1
+                ) {
+
+                    const length =
+                        y - start;
+
+
+                    if (
+                        length >=
+                        minVerticalLength
+                    ) {
+
+                        for (
+                            let yy = start;
+                            yy < y;
+                            yy++
+                        ) {
+
+                            vertical[
+                            yy * width + x
+                                ] = 1;
+
+                        }
+
+                    }
+
+
+                    start = -1;
+                }
+            }
+        }
+
+
+        /*
+         * 把表格線變成白色
+         *
+         * 注意：
+         * 不直接把所有黑點變白，
+         * 只移除被判斷為表格線的點。
+         */
+        for (
+            let y = 0;
+            y < height;
+            y++
+        ) {
+
+            for (
+                let x = 0;
+                x < width;
+                x++
+            ) {
+
+                const pos =
+                    y * width + x;
+
+                if (
+                    horizontal[pos] ||
+                    vertical[pos]
+                ) {
+
+                    const i =
+                        pos * 4;
+
+                    data[i] =
+                        255;
+
+                    data[i + 1] =
+                        255;
+
+                    data[i + 2] =
+                        255;
+
+                }
+            }
+        }
+
+
+        ctx.putImageData(
+            imageData,
+            0,
+            0
+        );
+
+
+        return canvas;
+    }
+
+    function showModelInfo(item) {
+
+        modelInfoTitle.innerText =
+            item.style_text || "";
+
+        modelInfoImage.innerHTML = "";
+
+        modelInfoBody.innerHTML = `
+
+        <div class="model-info-row">
+            <div class="model-info-label">
+                STYLE
+            </div>
+
+            <div class="model-info-value">
+                ${item.style_text || ""}
+            </div>
+        </div>
+
+        <div class="model-info-row">
+            <div class="model-info-label">
+                Similar
+            </div>
+
+            <div class="model-info-value">
+                ${item.Similar_text || ""}
+            </div>
+        </div>
+
+    `;
+
+
+        // 顯示型號圖片
+        if (item.photo) {
+
+            const img =
+                document.createElement("img");
+
+            img.src =
+                "/media/" + item.photo;
+
+            img.alt =
+                item.style_text || "";
+
+            img.onerror =
+                function () {
+                    modelInfoImage.innerHTML =
+                        "<div class='text-muted'>" +
+                        "圖片不存在" +
+                        "</div>";
+                };
+
+            modelInfoImage.appendChild(img);
+        }
+
+
+        modelInfoPanel.classList.add(
+            "show"
+        );
+    }
+</script>
+
+</body>
+</html>

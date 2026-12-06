@@ -1,0 +1,109 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <div class="container mt-4">
+        <!-- A表：PO_MASTER數據 -->
+        <h3>主表 (PO_MASTER) {{ type_text }}</h3>
+        <table id="masterTable" class="table table-bordered"
+               data-toggle="table"
+               data-pagination="true"
+               data-search="true"
+               data-page-list="[30, 50, 100, all]"
+               data-click-to-select="true">
+            <thead>
+                <tr>
+                    <th data-field="group_text">Group</th>
+                    <th data-field="style_text">Style</th>
+                    <th data-field="start_date">開始日期</th>
+                    <th data-field="earlyday_int">Early Days</th>
+                    <th data-field="poqty_int">總數量</th>
+                    <th data-field="size_text">Size</th>
+                    <th data-field="action" data-formatter="actionFormatter">操作</th>
+                </tr>
+            </thead>
+        </table>
+
+        <!-- B表：PO_PLAN數據 -->
+        <h5 class="mt-5">從表 (PO_PLAN)</h5>
+        <table id="planTable" class="table table-bordered"
+               data-toggle="table"
+               data-pagination="true"
+               data-side-pagination="client"
+               data-show-export="true"
+               data-page-list="[30, 50, 100, all]"
+               data-search="true">
+            <thead>
+                <tr>
+                    <th data-field="task_id">任務號</th>
+                    <th data-field="group_text">Group</th>
+                    <th data-field="style_text">Style</th>
+                    <th data-field="size_text">Size</th>
+                    <th data-field="model_text">Model</th>
+                    <th data-field="qty_int" class="text-end">數量</th>
+                    <th data-field="mc_text">機器</th>
+                    <th data-field="prod_date">生產日期</th>
+                    <th data-field="due_date">貨期日期</th>
+                    <th data-field="hours_float" class="text-end">使用小時</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+
+    <script>
+        var deleteMasterUrl = "{% url 'pkiapp:mcpomaster_sendback' 999 %}".replace('999', '{id}');
+        $(document).ready(function() {
+            // 載入A表數據
+            $.ajax({
+                url: '{% url "pkiapp:mcpo_master_data" %}',
+                method: 'GET',
+                success: function(data) {
+                    $('#masterTable').bootstrapTable('load', data);
+                },
+                error: function(xhr, status, error) {
+                    alert('無法載入主表數據: ' + error);
+                }
+            });
+
+            // 點擊A表記錄時，過濾B表數據
+            $('#masterTable').on('click-row.bs.table', function(e, row, $element) {
+                $.ajax({
+                    url: '{% url "pkiapp:mcpo_plan_data" %}',
+                    method: 'GET',
+                    data: { pomaster_id: row.id },
+                    success: function(data) {
+                        $('#planTable').bootstrapTable('load', data);
+                    },
+                    error: function(xhr, status, error) {
+                        alert('無法載入從表數據: ' + error);
+                    }
+                });
+            });
+
+            // 刪除按鈕事件
+            $(document).on('click', '.delete-btn', function() {
+                var masterId = $(this).data('id');
+                if (confirm('確定要刪除此主表記錄及其所有從表數據？')) {
+                    $.ajax({
+                        url: deleteMasterUrl.replace('{id}', masterId),
+                        method: 'DELETE',
+                        success: function(response) {
+                            alert(response.message);
+                            $('#masterTable').bootstrapTable('refresh');
+                            $('#planTable').bootstrapTable('load', []); // 清空從表
+                            location.reload();
+                        },
+                        error: function(xhr, status, error) {
+                            alert('刪除失敗: ' + error);
+                        }
+                    });
+                }
+            });
+        });
+
+        // 格式化操作列
+        function actionFormatter(value, row) {
+            return '<button class="btn btn-danger btn-sm delete-btn" data-id="' + row.id + '">清除</button>';
+        }
+    </script>
+{% endblock content %}

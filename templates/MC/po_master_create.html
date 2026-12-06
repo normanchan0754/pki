@@ -1,0 +1,159 @@
+{% extends 'baseMC.html' %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: inline-block;
+            width: 150px;
+        }
+
+        input, select {
+            padding: 5px;
+            width: 200px;
+            box-sizing: border-box;
+        }
+
+        .error {
+            color: red;
+        }
+
+        small {
+            color: #555;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[readonly] {
+            background-color: #f0f0f0;
+        }
+
+    </style>
+    <h2>{{ action }} PO Master </h2>
+
+    {% if form.errors %}
+        <ul>
+            {% for field, errors in form.errors.items %}
+                {% for error in errors %}
+                    <li><strong>{{ field|capfirst }}</strong>: {{ error }}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <form method="post" id="po-master-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.type_text.id_for_label }}">MACHINE:</label>
+            {{ form.type_text }}
+            {% if form.type_text.errors %}
+                <span class="error">{{ form.type_text.errors }}</span>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.group_text.id_for_label }}">Group:</label>
+            {{ form.group_text }}
+            {% if form.group_text.errors %}
+                <span class="error">{{ form.group_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.style_text.id_for_label }}">Style:</label>
+            {{ form.style_text }}
+            {% if form.style_text.errors %}
+                <span class="error">{{ form.style_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.start_date.id_for_label }}">Start Date:</label>
+            {{ form.start_date }}
+            <small>Format: YYYY-MM-DD (e.g., 2025-04-22)</small>
+            {% if form.start_date.errors %}
+                <span class="error">{{ form.start_date.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.end_date.id_for_label }}">End Date:</label>
+            {{ form.end_date }}
+            <small>START DATE + PO_QTY/DAILY_QTY</small>
+            {% if form.end_date.errors %}
+                <span class="error">{{ form.end_date.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.earlyday_int.id_for_label }}">提前生產天數:</label>
+            {{ form.earlyday_int }}
+            <small>可以提前生產的天數</small>
+            {% if form.earlyday_int.errors %}
+                <span class="error">{{ form.earlyday_int.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.poqty_int.id_for_label }}">PO Quantity:</label>
+            {{ form.poqty_int }}
+            <small>Automatically set by detail quantities</small>
+            {% if form.poqty_int.errors %}
+                <span class="error">{{ form.poqty_int.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.daily_int.id_for_label }}">Daily Demand:</label>
+            {{ form.daily_int }}
+            {% if form.daily_int.errors %}
+                <span class="error">{{ form.daily_int.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.ie_int.id_for_label }}">IE Seconds:</label>
+            {{ form.ie_int }}
+            {% if form.ie_int.errors %}
+                <span class="error">{{ form.ie_int.errors }}</span>
+            {% endif %}
+        </div>
+
+        <button type="submit">{{ action }}</button>
+    </form>
+
+    <script>
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: false,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#po-master-form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+        {% comment %}        document.addEventListener('DOMContentLoaded', function () {
+                    flatpickr(".flatpickr", {
+                        allowInput: false,
+                        // 其他 flatpickr 的設定
+                    });
+                });{% endcomment %}
+    </script>
+{% endblock content %}

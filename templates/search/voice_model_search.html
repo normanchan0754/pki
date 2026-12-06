@@ -1,0 +1,1341 @@
+{% extends 'basePRD26.html' %}{% load static %}
+{% block content %}
+
+    <style>
+        /* ================================
+           Voice Model Button
+           ================================ */
+
+        #voiceModelBtn {
+            white-space: nowrap;
+        }
+
+        /* ================================
+           Voice Dialog
+           ================================ */
+
+        #voiceDialog {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: none;
+            background: rgba(0, 0, 0, 0.92);
+            color: #fff;
+        }
+
+        #voiceDialog.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .voice-dialog-content {
+            width: min(700px, 92vw);
+            height: min(650px, 90vh);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .voice-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 42px;
+            height: 42px;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.12);
+            color: #fff;
+            font-size: 25px;
+            cursor: pointer;
+        }
+
+        .voice-close:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        /* ================================
+           Voice Wave
+           ================================ */
+
+        #voiceCanvas {
+            width: min(620px, 90vw);
+            height: 220px;
+            display: block;
+        }
+
+        .voice-mic {
+            width: 90px;
+            height: 90px;
+            margin-top: -20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 42px;
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 0 0 rgba(13, 110, 253, 0.5);
+            transition: 0.2s;
+        }
+
+        .voice-mic.listening {
+            animation: voicePulse 1.5s infinite;
+        }
+
+        @keyframes voicePulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(13, 110, 253, 0.5);
+            }
+
+            70% {
+                box-shadow: 0 0 0 30px rgba(13, 110, 253, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(13, 110, 253, 0);
+            }
+        }
+
+        #voiceDialogStatus {
+            margin-top: 25px;
+            font-size: 18px;
+            opacity: 0.8;
+        }
+
+        #voiceText {
+            min-height: 55px;
+            margin-top: 15px;
+            font-size: 30px;
+            font-weight: 500;
+            text-align: center;
+            word-break: break-all;
+        }
+
+        /* ================================
+           Bottom Result Panel
+           ================================ */
+
+        #voiceResultPanel {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 2100;
+
+            height: min(70vh, 650px);
+
+            background: #fff;
+            color: #212529;
+
+            border-radius: 22px 22px 0 0;
+
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
+
+            transform: translateY(110%);
+            transition: transform 0.35s ease;
+
+            overflow: hidden;
+        }
+
+        #voiceResultPanel.show {
+            transform: translateY(0);
+        }
+
+        .voice-result-header {
+            height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            padding: 0 20px;
+
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .voice-result-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .voice-result-close {
+            width: 40px;
+            height: 40px;
+
+            border: 0;
+            border-radius: 50%;
+
+            background: #f1f3f5;
+
+            font-size: 24px;
+            line-height: 1;
+
+            cursor: pointer;
+        }
+
+        .voice-result-body {
+            height: calc(100% - 65px);
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .voice-language-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            z-index: 2200;
+
+            display: flex;
+            align-items: center;
+
+            padding: 8px 14px;
+
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 20px;
+
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+
+            font-size: 15px;
+            line-height: 1.2;
+
+            cursor: pointer;
+
+            white-space: nowrap;
+        }
+
+        .voice-language-btn:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .voice-language-btn:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+
+        /* ================================
+           Mobile
+           ================================ */
+
+        @media (max-width: 576px) {
+
+            .voice-dialog-content {
+                width: 95vw;
+                height: 90vh;
+            }
+
+            #voiceCanvas {
+                height: 180px;
+            }
+
+            #voiceText {
+                font-size: 24px;
+            }
+
+            #voiceResultPanel {
+                height: 78vh;
+            }
+        }
+
+        .voice-model-image img {
+            max-width: 100%;
+            max-height: 280px;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+
+        .model-search-box {
+            display: flex;
+            align-items: center;
+
+            width: 100%;
+            min-height: 58px;
+
+            border: 1px solid #dfe1e5;
+            border-radius: 30px;
+
+            background: #fff;
+
+            padding: 0 8px 0 20px;
+
+            box-shadow: 0 1px 6px rgba(32, 33, 36, 0.12);
+
+            transition: box-shadow 0.2s;
+        }
+
+        .model-search-box:focus-within {
+            box-shadow: 0 1px 8px rgba(32, 33, 36, 0.18);
+        }
+
+
+        .model-search-input {
+            flex: 1;
+
+            border: 0;
+            outline: 0;
+
+            background: transparent;
+
+            font-size: 18px;
+
+            min-width: 0;
+        }
+
+
+        .model-search-input::placeholder {
+            color: #9aa0a6;
+        }
+
+
+        .model-search-icon {
+            width: 46px;
+            height: 46px;
+
+            border: 0;
+            border-radius: 50%;
+
+            background: transparent;
+
+            color: #5f6368;
+
+            font-size: 21px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            cursor: pointer;
+
+            transition: background 0.15s,
+            color 0.15s;
+        }
+
+
+        .model-search-icon:hover {
+            background: #f1f3f4;
+            color: #202124;
+        }
+
+
+        .model-search-icon:active {
+            background: #e8eaed;
+        }
+
+        {##以下文字輸入#}
+        /* Direct Text Search */
+        .voice-direct-search {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: min(480px, 90vw);
+            margin-top: 25px;
+        }
+
+        .voice-direct-search input {
+            flex: 1;
+            min-width: 0;
+            height: 48px;
+            padding: 0 16px;
+            border: 1px solid rgba(255, 255, 255, .35);
+            border-radius: 25px;
+            background: rgba(255, 255, 255, .12);
+            color: #fff;
+            font-size: 17px;
+            outline: none;
+        }
+
+        .voice-direct-search input::placeholder {
+            color: rgba(255, 255, 255, .6);
+        }
+
+        .voice-direct-search button {
+            height: 48px;
+            padding: 0 20px;
+            border: 0;
+            border-radius: 25px;
+            background: #0d6efd;
+            color: #fff;
+            font-size: 16px;
+            white-space: nowrap;
+        }
+
+        .voice-direct-search button:hover {
+            background: #0b5ed7;
+        }
+    </style>
+
+    <div style="display:none;">
+        <input id="modelInput" type="text" autocomplete="off">
+        <button id="searchBtn" type="button"></button>
+        <button id="styleScanBtn" type="button"></button>
+        <button id="voiceModelBtn" type="button"></button>
+        <button id="voiceBtn" type="button"></button>
+        <div id="voiceStatus"></div>
+        <div id="searchResult"></div>
+    </div>
+
+    <!-- ==================================================
+         Voice Dialog
+         ================================================== -->
+
+    <div id="voiceDialog">
+        <div class="voice-dialog-content">
+            <button type="button" class="voice-language-btn" id="voiceLanguageBtn">
+                🌐 中文
+            </button>
+            <button type="button" class="voice-close" id="voiceDialogClose">
+                ×
+            </button>
+            <canvas id="voiceCanvas"></canvas>
+            <div class="voice-mic" id="voiceMic">
+                🎤
+            </div>
+            <div id="iosVoiceInputWrap" style="display:none;">
+                <input id="iosVoiceInput" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off"
+                       spellcheck="false" placeholder="点击输入框，再使用键盘上的 🎤">
+            </div>
+            <div id="voiceDialogStatus">
+                点击麦克风，说出型号
+            </div>
+            <div id="voiceText"></div>
+            <!-- Direct Text Search -->
+            <div class="voice-direct-search">
+                <input type="text" id="voiceDirectInput" placeholder="直接输入 STYLE 型号..." autocomplete="off">
+                <button type="button" id="voiceDirectSearchBtn">
+                    <i class="bi bi-search"></i> 搜索
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================================================
+         Bottom Result Panel
+         ================================================== -->
+
+    <div id="voiceResultPanel">
+        <div class="voice-result-header">
+            <div class="voice-result-title" id="voiceResultTitle">
+                型号搜索
+            </div>
+            <button type="button" class="voice-result-close" id="voiceResultClose">
+                ×
+            </button>
+        </div>
+        <div class="voice-result-body" id="voiceResultBody"></div>
+    </div>
+
+
+    <script>
+        const input = document.getElementById("modelInput");
+        {#const voiceBtn = document.getElementById("voiceBtn");#}
+        const searchBtn = document.getElementById("searchBtn");
+        const status = document.getElementById("voiceStatus");
+        const result = document.getElementById("searchResult");
+        const voiceModelBtn = document.getElementById("voiceModelBtn");
+        const voiceDialog = document.getElementById("voiceDialog");
+        const voiceDialogClose = document.getElementById("voiceDialogClose");
+        const voiceCanvas = document.getElementById("voiceCanvas");
+        const voiceMic = document.getElementById("voiceMic");
+        const voiceDialogStatus =
+            document.getElementById("voiceDialogStatus");
+        const voiceText =
+            document.getElementById("voiceText");
+        const voiceDirectInput =
+            document.getElementById("voiceDirectInput");
+        const voiceDirectSearchBtn =
+            document.getElementById("voiceDirectSearchBtn");
+        const voiceResultPanel =
+            document.getElementById("voiceResultPanel");
+        const voiceResultClose =
+            document.getElementById("voiceResultClose");
+        const voiceResultTitle =
+            document.getElementById("voiceResultTitle");
+        const voiceResultBody =
+            document.getElementById("voiceResultBody");
+        const styleScanBtn =
+            document.getElementById("styleScanBtn");
+        /* ==================================================
+           Speech Recognition
+           ================================================== */
+        const SpeechRecognition =
+            window.SpeechRecognition ||
+            window.webkitSpeechRecognition;
+        const voiceLanguageBtn =
+            document.getElementById(
+                "voiceLanguageBtn"
+            );
+        styleScanBtn.addEventListener(
+            "click",
+            function () {
+                // 開啟 STYLENO-SCAN
+                window.location.href =
+                    "{% url 'pkiapp:styleno-scan' %}";
+            }
+        );
+        voiceLanguageBtn.addEventListener(
+            "click",
+            function () {
+                showVoiceLanguageMenu();
+            }
+        );
+        let recognition = null;
+        let voiceModelRecognition = null;
+        let isVoiceListening = false;
+        const voiceLanguages = {
+            zh: {
+                name: "中文",
+                code: "zh-CN"
+            },
+            tw: {
+                name: "繁中",
+                code: "zh-TW"
+            },
+            vi: {
+                name: "Tiếng Việt",
+                code: "vi-VN"
+            },
+            en: {
+                name: "English",
+                code: "en-US"
+            }
+        };
+        let currentVoiceLanguage = "zh";
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = "zh-CN";
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 5;
+        } else {
+
+            {#voiceBtn.disabled = true;#}
+            voiceModelBtn.disabled = true;
+            status.textContent =
+                "当前浏览器不支持语音识别";
+        }
+        /* ==================================================
+           普通 Voice Button
+           ================================================== */
+
+        /* ==================================================
+           Voice Model Recognition
+           ================================================== */
+
+        /* ==================================================
+           Voice Model Recognition
+           ================================================== */
+        const VoiceModelRecognition =
+            window.SpeechRecognition ||
+            window.webkitSpeechRecognition;
+        if (VoiceModelRecognition) {
+            voiceModelRecognition =
+                new VoiceModelRecognition();
+            voiceModelRecognition.lang =
+                voiceLanguages[currentVoiceLanguage].code;
+            voiceModelRecognition.continuous = false;
+            voiceModelRecognition.interimResults = false;
+            voiceModelRecognition.maxAlternatives = 5;
+            /* ================================
+               开始监听
+               ================================ */
+            voiceModelRecognition.onstart = function () {
+                console.log(
+                    "VOICE MODEL START"
+                );
+                isVoiceListening = true;
+                voiceMic.classList.add(
+                    "listening"
+                );
+                voiceDialogStatus.textContent =
+                    "正在聆听，请说型号...";
+                voiceText.textContent = "";
+            };
+            /* ================================
+               识别结果
+               ================================ */
+            voiceModelRecognition.onresult =
+                function (event) {
+                    console.log(
+                        "VOICE RESULT:",
+                        event
+                    );
+                    const result =
+                        event.results[0];
+                    let text =
+                        result[0].transcript.trim();
+                    text = normalizeVoiceNumbers(text);
+                    console.log(
+                        "VOICE TEXT:",
+                        text
+                    );
+                    if (!text) {
+                        voiceDialogStatus.textContent =
+                            "没有听到内容，请再说一次";
+                        return;
+                    }
+                    voiceText.textContent =
+                        text;
+                    voiceDialogStatus.textContent =
+                        "正在搜索：" + text;
+                    input.value = text;
+                    voiceDirectInput.value = text;
+                    searchVoiceModel(text);
+                };
+            /* ================================
+               识别错误
+               ================================ */
+            voiceModelRecognition.onerror = function (event) {
+                console.error(
+                    "VOICE MODEL ERROR:",
+                    event.error
+                );
+                isVoiceListening = false;
+                voiceMic.classList.remove("listening");
+                if (event.error === "no-speech") {
+                    voiceDialogStatus.textContent =
+                        "没有听到声音，请再说一次";
+                    return;
+                }
+                if (event.error === "not-allowed") {
+                    voiceDialogStatus.textContent =
+                        "麦克风权限被拒绝";
+                    return;
+                }
+                if (event.error === "service-not-allowed") {
+                    console.error(
+                        "Speech Recognition service is not available"
+                    );
+                    voiceDialogStatus.textContent =
+                        "iPhone 暂不支持网页语音识别";
+                    return;
+                }
+                voiceDialogStatus.textContent =
+                    "语音识别错误：mmm" +
+                    event.error;
+            };
+            /* ================================
+               识别结束
+               ================================ */
+            voiceModelRecognition.onend = function () {
+                console.log(
+                    "VOICE MODEL END"
+                );
+                isVoiceListening = false;
+                voiceMic.classList.remove(
+                    "listening"
+                );
+                /*
+                 * 如果 Dialog 还开着，
+                 * 自动重新开始聆听
+                 */
+                if (
+                    voiceDialog.classList.contains("show") &&
+                    !voiceResultPanel.classList.contains("show")
+                ) {
+                    setTimeout(function () {
+                        startVoiceRecognition();
+                    }, 300);
+                }
+            };
+        }
+        /* ==================================================
+   Direct Text Search
+   ================================================== */
+        voiceDirectSearchBtn.addEventListener("click", function () {
+            const keyword = voiceDirectInput.value.trim();
+            if (!keyword) {
+                voiceDirectInput.focus();
+                return;
+            }
+            input.value = keyword;
+            voiceText.textContent = keyword;
+            voiceDialogStatus.textContent = "正在搜索：" + keyword;
+            stopRecognition();
+            searchVoiceModel(keyword);
+        });
+        voiceDirectInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                voiceDirectSearchBtn.click();
+            }
+        });
+        /* ==================================================
+           Search Button
+           ================================================== */
+        searchBtn.addEventListener(
+            "click",
+            function () {
+                searchModel(input.value);
+            }
+        );
+        input.addEventListener(
+            "keydown",
+            function (event) {
+                if (event.key === "Enter") {
+                    searchModel(input.value);
+                }
+            }
+        );
+        /* ==================================================
+           Voice Model Dialog
+           ================================================== */
+        voiceModelBtn.addEventListener(
+            "click",
+            function () {
+                openVoiceDialog();
+            }
+        );
+        function normalizeVoiceNumbers(text) {
+            const numberMap = {
+                "零": "0",
+                "一": "1",
+                "二": "2",
+                "三": "3",
+                "四": "4",
+                "五": "5",
+                "六": "6",
+                "七": "7",
+                "八": "8",
+                "九": "9"
+            };
+            text = text.replace(
+                /[零一二三四五六七八九]/g,
+                function (char) {
+                    return numberMap[char];
+                }
+            );
+            const englishNumberMap = {
+                "zero": "0",
+                "one": "1",
+                "two": "2",
+                "three": "3",
+                "four": "4",
+                "five": "5",
+                "six": "6",
+                "seven": "7",
+                "eight": "8",
+                "nine": "9"
+            };
+            text = text.replace(
+                /\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/gi,
+                function (word) {
+                    return englishNumberMap[
+                        word.toLowerCase()
+                        ];
+                }
+            );
+            return text;
+        }
+        function openVoiceDialog() {
+            voiceDialog.classList.add("show");
+            voiceText.textContent = "";
+            voiceDialogStatus.textContent =
+                "正在聆听，请说型号...";
+            startWave();
+            /*
+             * Dialog 打开后直接开始聆听
+             */
+            setTimeout(function () {
+                startVoiceRecognition();
+            }, 300);
+        }
+        function closeVoiceDialog() {
+            stopRecognition();
+            stopWave();
+            closeResultPanel(false);
+            voiceDialog.classList.remove("show");
+            if (window.history.length > 1) {
+                window.history.back();
+            }
+        }
+        voiceDialogClose.addEventListener(
+            "click",
+            closeVoiceDialog
+        );
+        /* ==================================================
+           Voice Dialog Start
+           ================================================== */
+        function startVoiceRecognition() {
+            if (!voiceModelRecognition) {
+                return;
+            }
+            if (isVoiceListening) {
+                return;
+            }
+            try {
+                voiceModelRecognition.start();
+            } catch (error) {
+                console.warn(
+                    "VOICE START:",
+                    error
+                );
+            }
+        }
+        /* ==================================================
+           Voice Dialog Recognition
+           ================================================== */
+        if (recognition) {
+            recognition.onstart = function () {
+                voiceMic.classList.add("listening");
+                voiceDialogStatus.textContent =
+                    "正在聆听，请说型号...";
+            };
+            recognition.onresult = function (event) {
+                let text = "";
+                for (
+                    let i = 0;
+                    i < event.results.length;
+                    i++
+                ) {
+                    text +=
+                        event.results[i][0].transcript;
+                }
+                voiceText.textContent = text;
+                /*
+                 * 只有最终结果才搜索
+                 */
+                if (
+                    event.results[
+                    event.results.length - 1
+                        ].isFinal
+                ) {
+                    voiceDialogStatus.textContent =
+                        "正在搜索...";
+                    input.value = text;
+                    searchVoiceModel(text);
+                }
+            };
+            recognition.onerror = function (event) {
+                console.error(
+                    "Voice error:",
+                    event.error
+                );
+                voiceMic.classList.remove(
+                    "listening"
+                );
+                voiceDialogStatus.textContent =
+                    "语音识别失败，请重新说";
+            };
+            recognition.onend = function () {
+                voiceMic.classList.remove(
+                    "listening"
+                );
+            };
+        }
+        /* ==================================================
+           Voice Model Search
+           ================================================== */
+        function searchVoiceModel(keyword) {
+            keyword = keyword.trim();
+            if (!keyword) {
+                return;
+            }
+            console.log("VOICE SEARCH KEYWORD:", keyword);
+            voiceDialogStatus.textContent =
+                "正在搜索：" + keyword;
+            const url =
+                "{% url 'pkiapp:styleno-search' %}" +
+                "?keyword=" +
+                encodeURIComponent(keyword);
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    console.log(
+                        "VOICE SEARCH DATA:",
+                        data
+                    );
+                    /*
+                     * styleno-search 返回：
+                     *
+                     * {
+                     *     total: 1,
+                     *     rows: [...]
+                     * }
+                     */
+                    if (!data.rows ||
+                        data.rows.length === 0) {
+                        voiceDialogStatus.textContent =
+                            "没有找到型号：" + keyword;
+                        return;
+                    }
+                    /*
+                     * 取得第一個結果
+                     */
+                    const item = data.rows[0];
+                    console.log(
+                        "VOICE MODEL ITEM:",
+                        item
+                    );
+                    voiceDialogStatus.textContent =
+                        "找到型号：" +
+                        (item.style_text || keyword);
+                    /*
+                     * 使用 Voice Model 自己的 Panel
+                     */
+                    showVoiceResultPanel({
+                        item: item
+                    });
+                })
+                .catch(error => {
+                    console.error(
+                        "VOICE SEARCH ERROR:",
+                        error
+                    );
+                    voiceDialogStatus.textContent =
+                        "搜索错误：" +
+                        error.message;
+                });
+        }
+        /* ==================================================
+           Bottom Result Panel
+           ================================================== */
+        function showVoiceResultPanel(data) {
+            const item = data.item;
+            if (!item) {
+                return;
+            }
+            const styleText =
+                item.style_text || "";
+            const similarText =
+                item.Similar_text || "";
+            voiceResultTitle.textContent =
+                styleText;
+            let html = "";
+            /*
+             * 型號圖片
+             */
+            if (item.photo) {
+                html += `
+            <div class="voice-model-image">
+
+<img
+    src="/media/${item.photo}"
+    alt="${styleText}"
+    onerror="
+        this.onerror=null;
+        this.style.display='none';
+
+        const div=document.createElement('div');
+        div.className='text-muted';
+        div.textContent='图片不存在';
+        this.parentElement.appendChild(div);
+    "
+>
+
+            </div>
+        `;
+            }
+            /*
+             * STYLE_TEXT
+             */
+            html += `
+        <div class="model-info-row">
+
+            <div class="model-info-label">
+                STYLE
+            </div>
+
+            <div class="model-info-value">
+                ${styleText}
+            </div>
+
+        </div>
+    `;
+            /*
+             * Similar_text
+             */
+            html += `
+        <div class="model-info-row">
+
+            <div class="model-info-label">
+                Similar
+            </div>
+
+            <div class="model-info-value">
+                ${similarText}
+            </div>
+
+        </div>
+    `;
+            voiceResultBody.innerHTML =
+                html;
+            /*
+             * Bottom Panel 滑上來
+             */
+            requestAnimationFrame(function () {
+                voiceResultPanel.classList.add(
+                    "show"
+                );
+            });
+        }
+        function closeResultPanel(autoListen = true) {
+            voiceResultPanel.classList.remove(
+                "show"
+            );
+            if (!autoListen) {
+                return;
+            }
+            setTimeout(function () {
+                startVoiceRecognition();
+            }, 400);
+        }
+        voiceResultClose.addEventListener(
+            "click",
+            closeResultPanel
+        );
+        /* ==================================================
+           普通 Search
+           ================================================== */
+        function searchModel(text) {
+            text = text.trim();
+            if (!text) {
+                return;
+            }
+            status.textContent =
+                "正在搜索：" + text;
+            result.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border"></div>
+        </div>
+    `;
+            fetch(
+                "{% url 'pkiapp:voice_model_search_api' %}" +
+                "?q=" +
+                encodeURIComponent(text)
+            )
+                .then(response => response.json())
+                .then(data => {
+                    console.log(
+                        "Search:",
+                        data
+                    );
+                    if (!data.success) {
+                        result.innerHTML = `
+                <div class="alert alert-warning">
+                    ${
+                            data.message ||
+                            "没有找到型号"
+                        }
+                </div>
+            `;
+                        return;
+                    }
+                    status.textContent =
+                        "型号：" +
+                        (data.model || text);
+                    renderResult(data);
+                })
+                .catch(error => {
+                    console.error(error);
+                    result.innerHTML = `
+            <div class="alert alert-danger">
+                Search Error
+            </div>
+        `;
+                });
+        }
+        /* ==================================================
+           普通 Search Result
+           ================================================== */
+        function renderResult(data) {
+            let html = "";
+            if (data.links) {
+                html += `
+            <div class="list-group">
+        `;
+                data.links.forEach(item => {
+                    html += `
+                <a
+                    href="${item.url}"
+                    class="list-group-item
+                           list-group-item-action"
+                >
+
+                    <div
+                        class="d-flex
+                               justify-content-between"
+                    >
+
+                        <strong>
+                            ${item.title}
+                        </strong>
+
+                        <span>
+                            →
+                        </span>
+
+                    </div>
+
+                    ${
+                        item.description
+                            ? `
+                            <small
+                                class="text-muted"
+                            >
+                                ${item.description}
+                            </small>
+                          `
+                            : ""
+                    }
+
+                </a>
+            `;
+                });
+                html += `
+            </div>
+        `;
+            }
+            result.innerHTML = html;
+        }
+        /* ==================================================
+           Web Audio API
+           Real Microphone Wave
+           ================================================== */
+        let audioContext = null;
+        let analyser = null;
+        let microphone = null;
+        let animationId = null;
+        let audioStream = null;
+        async function startWave() {
+            if (audioContext) {
+                return;
+            }
+            try {
+                audioStream =
+                    await navigator.mediaDevices
+                        .getUserMedia({
+                            audio: true
+                        });
+                audioContext =
+                    new (
+                        window.AudioContext ||
+                        window.webkitAudioContext
+                    )();
+                analyser =
+                    audioContext.createAnalyser();
+                analyser.fftSize = 2048;
+                microphone =
+                    audioContext.createMediaStreamSource(
+                        audioStream
+                    );
+                microphone.connect(analyser);
+                drawWave();
+            } catch (error) {
+                console.error(
+                    "Microphone error:",
+                    error
+                );
+                voiceDialogStatus.textContent =
+                    "无法访问麦克风";
+            }
+        }
+        function drawWave() {
+            if (!analyser) {
+                return;
+            }
+            const canvas =
+                voiceCanvas;
+            const ctx =
+                canvas.getContext("2d");
+            const width =
+                canvas.width =
+                    canvas.clientWidth *
+                    window.devicePixelRatio;
+            const height =
+                canvas.height =
+                    canvas.clientHeight *
+                    window.devicePixelRatio;
+            ctx.clearRect(
+                0,
+                0,
+                width,
+                height
+            );
+            const bufferLength =
+                analyser.fftSize;
+            const dataArray =
+                new Uint8Array(bufferLength);
+            analyser.getByteTimeDomainData(
+                dataArray
+            );
+            ctx.beginPath();
+            const sliceWidth =
+                width / bufferLength;
+            let x = 0;
+            for (
+                let i = 0;
+                i < bufferLength;
+                i++
+            ) {
+                const value =
+                    dataArray[i] / 128.0;
+                const y =
+                    value * height / 2;
+                if (i === 0) {
+                    ctx.moveTo(
+                        x,
+                        y
+                    );
+                } else {
+                    ctx.lineTo(
+                        x,
+                        y
+                    );
+                }
+                x += sliceWidth;
+            }
+            ctx.lineWidth =
+                3 * window.devicePixelRatio;
+            ctx.strokeStyle =
+                "#0d6efd";
+            ctx.stroke();
+            animationId =
+                requestAnimationFrame(
+                    drawWave
+                );
+        }
+        function stopWave() {
+            if (animationId) {
+                cancelAnimationFrame(
+                    animationId
+                );
+                animationId = null;
+            }
+            if (audioStream) {
+                audioStream
+                    .getTracks()
+                    .forEach(
+                        track => track.stop()
+                    );
+                audioStream = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            analyser = null;
+            microphone = null;
+        }
+        /* ==================================================
+           Stop Recognition
+           ================================================== */
+        function stopRecognition() {
+            if (!voiceModelRecognition) {
+                return;
+            }
+            try {
+                voiceModelRecognition.stop();
+            } catch (e) {
+                console.log(e);
+            }
+        }
+        function showVoiceLanguageMenu() {
+            const oldMenu =
+                document.getElementById(
+                    "voiceLanguageMenu"
+                );
+            if (oldMenu) {
+                oldMenu.remove();
+                return;
+            }
+            const menu =
+                document.createElement("div");
+            menu.id =
+                "voiceLanguageMenu";
+            menu.style.position =
+                "absolute";
+            menu.style.top =
+                "58px";
+            menu.style.left =
+                "10px";
+            menu.style.zIndex =
+                "2200";
+            menu.style.background =
+                "#fff";
+            menu.style.color =
+                "#212529";
+            menu.style.borderRadius =
+                "12px";
+            menu.style.padding =
+                "6px";
+            menu.style.minWidth =
+                "170px";
+            menu.style.boxShadow =
+                "0 8px 30px rgba(0,0,0,.35)";
+            Object.entries(
+                voiceLanguages
+            ).forEach(
+                ([key, language]) => {
+                    const item =
+                        document.createElement("button");
+                    item.type =
+                        "button";
+                    item.textContent =
+                        language.name;
+                    item.style.display =
+                        "block";
+                    item.style.width =
+                        "100%";
+                    item.style.padding =
+                        "10px 14px";
+                    item.style.border =
+                        "0";
+                    item.style.background =
+                        "transparent";
+                    item.style.textAlign =
+                        "left";
+                    item.style.borderRadius =
+                        "8px";
+                    item.style.cursor =
+                        "pointer";
+                    if (
+                        key ===
+                        currentVoiceLanguage
+                    ) {
+                        item.style.fontWeight =
+                            "600";
+                    }
+                    item.onclick =
+                        function () {
+                            setVoiceLanguage(key);
+                            menu.remove();
+                        };
+                    menu.appendChild(item);
+                }
+            );
+            document
+                .querySelector(
+                    ".voice-dialog-content"
+                )
+                .appendChild(menu);
+        }
+        function setVoiceLanguage(lang) {
+            if (!voiceLanguages[lang]) {
+                return;
+            }
+            currentVoiceLanguage =
+                lang;
+            voiceModelRecognition.lang =
+                voiceLanguages[lang].code;
+            voiceLanguageBtn.textContent =
+                "🌐 " +
+                voiceLanguages[lang].name;
+            console.log(
+                "Voice language:",
+                voiceLanguages[lang].code
+            );
+        }
+    </script>
+
+
+
+    <script>
+        // Start the copied Voice Model Search automatically when this page opens.
+        document.addEventListener("DOMContentLoaded", function () {
+            openVoiceDialog();
+        });
+    </script>
+
+{% endblock %}

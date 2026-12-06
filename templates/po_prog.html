@@ -1,0 +1,163 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="container">
+    <div>
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <ul class="nav nav-pills" role="tablist">
+            <li class="nav-item">
+                Dang kiem tra {{ searchfield }} {{ lt }} ngay, CRD：
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill"
+                   href="{% url 'pkiapp:poprog_cal' fac='PKI' lt=3 searchfield=searchfield %}">Trong 3ngay</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill"
+                   href="{% url 'pkiapp:poprog_cal' fac='PKI' lt=7 searchfield=searchfield %}">Trong 7ngay</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill"
+                   href="{% url 'pkiapp:poprog_cal' fac='PKI' lt=10 searchfield=searchfield %}">Trong 10ngay</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill"
+                   href="{% url 'pkiapp:poprog_cal' fac='PKI' lt=30 searchfield=searchfield %}">Trong 30ngay</a>
+            </li>
+            <!--            <li class="nav-item">-->
+            <!--                <a class="nav-link {% if request.path == url %}
+                active{% endif %}" data-toggle="pill" href="{% url 'pkiapp:poprog' fac='PKI' lt=60 searchfield=searchfield %}">60天內</a>-->
+            <!--            </li>-->
+            <!--            {% if searchfield == "成品數" %}-->
+                <!--            <li class="nav-item">-->
+                <!--                <a class="nav-link {% if request.path == url %}
+                    active{% endif %}" data-toggle="pill" href="{% url 'pkiapp:poprog_cal' fac='ALL' lt=360 searchfield=searchfield %}">ALL</a>-->
+                <!--            </li>-->
+                <!--            {% endif %}-->
+        </ul>
+    </div>
+    <!--    #可以filter-->
+    <!--    <input class="form-control" id="myInput" type="text" placeholder="Search..">-->
+
+    <div>
+        <ul class="list-unstyled">
+            <div class="row">
+                <table id="tablemaster"
+                       data-toggle="table"
+                       data-key-events="true"
+                       data-toolbar="#toolbar"
+                       class="table table-sm table-striped">
+                    <!--                       data-id-field="最新交期"-->
+                    <!--                       data-response-handler="responseHandler"-->
+                    <thead>
+                    <tr>
+                        {% for thead in mytotalheads %}
+                            <th data-sortable="true"> {{ thead }}</th>
+                        {% endfor %}
+
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for tr in mytotalrows %}
+                        <tr>
+                            {% for k,v in tr.items %}
+                                <td class="text-end">{{ v }}</td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <script>
+                    $(function () {
+                        $('#tablemaster').bootstrapTable({
+                            exportDataType: $(this).val(),
+                            exportTypes: ['xlsx', 'pdf',],
+
+                        })
+
+                    })
+                </script>
+            </div>
+            <div class="row">
+                <div class="accordion" id="accordionExample">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingOne">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                                <strong>hien thi chi tiet</strong>
+                            </button>
+                        </h2>
+                        <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne"
+                             data-bs-parent="#accordionExample">
+                            <div class="accordion-body">
+                                <table data-toggle="table"
+                                       id="table"
+                                       data-show-export="true"
+                                       class="table table-sm table-striped"
+                                       data-buttons-align="left"
+                                       data-show-footer="true"
+                                       data-show-columns="true"
+                                       data-filter-control="true">
+                                    <thead>
+                                    
+                                    <tr>
+                                        <th data-field="客戶" data-filter-control="select">BUY</th>
+                                        <th data-field="季節" data-filter-control="input">STYLE</th>
+                                        <th data-field="BUY" data-filter-control="select">BUY</th>
+                                        <th data-field="STYLE" data-filter-control="input">STYLE</th>
+                                        <th data-field="MPO" data-filter-control="input">MPO</th>
+                                        <th data-field="色組" data-filter-control="input">COL</th>
+                                        <th data-field="國別" data-filter-control="input">NUOC</th>
+                                        <th data-field="CPO" data-filter-control="input">CPO</th>
+                                        <th data-field="最新交期" data-filter-control="select" data-sortable="true">CRD</th>
+                                        <th data-field="出貨方式" data-filter-control="select">P.T.</th>
+                                        <th data-field="工廠" data-filter-control="select">XUONG</th>
+                                        <th data-field="訂單數">SL PO</th>
+                                        <th data-field="加裁數">SL CAT</th>
+                                        <th data-field="欠數" data-falign="right" data-footer-formatter="QTYFormatter">SO
+                                            THIEU
+                                        </th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for tr in trows %}
+                                        <tr>
+                                            {% for k,v in tr.items %}
+                                                <th class="text-end">{{ v }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                                <script>
+                                    $(function () {
+                                        $('#table').bootstrapTable({
+                                            exportDataType: $(this).val(),
+                                            exportTypes: ['excel', 'pdf',],
+                                        })
+                                    })
+
+                                    function QTYFormatter(data) {
+                                        var field = this.field
+                                        return 'Total:' + data.map(function (row) {
+                                            return +row[field]
+                                        }).reduce(function (sum, i) {
+                                            return sum + i
+                                        }, 0)
+                                    }
+
+                                </script>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </ul>
+    </div>
+{% endblock %}
+
+
+
+
+
+
+

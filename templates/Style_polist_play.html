@@ -1,0 +1,107 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <style>
+        {% comment %}        .carousel-control-prev-icon,
+                .carousel-control-next-icon {
+                    height: 100px;
+                    width: 100px;
+                    outline: black;
+                    background-size: 100%, 100%;
+                    border-radius: 50%;
+                    border: 1px solid black;
+                    background-image: none;
+                }{% endcomment %}
+
+        .carousel-control-next-icon:after {
+            content: '>';
+            font-size: 60px;
+            color: darkblue;
+        }
+
+        .carousel-control-prev-icon:after {
+            content: '<';
+            font-size: 60px;
+            color: darkblue;
+        }
+    </style>
+
+{#    浮窗#}
+    <style>
+        .shadow_css {
+            display: none;
+            position: absolute;
+            top: 0%;
+            left: 0%;
+            width: 100%;
+            height: 100%;
+            background-color: black;
+            z-index: 10;
+            /* 为mozilla firefox 设置透明度  */
+            -moz-opacity: 0.6;
+            /* 设置透明度 */
+            opacity: .60;
+            /* 为IE 设置透明度  */
+            filter: alpha(opacity=66);
+        }
+
+        .window_css {
+            display: none;
+            position: absolute;
+            top: 10%;
+            left: 10%;
+            width: 80%;
+            height: 80%;
+            border: 3px solid honeydew;
+            background-color: aliceblue;
+            z-index: 11;
+        }
+    </style>
+
+
+
+    <div class="container">
+        <div class="header col-sm-12  col-xs-12 text-md-center">
+            <div id="carouselExampleCaptions" class="carousel slide" data-bs-ride="carousel">
+                <div class="carousel-inner ">
+                    {% for img in piclist %}
+
+                        {% if  forloop.counter0 ==  0 %}
+                            <div class="carousel-item active ">
+                        {% else %}
+                            <div class="carousel-item ">
+                        {% endif %}
+
+                    <img height="480px" src="/media/{{ img }}"
+                         class="d-block col-md-4"
+                         alt="...">
+{#                    <div class="carousel-caption d-none d-md-block">#}
+{#                        <h4>><font color="blue">{{ img }}</font></h4>#}
+{#                    </div>#}
+
+                    </div>
+
+                    {% endfor %}
+                </div>
+
+
+            <a class="carousel-control-prev" type="button" data-bs-target="#carouselExampleCaptions"
+               data-bs-slide="prev">
+                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Previous</span>
+            </a>
+            <a class="carousel-control-next" type="button" data-bs-target="#carouselExampleCaptions"
+               data-bs-slide="next">
+                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Next</span>
+            </a>
+        </div>
+        <div class="col-sm-12  col-xs-12 text-start">
+            {% for img in piclist %}
+                <a href='/media/{{ img }}' targe="_imgshow">
+                    <img src='/media/{{ img }}' style="height:70px; width: 60px" class="border">
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content-main">
+
+    <div class="module">
+        <h1>確認匯入款式部件</h1>
+
+        <h2>Excel 分析結果</h2>
+
+        <table class="adminlist" style="width:100%; margin-bottom:20px;">
+            <tr>
+                <th style="text-align:left;">項目</th>
+                <th style="text-align:right;">數量</th>
+            </tr>
+            <tr>
+                <td>STYLE</td>
+                <td style="text-align:right;">
+                    {{ import_data.excel_styles|length }}
+                </td>
+            </tr>
+            <tr>
+                <td>Excel 明細</td>
+                <td style="text-align:right;">
+                    {{ import_data.total_rows }}
+                </td>
+            </tr>
+            <tr>
+                <td>已存在 STYLE</td>
+                <td style="text-align:right;">
+                    {{ import_data.existing_styles|length }}
+                </td>
+            </tr>
+            <tr>
+                <td>新 STYLE</td>
+                <td style="text-align:right;">
+                    {{ import_data.new_styles|length }}
+                </td>
+            </tr>
+            <tr>
+                <td>找到 MODEL</td>
+                <td style="text-align:right;">
+                    {{ import_data.existing_models|length }}
+                </td>
+            </tr>
+            <tr>
+                <td>找不到 MODEL</td>
+                <td style="text-align:right;">
+                    {{ import_data.missing_models|length }}
+                </td>
+            </tr>
+            <tr>
+                <td>可以匯入的明細</td>
+                <td style="text-align:right;">
+                    {{ import_data.valid_detail_count }}
+                </td>
+            </tr>
+            <tr>
+                <td>因 MODEL 不存在而跳過</td>
+                <td style="text-align:right;">
+                    {{ import_data.missing_detail_count }}
+                </td>
+            </tr>
+        </table>
+
+        {% if import_data.existing_styles %}
+        <div class="messagelist">
+            <div class="warning">
+                以下 STYLE 已存在，確認後會先刪除原有資料，再重新匯入：
+                <br><br>
+                {% for style in import_data.existing_styles %}
+                    <strong>{{ style }}</strong>{% if not forloop.last %}、{% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if import_data.missing_models %}
+        <div class="messagelist">
+            <div class="error">
+                <strong>以下 MODEL 不存在：</strong>
+                <br><br>
+                {% for model in import_data.missing_models %}
+                    <strong>{{ model }}</strong>{% if not forloop.last %}、{% endif %}
+                {% endfor %}
+                <br><br>
+                這些 MODEL 對應的明細匯入后再修改。
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="submit-row">
+
+            <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <input
+                    type="submit"
+                    value="確認匯入"
+                    class="default"
+                >
+            </form>
+
+            <a
+                href="{% url 'admin:mc_parts_import_excel' %}"
+                class="button"
+            >
+                取消
+            </a>
+
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

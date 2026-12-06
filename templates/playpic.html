@@ -1,0 +1,82 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<style>
+{#.carousel-control-prev-icon,#}
+{#.carousel-control-next-icon {#}
+{#  height: 100px;#}
+{#  width: 100px;#}
+{#  outline: black;#}
+{#  background-size: 100%, 100%;#}
+{#  border-radius: 50%;#}
+{#  border: 1px solid black;#}
+{#  background-image: none;#}
+{#}#}
+
+.carousel-control-next-icon:after
+{
+  content: '>';
+  font-size: 55px;
+  color: red;
+}
+
+.carousel-control-prev-icon:after {
+  content: '<';
+  font-size: 55px;
+  color: red;
+}
+</style>
+
+
+<div class="container">
+
+    <div id="carouselExampleCaptions" class="carousel slide" data-bs-ride="carousel">
+{#        <div class="carousel-indicators">#}
+{#            <button type="button" data-bs-target="#carouselExampleCaptions" data-bs-slide-to="0" class="active"#}
+{#                    aria-current="true" aria-label="Slide 1"></button>#}
+{#            <button type="button" data-bs-target="#carouselExampleCaptions" data-bs-slide-to="1"#}
+{#                    aria-label="Slide 2"></button>#}
+{#            <button type="button" data-bs-target="#carouselExampleCaptions" data-bs-slide-to="2"#}
+{#                    aria-label="Slide 3"></button>#}
+{#        </div>#}
+{#        <ol class="carousel-indicators">#}
+{#            <li data-target="#carouselExampleIndicators" data-slide-to="0" class="active"></li>#}
+{#            <li data-target="#carouselExampleIndicators" data-slide-to="1"></li>#}
+{#            <li data-target="#carouselExampleIndicators" data-slide-to="2"></li>#}
+{#        </ol>#}
+
+        <div class="carousel-inner" >
+            {% for id, record in df.iterrows %}
+
+                {% if  id ==  0 %}
+                    <div class="carousel-item   active">
+                {% else %}
+                    <div class="carousel-item ">
+                {% endif %}
+
+            <iframe width="100%" height="600px" src="../../../../media/meeting/{{ record.picname }}"
+                    class="d-block w-100"
+                    alt="..." name="contentIFrame"
+                    frameborder="0" scrolling="yes"></iframe>
+            <div class="carousel-caption d-none d-md-block">
+                <h4>><font color="blue">{{ record.desc }}</font></h4>
+            </div>
+
+            </div>
+
+            {% endfor %}
+
+
+
+        <a class="carousel-control-prev" type="button" data-bs-target="#carouselExampleCaptions"
+                data-bs-slide="prev">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+            <span class="visually-hidden">Previous</span>
+        </a>
+        <a class="carousel-control-next" type="button" data-bs-target="#carouselExampleCaptions"
+                data-bs-slide="next">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+            <span class="visually-hidden">Next</span>
+        </a>
+    </div>
+        </div>
+{% endblock %}

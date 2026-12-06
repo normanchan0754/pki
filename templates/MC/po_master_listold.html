@@ -1,0 +1,183 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <h1>PO Master List</h1>
+    <div id="toolbar" class="toolbar">
+        <a href="{% url 'pkiapp:po_master_create' %}" class="create-btn">Create New PO Master</a>
+        <button class="send-btn" id="send-selected" disabled>發送</button>
+    </div>
+    {% if po_masters %}
+        <table id="po-master-table" class="table table-bordered table-hover"
+               data-toggle="table"
+               data-toolbar="#toolbar"
+               data-show-columns="true"
+               data-show-toggle="true"
+               data-show-refresh="true"
+               data-pagination="true"
+               data-page-size="10"
+               data-page-list="[10, 25, 50, 100]"
+               data-checkbox-header="true"
+               data-id-field="id"
+               data-unique-id="id">
+            <thead>
+                <tr>
+                    <th data-checkbox="true"></th>
+                    <th data-field="group">Group</th>
+                    <th data-field="style">Style</th>
+                    <th data-field="start_date">Start Date</th>
+                    <th data-field="end_date">End Date</th>
+                    <th data-field="po_quantity">PO Quantity</th>
+                    <th data-field="daily_demand">Daily Demand</th>
+                    <th data-field="ie_seconds">IE Seconds</th>
+                    <th data-field="pk">PK</th>
+                    <th data-field="actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for po in po_masters %}
+                    <tr data-id="{{ po.pk }}">
+                        <td></td> <!-- 複選框由Bootstrap Table自動生成 -->
+                        <td>{{ po.group_text.name }}</td>
+                        <td>{{ po.style_text.style_text }}</td>
+                        <td>{{ po.start_date }}</td>
+                        <td>{{ po.end_date }}</td>
+                        <td>{{ po.poqty_int }}</td>
+                        <td>{{ po.daily_int }}</td>
+                        <td>{{ po.ie_int }}</td>
+                        <td>{{ po.pk }}</td>
+                        <td>
+                            <a href="{% url 'pkiapp:po_master_update' po.pk %}" class="text-primary">Edit</a>
+                            <a href="{% url 'pkiapp:po_master_delete' po.pk %}" class="text-danger">Delete</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No PO Master records found.</p>
+    {% endif %}
+
+    <!-- Bootstrap 模態框 -->
+    <div class="modal fade" id="resultModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">處理結果</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="resultMessage"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">確定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+    <!-- Bootstrap JS and Popper.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/Zjvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js" integrity="sha384-0pUGZvbkm6XF6gxjEnlmuGrJXVbNuzT9qBBavbLwCsOGabYfZo0T0to5eqruptLy" crossorigin="anonymous"></script>
+    <!-- Bootstrap Table JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.1/dist/bootstrap-table.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            // 檢查 jQuery 和 Bootstrap Table 是否加載
+            {#console.log('jQuery loaded:', typeof $);#}
+            {#console.log('Bootstrap Table loaded:', typeof $.fn.bootstrapTable);#}
+
+            // 防止重複初始化
+            if ($('#po-master-table').hasClass('table')) {
+                {#console.log('Destroying existing Bootstrap Table');#}
+                $('#po-master-table').bootstrapTable('destroy');
+            }
+
+            // 初始化 Bootstrap Table
+            $('#po-master-table').bootstrapTable({
+                uniqueId: 'id',
+                onLoadSuccess: function() {
+                    {#console.log('Bootstrap Table loaded successfully');#}
+                    if ($('#po-master-table th[data-checkbox="true"]').length) {
+                        console.log('Checkbox column detected');
+                    } else {
+                        console.error('Checkbox column not found');
+                    }
+                },
+                onLoadError: function(status) {
+                    console.error('Bootstrap Table failed to load: ', status);
+                }
+            });
+
+            // 檢查表格 HTML
+            {#console.log('Table HTML:', $('#po-master-table').html());#}
+
+            // 動態啟用/禁用「發送」按鈕
+            $('#po-master-table').on('check.bs.table uncheck.bs.table check-all.bs.table uncheck-all.bs.table', function(e, row) {
+                {#console.log('Check event triggered:', e.type, row);#}
+                const selections = $('#po-master-table').bootstrapTable('getSelections');
+                console.log('Selections:', selections);
+                const selectedIds = selections
+                    .map((row, index) => {
+                        // 嘗試從 DOM 元素查找對應行
+                        const $row = $('#po-master-table tbody tr').filter(function() {
+                            const cells = $(this).find('td');
+                            return cells.eq(1).text() === row.group && cells.eq(2).text() === row.style;
+                        });
+                        const id = $row.length ? $row.data('id') : null;
+                        console.log('Row ID attempt:', { row, id, index });
+                        return id;
+                    })
+                    .filter(id => id != null && id !== '');
+                console.log('Selected IDs:', selectedIds);
+                $('#send-selected').prop('disabled', selectedIds.length === 0);
+                console.log('Send button disabled:', $('#send-selected').prop('disabled'));
+            });
+
+            // 處理「發送」按鈕點擊
+            $('#send-selected').on('click', function() {
+                const selections = $('#po-master-table').bootstrapTable('getSelections');
+                console.log('Raw selections:', selections);
+                const selectedIds = selections
+                    .map((row, index) => {
+                        const $row = $('#po-master-table tbody tr').filter(function() {
+                            const cells = $(this).find('td');
+                            return cells.eq(1).text() === row.group && cells.eq(2).text() === row.style;
+                        });
+                        const id = $row.length ? $row.data('id') : null;
+                        console.log('Row ID attempt for send:', { row, id, index });
+                        return id;
+                    })
+                    .filter(id => id != null && id !== '');
+                console.log('Filtered selected IDs:', selectedIds);
+
+                if (selectedIds.length === 0) {
+                    $('#resultMessage').text('請至少選擇一條有效記錄！');
+                    new bootstrap.Modal(document.getElementById('resultModal')).show();
+                    return;
+                }
+
+                console.log('Sending data:', { ids: JSON.stringify(selectedIds) });
+                $.ajax({
+                    url: '{% url "pkiapp:send_po_masters" %}',
+                    type: 'POST',
+                    data: {
+                        ids: JSON.stringify(selectedIds),
+                        csrfmiddlewaretoken: '{{ csrf_token }}'
+                    },
+                    success: function(response) {
+                        $('#resultMessage').text(response.status === 'success' ? '發送成功：' + response.message : '發送失敗：' + response.message);
+                        new bootstrap.Modal(document.getElementById('resultModal')).show();
+                        if (response.status === 'success') {
+                            $('#po-master-table').bootstrapTable('refresh', { silent: true });
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        $('#resultMessage').text('發送失敗：' + (xhr.responseJSON?.message || error));
+                        new bootstrap.Modal(document.getElementById('resultModal')).show();
+                    }
+                });
+            });
+        });
+    </script>
+{% endblock content %}

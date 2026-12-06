@@ -1,0 +1,159 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/fullcalendar.css' %}"/>
+    <script src="{% static 'js/jquery.min.js' %}"></script>
+    <script src="{% static 'js//moment.min.js' %}"></script>
+    <script src="{% static 'js/fullcalendar.min.js' %}"></script>
+
+    <script>
+        $(document).ready(function () {
+            var calendar = $('#calendar').fullCalendar({
+                header: {
+                    left: 'next today', //prev,
+                    center: 'title',
+                    theme: 'false',
+                    right: 'basicWeek,month',//agendaWeek,agendaDay,basicDay'
+                },
+                events: [
+                    {% for i in events %}    //这里对数据库内容作了循环展示
+                        {
+                            title: '{{ i.style_text }}:{{ i.group_text }}-{{ i.styleco_text }}',
+                            start: new Date({{ i.start_date|date:"Y,m-1, d" }}),   // 这里格式是new Date(y, m, d)，所以用这样的写法，Django前端大法好！！！
+                            end: new Date({{ i.start_date|date:"Y, m-1, d" }}),   // 这里格式是new Date(y, m, d)，所以用这样的写法，Django前端大法好！！！
+                            {#backgroundColor: '{% if i.factoryname_text_id == "A" %} #f56954 {% elif i.factoryname_text_id == "B" %} #c9cc06 {% elif i.factoryname_text_id == "C" %} #00c0ef  {% endif %}', //获取事件状态加以判断，赋予不同的颜色#}
+                            backgroundColor: '{% if i.styleco_text == "NEW" %} #f56954 {% else %} #00c0ef  {% endif %}',
+                            {#borderColor: '{% if i.styleco_text == "NEW" %} #f56954 {% else %} #c9cc06  {% endif %}',#}
+                            {#borderColor: '{% if i.factoryname_text_id == "A" %} #f56954 {% elif i.factoryname_text_id == "B" %} #c9cc06 {% elif i.factoryname_text_id == "C" %} #00c0ef  {% endif %}',#}
+                            {#textColor:'{% if i.styleco_text == "NEW" %} #f56954 {% else %} #c9cc06  {% endif %}',#}
+                            url: '../../../../admin/pki/events/{{ i.id }}/',  //这样可以点击任务，进行进一步的查看、修改或者删除#}
+                            allDay: true  //由于我这个任务不需要精确到具体分钟，所以直接选择一整天
+                        },
+                    {% endfor %}
+                ],
+                selectable: true,
+                selectHelper: true,
+                editable: true,
+                eventLimit: true,
+                eventClick: function (event) {
+                    if (event.url) {
+                        window.open(event.url)
+                        return false
+                    }
+                }
+                {#select: function (start, end, allDay) {#}
+                {#    var title = prompt("请输入任务名称：");#}
+                {#    window.location.href ='../../../../admin/pki/events/add/';#}
+                {#    window.open("../../../../admin/pki/events/add/","_blank");#}
+                {#    if (title) {#}
+                {#        var start = $.fullCalendar.formatDate(start, "Y-MM-DD");#}
+                {#        	// 任务起始时间，可以精确到秒#}
+                {#        var end = $.fullCalendar.formatDate(end, "Y-MM-DD");#}
+                {#        	// 任务结束时间#}
+                {#        $.ajax({#}
+                {#            type: "GET",#}
+                {#            url: "{% url 'pkiapp:add_event' %}",#}
+                {#            data: {'title': title, 'start': start, 'end': end},#}
+                {#            dataType: "json",#}
+                {#            success: function (data) {#}
+                {#                calendar.fullCalendar('refetchEvents');#}
+                {#                alert("添加任务成功！！！");#}
+                {#                location.reload();  // 刷新一下页面#}
+                {#            },#}
+                {#            failure: function (data) {#}
+                {#                alert('添加失败，请检查问题！！！');#}
+                {#            }#}
+                {#        });#}
+                {#    }#}
+                {#    }#}
+                {#,#}
+            });
+        });
+    </script>
+
+    <body>
+    <h2 align="center">轉款日程表</h2>
+
+    <div class="row text-center">
+        <div class="col-sm-4">
+            <div>
+                <p class="h4" >hop truoc khi len chuyen</p>
+                <p class="h5" align="left">ngay: len chuyen truoc 2 ngay</p>
+                <p class="h5" align="left">mail: xuong sinh quan thu 4 hang tuan phat mail ra</p>
+                <p class="h5" align="left">can bo: mt, nguoi </p>
+                <p class="h5" align="left">bt: may, rap </p>
+                <p class="h5" align="left">xt,to truong : lieu, gia cong </p>
+                <p class="h5" align="left">lean: so do sap may, trong diem pham chat, cong doan cham nhat </p>
+            </div>
+            <p class="h4">本月轉款統計</p>
+            <p class="h5"><a href={% url 'pkiapp:calendar' 'ALL' %}>ALL</a>  <a
+                    href={% url 'pkiapp:calendar' 'A' %}>XA</a>  <a href={% url 'pkiapp:calendar' 'B' %}>XB</a>  <a
+                    href={% url 'pkiapp:calendar' 'C' %}>XC</a></p>
+
+            <table id="events_mon"
+                   data-toggle="table"
+                   data-key-events="true"
+                   data-toolbar="#toolbar"
+                   class="table table-sm table-striped">
+                <thead>
+                <tr>
+                    <th data-field="factoryname_text" data-sortable="true">Fac</th>
+                    <th data-field="styleco_text" data-sortable="true">CO</th>
+                    <th data-field="QTY" data-sortable="true">QTY</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for record in events_mon %}
+                    <tr>
+                        <td class="fs-6 text-begin">{{ record.factoryname_text }}</td>
+                        <td class="fs-6 text-begin">{{ record.styleco_text }}</td>
+                        <td class="fs-6 text-begin">{{ record.QTY | floatformat }}</td>
+                    </tr>
+                {% endfor %}
+
+                </tbody>
+            </table>
+            <p></p>
+            <p class="h4"><a href='../../../../admin/pki/events/add/' target="New">計劃轉款</a></p>
+            <table id="events"
+                   data-toggle="table"
+                   data-key-events="true"
+                   data-toolbar="#toolbar"
+                   class="table table-sm table-striped">
+                <thead>
+                <tr>
+                    <th data-field="factoryname_text" data-sortable="true">Fac</th>
+                    <th data-field="group_text" data-sortable="true">Group</th>
+                    <th data-field="style_text" data-sortable="true">Style</th>
+                    <th data-field="styleco_text" data-sortable="true">CO</th>
+                    <th data-field="start_date" data-sortable="true">DATE</th>
+                    <th data-field="lean_text" data-sortable="true">Lean員</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for record in events %}
+                    <tr>
+                        <td class="fs-6 text-begin">{{ record.factoryname_text }}</td>
+                        <td class="fs-6 text-begin"><a
+                                href="{% url 'pkiapp:cmtdetail' fac=record.factoryname_text group=record.group_text %}">{{ record.group_text }}</a>
+                        </td>
+{#                        <td>{{ record.group_text }}</td>#}
+                        <td class="fs-6 text-begin">{{ record.style_text }}</td>
+                        <td class="fs-6 text-begin">{{ record.styleco_text }}</td>
+                        <td class="fs-6 text-begin">{{ record.start_date| date:'m/d' }}</td>
+                        <td class="fs-6 text-begin">{{ record.lean_text }}</td>
+                    </tr>
+                {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+        <div class="col-sm-8" id="calendar"></div>
+    </div>
+    </div>
+
+
+    </body>
+{% endblock %}
+<a class="nav-link " href="{% url 'pkiapp:prdplanno' fac='A,B,C' mon='202111' %}"

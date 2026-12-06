@@ -1,0 +1,1170 @@
+
+{% extends 'basePRD26.html' %}
+{% load static %}
+
+{% block content %}
+
+<style>
+    .bc-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+    }
+
+    .bc-toolbar .form-group {
+        min-width: 160px;
+    }
+
+    .bc-toolbar label {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+
+    .bc-modal-table {
+        max-height: 55vh;
+        overflow: auto;
+    }
+
+    .bc-modal-table th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #f1f3f5;
+        white-space: nowrap;
+    }
+
+    .bc-modal-table td {
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .bc-modal-table input {
+        min-width: 70px;
+    }
+
+    .bc-modal-table input[type="number"] {
+        width: 90px;
+    }
+
+    .bc-required::after {
+        content: " *";
+        color: red;
+    }
+
+    .bc-small {
+        font-size: 12px;
+        color: #6c757d;
+    }
+
+    .bc-summary {
+        background: #f8f9fa;
+        padding: 10px 15px;
+        border-radius: 6px;
+        margin-bottom: 10px;
+    }
+    /* 隱藏批量新增明細表第 9～13 欄 */
+#workOrderTable th:nth-child(n+9):nth-child(-n+15),
+#workOrderTable td:nth-child(n+9):nth-child(-n+15) {
+    display: none;
+}
+/* 隱藏對應的整個表單區塊，包括 Label */
+#editModal .col-md-4:has(
+    #editPart,
+    #editFab,
+    #editCutting,
+    #editBundle,
+    #editBundleSn,
+    #editStart,
+    #editEnd
+) {
+    display: none;
+}
+
+</style>
+
+<div class="container-fluid mt-3">
+
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-white">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-upc-scan"></i>
+                    Barcode Cutting 管理
+                </h5>
+
+                <button class="btn btn-primary"
+                        id="btnCreate">
+                    <i class="bi bi-plus-lg"></i>
+                    批量新增
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body">
+
+            <!-- 查詢條件 -->
+            <div class="bc-toolbar mb-3">
+
+                <div class="form-group">
+                    <label>DEPT</label>
+                    <select id="filterDept"
+                            class="form-select form-select-sm">
+                        <option value="">ALL</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>WD NO</label>
+                    <input id="filterJobno"
+                           class="form-control form-control-sm"
+                           placeholder="WDXXXX-XXXXX">
+                </div>
+
+                <div class="form-group">
+                    <label>STYLE / MPO </label>
+                    <input id="filterKeyword"
+                           class="form-control form-control-sm"
+                           placeholder="KEY WORD">
+                </div>
+
+                <div class="form-group">
+                    <label>START</label>
+                    <input type="date"
+                           id="filterDateFrom"
+                           class="form-control form-control-sm">
+                </div>
+
+                <div class="form-group">
+                    <label>END</label>
+                    <input type="date"
+                           id="filterDateTo"
+                           class="form-control form-control-sm">
+                </div>
+
+                <button class="btn btn-success btn-sm"
+                        id="btnSearch">
+                    <i class="bi bi-search"></i> QUERY
+                </button>
+
+                <button class="btn btn-outline-secondary btn-sm"
+                        id="btnReset">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                    CLEAR
+                </button>
+
+            </div>
+
+            <!-- 主表 -->
+            <table id="barcodeTable"></table>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- ========================================= -->
+<!-- 批量新增 Modal -->
+<!-- ========================================= -->
+<div class="modal fade"
+     id="createModal"
+     tabindex="-1">
+
+    <div class="modal-dialog modal-fullscreen-xl-down modal-xl">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle"></i>
+                    批量新增 Barcode Cutting
+                </h5>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <div class="row g-3 mb-3">
+
+                    <div class="col-md-3">
+                        <label class="form-label bc-required">
+                            DEPT
+                        </label>
+                        <select id="createDept"
+                                class="form-select">
+                            <option value="">SELECT</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label bc-required">
+                            WD
+                        </label>
+
+                        <div class="input-group">
+                            <input id="createJobno"
+                                   class="form-control"
+                                   placeholder="KEY IN WD NO">
+
+                            <button class="btn btn-outline-primary"
+                                    id="btnFindJob">
+                                SEARCH
+                            </button>
+                        </div>
+
+                        <select id="jobSelect"
+                                class="form-select mt-2"
+                                style="display:none">
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label">SOURCE</label>
+                        <input class="form-control"
+                               value="FG"
+                               disabled>
+                    </div>
+
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button class="btn btn-success w-100"
+                                id="btnLoadWorkOrder">
+                            <i class="bi bi-download"></i>
+                            LKDOWNLOAD DATA
+                        </button>
+                    </div>
+
+                </div>
+
+<!-- 批量設定 -->
+<div class="card border-primary mb-3">
+    <div class="card-header bg-light">
+        <strong>
+            <i class="bi bi-sliders"></i>
+            BATCH INPUT
+        </strong>
+    </div>
+
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+
+            <div class="col-md-2">
+                <label class="form-label">DEPT</label>
+                <input id="batchPart"
+                       class="form-control form-control-sm"
+                       placeholder="BODY">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">FAB</label>
+                <input id="batchFab"
+                       class="form-control form-control-sm">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">LAYER</label>
+                <input id="batchCutting"
+                       class="form-control form-control-sm"
+                       placeholder="01">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">BUNDLE</label>
+                <input id="batchBundleStart"
+                       type="number"
+                       min="1"
+                       class="form-control form-control-sm"
+                       value="1">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">START</label>
+                <input id="batchSerialStart"
+                       type="number"
+                       min="1"
+                       class="form-control form-control-sm"
+                       value="1">
+            </div>
+
+            <div class="col-md-2">
+                <button id="btnApplyBatch"
+                        type="button"
+                        class="btn btn-primary btn-sm w-100">
+                    <i class="bi bi-lightning-charge"></i>
+                    APPLY
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+                <div class="bc-summary">
+                    <span class="me-4">
+                        明細筆數：
+                        <strong id="workOrderCount">0</strong>
+                    </span>
+
+                    <span class="me-4">
+                        SELECTED：
+                        <strong id="selectedCount">0</strong>
+                    </span>
+
+                    <span>
+                        SL：
+                        <strong id="selectedQty">0</strong>
+                    </span>
+                </div>
+
+                <div class="bc-modal-table">
+                    <table class="table table-bordered table-sm"
+                           id="workOrderTable">
+
+                        <thead>
+                        <tr>
+                            <th>
+                                <input type="checkbox"
+                                       id="checkAll">
+                            </th>
+                            <th>STYLE</th>
+                            <th>MPO</th>
+                            <th>COL</th>
+                            <th>SIZE</th>
+                            <th>GROUP</th>
+                            <th>PC</th>
+                            <th>QTY</th>
+                            <th>部位</th>
+                            <th>布種</th>
+                            <th>裁次</th>
+                            <th>扎號</th>
+                            <th>扎序號</th>
+                            <th>起始</th>
+                            <th>結束</th>
+                        </tr>
+                        </thead>
+
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    取消
+                </button>
+
+                <button class="btn btn-primary"
+                        id="btnSaveCreate">
+                    <i class="bi bi-save"></i>
+                    批量儲存
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- ========================================= -->
+<!-- 編輯 Modal -->
+<!-- ========================================= -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">編輯 Barcode Cutting</h5>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <input type="hidden" id="editId">
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <label>部門</label>
+                        <select id="editDept" class="form-select"></select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>派工單</label>
+                        <input id="editJobno"
+                               class="form-control" readonly>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>STYLE</label>
+                        <input id="editStyle"
+                               class="form-control" readonly>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>MPO</label>
+                        <input id="editMpo"
+                               class="form-control" readonly>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>色組</label>
+                        <input id="editCol"
+                               class="form-control" readonly>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>SIZE</label>
+                        <input id="editSize"
+                               class="form-control" readonly>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>數量</label>
+                        <input type="number"
+                               id="editQty"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>部位</label>
+                        <input id="editPart"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>布種</label>
+                        <input id="editFab"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>裁次</label>
+                        <input id="editCutting"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>扎號</label>
+                        <input id="editBundle"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>扎序號</label>
+                        <input id="editBundleSn"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>起始序號</label>
+                        <input type="number"
+                               id="editStart"
+                               class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>結束序號</label>
+                        <input type="number"
+                               id="editEnd"
+                               class="form-control">
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    取消
+                </button>
+                <button class="btn btn-primary"
+                        id="btnSaveEdit">
+                    儲存修改
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<script>
+$(function () {
+    // 預設開始日期和結束日期為今天（使用本地日期）
+const now = new Date();
+const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')
+].join('-');
+
+$('#filterDateFrom').val(today);
+$('#filterDateTo').val(today);
+    const URLS = {
+        list: "{% url 'pkiapp:barcode_cutting_list' %}",
+        depts: "{% url 'pkiapp:barcode_cutting_depts' %}",
+        jobs: "{% url 'pkiapp:barcode_cutting_jobs' %}",
+        workOrder: "{% url 'pkiapp:barcode_cutting_work_order' %}",
+        create: "{% url 'pkiapp:barcode_cutting_create' %}",
+        updateBase: "{% url 'pkiapp:barcode_cutting_update' pk=0 %}",
+        deleteBase: "{% url 'pkiapp:barcode_cutting_delete' pk=0 %}"
+    };
+
+    const createModal = new bootstrap.Modal(
+        document.getElementById('createModal')
+    );
+
+    const editModal = new bootstrap.Modal(
+        document.getElementById('editModal')
+    );
+
+    let workOrderRows = [];
+
+    // CSRF
+    function getCookie(name) {
+        const cookies = document.cookie.split(';');
+
+        for (const cookie of cookies) {
+            const c = cookie.trim();
+
+            if (c.startsWith(name + '=')) {
+                return decodeURIComponent(
+                    c.substring(name.length + 1)
+                );
+            }
+        }
+        return '';
+    }
+
+    function postJSON(url, data) {
+        return $.ajax({
+            url: url,
+            type: 'POST',
+            contentType: 'application/json',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            data: JSON.stringify(data)
+        });
+    }
+
+    function showError(xhr) {
+        const message =
+            xhr.responseJSON?.message ||
+            '操作失敗，請稍後重試';
+
+        alert(message);
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(
+            /[&<>"']/g,
+            function (c) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[c];
+            }
+        );
+    }
+
+    // ==========================================
+    // 載入部門
+    // ==========================================
+    function loadDepartments() {
+        $.getJSON(URLS.depts, function (res) {
+
+            const options = res.rows.map(row => {
+                return `<option value="${escapeHtml(row.barcodeDept)}">
+                    ${escapeHtml(row.barcodeDept)}
+                    - ${escapeHtml(row.memo_text)}
+                </option>`;
+            }).join('');
+
+            $('#filterDept').html(
+                '<option value="">全部部門</option>' + options
+            );
+
+            $('#createDept').html(
+                '<option value="">請選擇</option>' + options
+            );
+
+            $('#editDept').html(
+                '<option value="">請選擇</option>' + options
+            );
+
+        }).fail(showError);
+    }
+
+    loadDepartments();
+
+
+    // ==========================================
+    // 主表
+    // ==========================================
+    $('#barcodeTable').bootstrapTable({
+        url: URLS.list,
+        method: 'get',
+        pagination: true,
+        sidePagination: 'server',
+        pageSize: 100,
+        pageList: [50, 100, 200, 500],
+        search: false,
+        striped: true,
+        showRefresh: true,
+        showColumns: false,
+        uniqueId: 'id',
+
+        queryParams: function (params) {
+            return {
+                limit: params.limit,
+                offset: params.offset,
+                barcodeDept: $('#filterDept').val(),
+                jobno_text: $('#filterJobno').val(),
+                keyword: $('#filterKeyword').val(),
+                date_from: $('#filterDateFrom').val(),
+                date_to: $('#filterDateTo').val()
+            };
+        },
+
+        columns: [
+            {field: 'id', title: 'ID'},
+            {field: 'barcodeDept', title: 'DEPT'},
+            {field: 'jobno_text', title: 'WD'},
+            {field: 'style_text', title: 'STYLE'},
+            {field: 'mpo_text', title: 'MPO'},
+            {field: 'col_text', title: 'COL'},
+            {field: 'size_text', title: 'SIZE'},
+            {field: 'group_text', title: 'GROUP'},
+            {
+                field: 'poqty_int',
+                title: 'PC',
+                align: 'right',
+                formatter: numberFormatter
+            },
+            {
+                field: 'qty_int',
+                title: 'QTY',
+                align: 'right',
+                formatter: numberFormatter
+            },
+{field: 'part_text', title: '部位', visible: false},
+{field: 'fab_text', title: '布種', visible: false},
+{field: 'cuttingno_text', title: '裁次', visible: false},
+{field: 'bundleno_text', title: '扎號', visible: false},
+{field: 'bundlesn_text', title: '扎序號', visible: false},
+            {field: 'created_at', title: 'CREATE'},
+            {
+                field: 'operate',
+                title: 'ACTION',
+                align: 'center',
+                formatter: operateFormatter,
+                events: {
+                    'click .btn-edit': function (e, value, row) {
+                        openEdit(row);
+                    },
+                    'click .btn-delete': function (e, value, row) {
+                        deleteRecord(row);
+                    }
+                }
+            }
+        ]
+    });
+
+    function numberFormatter(value) {
+        return Number(value || 0).toLocaleString();
+    }
+
+    function operateFormatter(value, row) {
+        if (!row.editable) {
+            return '<span class="text-muted">已鎖定</span>';
+        }
+
+        return `
+            <button class="btn btn-sm btn-outline-primary btn-edit">
+                <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger btn-delete">
+                <i class="bi bi-trash"></i>
+            </button>
+        `;
+    }
+
+    $('#btnSearch').on('click', function () {
+        $('#barcodeTable').bootstrapTable(
+            'refresh', {pageNumber: 1}
+        );
+    });
+
+    $('#btnReset').on('click', function () {
+        $('#filterDept').val('');
+        $('#filterJobno').val('');
+        $('#filterKeyword').val('');
+$('#filterDateFrom').val(today);
+$('#filterDateTo').val(today);
+
+        $('#barcodeTable').bootstrapTable(
+            'refresh', {pageNumber: 1}
+        );
+    });
+
+
+    // ==========================================
+    // 開啟批量新增
+    // ==========================================
+    $('#btnCreate').on('click', function () {
+        $('#createDept').val('');
+        $('#createJobno').val('');
+        $('#jobSelect').hide().empty();
+        $('#workOrderTable tbody').empty();
+        $('#checkAll').prop('checked', false);
+
+        workOrderRows = [];
+        updateSummary();
+
+        // 重置批量設定
+        $('#batchPart').val('');
+        $('#batchFab').val('');
+        $('#batchCutting').val('');
+        $('#batchBundleStart').val(1);
+        $('#batchSerialStart').val(1);
+
+        createModal.show();
+    });
+
+
+    // ==========================================
+    // 搜尋派工單
+    // ==========================================
+    $('#btnFindJob').on('click', function () {
+        const keyword = $('#createJobno').val().trim();
+
+        if (!keyword) {
+            alert('請輸入派工單號');
+            return;
+        }
+
+        $.getJSON(URLS.jobs, {keyword}, function (res) {
+            const select = $('#jobSelect');
+
+            select.empty();
+
+            select.append(
+                '<option value="">請選擇派工單</option>'
+            );
+
+            res.rows.forEach(row => {
+                select.append(
+                    $('<option>')
+                        .val(row.work_order_no)
+                        .text(row.work_order_no)
+                );
+            });
+
+            select.show();
+
+            if (!res.rows.length) {
+                alert('找不到派工單');
+            }
+
+        }).fail(showError);
+    });
+
+    $('#jobSelect').on('change', function () {
+        $('#createJobno').val($(this).val());
+    });
+
+
+    // ==========================================
+    // 載入 work_order
+    // ==========================================
+    $('#btnLoadWorkOrder').on('click', function () {
+
+        const jobno = $('#createJobno').val().trim();
+
+        if (!$('#createDept').val()) {
+            alert('請先選擇部門');
+            return;
+        }
+
+        if (!jobno) {
+            alert('請選擇派工單');
+            return;
+        }
+
+        $.getJSON(
+            URLS.workOrder,
+            {jobno: jobno},
+            function (res) {
+                workOrderRows = res.rows;
+                renderWorkOrderRows();
+            }
+        ).fail(showError);
+    });
+
+
+    function renderWorkOrderRows() {
+
+        const tbody = $('#workOrderTable tbody');
+        tbody.empty();
+
+        workOrderRows.forEach((row, index) => {
+
+            tbody.append(`
+                <tr data-index="${index}">
+                    <td>
+                        <input type="checkbox"
+                               class="form-check-input row-check">
+                    </td>
+
+                    <td>${escapeHtml(row.style_text)}</td>
+                    <td>${escapeHtml(row.mpo_text)}</td>
+                    <td>${escapeHtml(row.col_text)}</td>
+                    <td>${escapeHtml(row.size_text)}</td>
+                    <td>${escapeHtml(row.group_text)}</td>
+
+                    <td class="text-end">
+                        ${numberFormatter(row.planqty_int)}
+                    </td>
+
+                    <td>
+                        <input type="number"
+                               class="form-control form-control-sm input-qty"
+                               min="0"
+                               value="${Number(row.planqty_int || 0)}">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-part">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-fab">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-cutting">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-bundle">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-bundlesn">
+                    </td>
+
+                    <td>
+                        <input type="number"
+                               class="form-control form-control-sm input-start"
+                               min="0"
+                               value="0">
+                    </td>
+
+                    <td>
+                        <input type="number"
+                               class="form-control form-control-sm input-end"
+                               min="0"
+                               value="0">
+                    </td>
+                </tr>
+            `);
+        });
+
+        $('#workOrderCount').text(workOrderRows.length);
+        $('#checkAll').prop('checked', false);
+
+        updateSummary();
+    }
+
+
+    // ==========================================
+    // 全選 / 數量統計
+    // ==========================================
+    $('#checkAll').on('change', function () {
+        $('.row-check').prop(
+            'checked',
+            $(this).prop('checked')
+        );
+
+        updateSummary();
+    });
+
+    $(document).on(
+        'change input',
+        '#workOrderTable .row-check, #workOrderTable .input-qty',
+        updateSummary
+    );
+
+    function updateSummary() {
+        let count = 0;
+        let qty = 0;
+
+        $('#workOrderTable tbody tr').each(function () {
+            const tr = $(this);
+
+            if (tr.find('.row-check').prop('checked')) {
+                count++;
+                qty += Number(
+                    tr.find('.input-qty').val() || 0
+                );
+            }
+        });
+
+        $('#selectedCount').text(count);
+        $('#selectedQty').text(qty.toLocaleString());
+    }
+
+
+    // ==========================================
+    // 批量設定：只處理勾選的明細
+    // ==========================================
+    $('#btnApplyBatch').on('click', function () {
+
+        const part = $('#batchPart').val().trim();
+        const fab = $('#batchFab').val().trim();
+        const cutting = $('#batchCutting').val().trim();
+
+        let bundleNo = Number(
+            $('#batchBundleStart').val()
+        );
+
+        let serialNo = Number(
+            $('#batchSerialStart').val()
+        );
+
+        if (!Number.isSafeInteger(bundleNo) || bundleNo < 1 ||
+            !Number.isSafeInteger(serialNo) || serialNo < 1) {
+            alert('起始扎號及起始序號必須是正整數');
+            return;
+        }
+
+        const selectedRows = $(
+            '#workOrderTable tbody tr'
+        ).filter(function () {
+            return $(this).find('.row-check').prop('checked');
+        });
+
+        if (!selectedRows.length) {
+            alert('請先勾選需要處理的明細');
+            return;
+        }
+
+        // 先檢查全部數量，避免只更新一部分
+        let valid = true;
+
+        selectedRows.each(function () {
+            const qty = Number(
+                $(this).find('.input-qty').val()
+            );
+
+            if (!Number.isSafeInteger(qty) || qty <= 0) {
+                valid = false;
+                return false;
+            }
+        });
+
+        if (!valid) {
+            alert('所有勾選明細的數量必須是正整數');
+            return;
+        }
+
+        // 批量產生
+        selectedRows.each(function () {
+
+            const tr = $(this);
+
+            const qty = Number(
+                tr.find('.input-qty').val()
+            );
+
+            const start = serialNo;
+            const end = serialNo + qty - 1;
+
+            // 保留 3 位扎號：001、002、003
+            const bundleText = String(bundleNo).padStart(3, '0');
+
+            tr.find('.input-part').val(part);
+            tr.find('.input-fab').val(fab);
+            tr.find('.input-cutting').val(cutting);
+
+            tr.find('.input-bundle').val(bundleText);
+            tr.find('.input-bundlesn').val(bundleText);
+
+            tr.find('.input-start').val(start);
+            tr.find('.input-end').val(end);
+
+            bundleNo++;
+            serialNo = end + 1;
+        });
+
+        updateSummary();
+    });
+
+
+    // ==========================================
+    // 批量儲存
+    // ==========================================
+    $('#btnSaveCreate').on('click', function () {
+
+        const dept = $('#createDept').val();
+        const jobno = $('#createJobno').val().trim();
+
+        if (!dept || !jobno) {
+            alert('請選擇部門及派工單');
+            return;
+        }
+
+        const items = [];
+
+        $('#workOrderTable tbody tr').each(function () {
+
+            const tr = $(this);
+
+            if (!tr.find('.row-check').prop('checked')) {
+                return;
+            }
+
+            const index = Number(tr.attr('data-index'));
+            const row = workOrderRows[index];
+
+items.push({
+    work_order_id: row.id,
+    jobno_text: jobno,
+    mpo_text: row.mpo_text,
+                col_text: row.col_text,
+                size_text: row.size_text,
+
+                qty_int: tr.find('.input-qty').val(),
+                part_text: tr.find('.input-part').val(),
+                fab_text: tr.find('.input-fab').val(),
+                cuttingno_text: tr.find('.input-cutting').val(),
+                bundleno_text: tr.find('.input-bundle').val(),
+                bundlesn_text: tr.find('.input-bundlesn').val(),
+                bundlesnstart_int: tr.find('.input-start').val(),
+                bundlesnend_int: tr.find('.input-end').val()
+            });
+        });
+
+        if (!items.length) {
+            alert('請至少選擇一筆明細');
+            return;
+        }
+
+        if (!confirm(`確定新增 ${items.length} 筆記錄？`)) {
+            return;
+        }
+
+        const btn = $(this);
+        btn.prop('disabled', true);
+
+        postJSON(URLS.create, {
+            barcodeDept: dept,
+            jobno_text: jobno,
+            items: items
+        }).done(function (res) {
+            alert(res.message);
+            createModal.hide();
+            $('#barcodeTable').bootstrapTable('refresh');
+
+        }).fail(showError)
+          .always(function () {
+              btn.prop('disabled', false);
+          });
+    });
+
+
+    // ==========================================
+    // 編輯
+    // ==========================================
+    function openEdit(row) {
+        $('#editId').val(row.id);
+        $('#editDept').val(row.barcodeDept);
+        $('#editJobno').val(row.jobno_text);
+        $('#editStyle').val(row.style_text);
+        $('#editMpo').val(row.mpo_text);
+        $('#editCol').val(row.col_text);
+        $('#editSize').val(row.size_text);
+        $('#editQty').val(row.qty_int);
+        $('#editPart').val(row.part_text);
+        $('#editFab').val(row.fab_text);
+        $('#editCutting').val(row.cuttingno_text);
+        $('#editBundle').val(row.bundleno_text);
+        $('#editBundleSn').val(row.bundlesn_text);
+        $('#editStart').val(row.bundlesnstart_int);
+        $('#editEnd').val(row.bundlesnend_int);
+
+        editModal.show();
+    }
+
+    $('#btnSaveEdit').on('click', function () {
+
+        const id = $('#editId').val();
+
+        const data = {
+            barcodeDept: $('#editDept').val(),
+            qty_int: $('#editQty').val(),
+            part_text: $('#editPart').val(),
+            fab_text: $('#editFab').val(),
+            cuttingno_text: $('#editCutting').val(),
+            bundleno_text: $('#editBundle').val(),
+            bundlesn_text: $('#editBundleSn').val(),
+            bundlesnstart_int: $('#editStart').val(),
+            bundlesnend_int: $('#editEnd').val()
+        };
+
+        const btn = $(this);
+        btn.prop('disabled', true);
+
+postJSON(
+    URLS.updateBase.replace(/0\/$/, `${id}/`),
+    data
+).done(function (res) {
+            alert(res.message);
+            editModal.hide();
+            $('#barcodeTable').bootstrapTable('refresh');
+
+        }).fail(showError)
+          .always(function () {
+              btn.prop('disabled', false);
+          });
+    });
+
+
+    // ==========================================
+    // 刪除
+    // ==========================================
+    function deleteRecord(row) {
+
+        if (!confirm(
+            `確定刪除？\n` +
+            `派工單：${row.jobno_text}\n` +
+            `STYLE：${row.style_text}\n` +
+            `色組：${row.col_text}\n` +
+            `SIZE：${row.size_text}`
+        )) {
+            return;
+        }
+
+        postJSON(
+    URLS.deleteBase.replace(/0\/$/, `${row.id}/`),
+    {}
+).done(function (res) {
+            alert(res.message);
+            $('#barcodeTable').bootstrapTable('refresh');
+        }).fail(showError);
+    }
+
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,248 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: inline-block;
+            width: 150px;
+        }
+
+        input, select {
+            padding: 5px;
+            width: 200px;
+            box-sizing: border-box;
+        }
+
+        .detail-section {
+            margin-top: 20px;
+            border-top: 1px solid #ccc;
+            padding-top: 10px;
+        }
+
+        .detail-row {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .error {
+            color: red;
+        }
+
+        small {
+            color: #555;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[readonly] {
+            background-color: #f0f0f0;
+        }
+
+        .move-btn {
+            padding: 5px;
+            margin: 0 5px;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .move-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+    <title>{{ action }} PO Master</title>
+    <h1>{{ action }} PO Master</h1>
+    <form method="post" id="po-master-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.type_text.id_for_label }}">MACHINE:</label>
+            {{ form.type_text }}
+            {% if form.type_text.errors %}
+                <span class="error">{{ form.type_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.group_text.id_for_label }}">Group:</label>
+            {{ form.group_text }}
+            {% if form.group_text.errors %}
+                <span class="error">{{ form.group_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.style_text.id_for_label }}">Style:</label>
+            {{ form.style_text }}
+            {% if form.style_text.errors %}
+                <span class="error">{{ form.style_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.start_date.id_for_label }}">Start Date:</label>
+            {{ form.start_date }}
+            <small>Format: YYYY-MM-DD (e.g., 2025-04-22)</small>
+            {% if form.start_date.errors %}
+                <span class="error">{{ form.start_date.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.end_date.id_for_label }}">End Date:</label>
+            {{ form.end_date }}
+            <small>START DATE + PO_QTY/DAILY_QTY</small>
+            {% if form.end_date.errors %}
+                <span class="error">{{ form.end_date.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.earlyday_int.id_for_label }}">提前生產天數:</label>
+            {{ form.earlyday_int }}
+            <small>可以提前生產的天數</small>
+            {% if form.earlyday_int.errors %}
+                <span class="error">{{ form.earlyday_int.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.poqty_int.id_for_label }}">PO Quantity:</label>
+            {{ form.poqty_int }}
+            <small>Automatically set by detail quantities</small>
+            {% if form.poqty_int.errors %}
+                <span class="error">{{ form.poqty_int.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.daily_int.id_for_label }}">Daily Demand:</label>
+            {{ form.daily_int }}
+            {% if form.daily_int.errors %}
+                <span class="error">{{ form.daily_int.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.ie_int.id_for_label }}">IE Seconds:</label>
+            {{ form.ie_int }}
+            {% if form.ie_int.errors %}
+                <span class="error">{{ form.ie_int.errors }}</span>
+            {% endif %}
+        </div>
+
+        <div class="detail-section">
+            <h2>PO Details</h2>
+            {{ formset.management_form }}
+            {% for detail_form in formset %}
+                <div class="detail-row" data-detail-id="{{ detail_form.instance.id }}">
+                    {{ detail_form.id }}
+                    <button type="button" class="move-btn move-up" title="Move Up"><i class="fas fa-arrow-up"></i>
+                    </button>
+                    <button type="button" class="move-btn move-down" title="Move Down"><i class="fas fa-arrow-down"></i>
+                    </button>
+                    <label for="{{ detail_form.size_text.id_for_label }}">Size:</label>
+                    {{ detail_form.size_text }}
+                    <label for="{{ detail_form.model_text.id_for_label }}">Model:</label>
+                    {{ detail_form.model_text }}
+                    {{ detail_form.model_text_hidden }}
+                    <label for="{{ detail_form.qty_int.id_for_label }}">Quantity:</label>
+                    {{ detail_form.qty_int }}
+                    {{ detail_form.priority_int }}
+                    {% if detail_form.errors %}
+                        <span class="error">{{ detail_form.errors }}</span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        <button type="submit">{{ action }}</button>
+    </form>
+
+    <script>
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: false,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#po-master-form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+
+        document.querySelectorAll('.move-btn').forEach(button => {
+            button.addEventListener('click', function () {
+                const row = this.closest('.detail-row');
+                const detailId = row.dataset.detailId;
+                const direction = this.classList.contains('move-up') ? 'up' : 'down';
+
+                fetch('{% url "pkiapp:po_master_data" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: `detail_id=${detailId}&direction=${direction}`
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data && Array.isArray(data.items) && data.items.length > 0) {
+                            const rows = Array.from(document.querySelectorAll('.detail-row'));
+                            const currentIndex = rows.indexOf(row);
+                            // 更新 priority_int 隱藏字段
+                            data.items.forEach(item => {
+                                const targetRow = rows.find(r => r.dataset.detailId == item.id);
+                                if (targetRow) {
+                                    const priorityInput = targetRow.querySelector('input[name$="-priority_int"]');
+                                    if (priorityInput) {
+                                        priorityInput.value = item.priority_int;
+                                    }
+                                }
+                            });
+                            // 重排 DOM
+                            if (direction === 'up' && currentIndex > 0) {
+                                row.parentNode.insertBefore(row, rows[currentIndex - 1]);
+                            } else if (direction === 'down' && currentIndex < rows.length - 1) {
+                                row.parentNode.insertBefore(rows[currentIndex + 1], row);
+                            }
+                            updateButtonStates();
+                        } else {
+                            alert('Error0: ' + data.message);
+                        }
+                    })
+                    .catch(error => alert('Error1: ' + error));
+            });
+        });
+
+        function updateButtonStates() {
+            const rows = document.querySelectorAll('.detail-row');
+            rows.forEach((row, index) => {
+                const upBtn = row.querySelector('.move-up');
+                const downBtn = row.querySelector('.move-down');
+                upBtn.disabled = index === 0;
+                downBtn.disabled = index === rows.length - 1;
+            });
+        }
+
+        updateButtonStates();
+    </script>
+{% endblock content %}

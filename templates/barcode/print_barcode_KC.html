@@ -1,0 +1,375 @@
+{% extends "basePRD.html" %}{% load static %}{% load pki_tag %}
+{% block content %}
+    <style>
+        /* Custom CSS */
+        .custom-card-body {
+            align-items: stretch;
+        }
+
+        .image-container {
+            height: 100%;
+            width: 120px;
+        }
+
+        .icon-image {
+            width: 240px;
+            height: 120px;
+        }
+    </style>
+
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <a class="nav-link active" id="home-tab" data-bs-toggle="tab" href="#home" role="tab" aria-controls="home"
+               aria-selected="true">SCAN</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="import-tab" data-bs-toggle="tab" href="#profile" role="tab" aria-controls="profile"
+               aria-selected="false">IMPORT</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="hist-tab" data-bs-toggle="tab" href="#hist" role="tab" aria-controls="hist"
+               aria-selected="false">HIST</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="desc-tab" data-bs-toggle="tab" href="#desc" role="tab" aria-controls="desc"
+               aria-selected="false">DESC</a>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="myTabContent">
+        {#        <div class="tab-pane fade p-3" id="desc" role="tabpanel" aria-labelledby="desc-tab">#}
+        {#            <div class="card bg-light mb-4 shadow-sm">#}
+        {#                <div class="card-body custom-card-body d-flex p-4">#}
+        {#                    <div class="content-wrapper flex-grow-1 me-4">#}
+        {#                        <h5 class="card-title text-primary mb-3">操作指南 (v1.0)</h5>#}
+        {#                        <div class="mb-2">#} {#                            <p class="mb-0 text-success">#}
+        {#                                <img src="/static/img/wechat.png" alt="更新提示 ICON" height="30" width="30">#}
+        {#                                WECHAT 按住 **【SAVE】** 按鍵可以發送掃描結果文件朋友。 MINI APP: PKI SCAN TOOL#}
+        {#                            </p>#} {#                        </div>#}
+        {#                        <div class="mb-0">#} {#                            <p class="mb-0 text-primary">#}
+        {#                                <img src="/static/img/zalo.png" alt="更新提示 ICON" height="30" width="30">#}
+        {#                                ZALO 按住 **【SHARE】** 按鍵可以發送掃描結果文件到服務器和朋友。MINI APP:Norman PKI mini Scanner#}
+        {#                            </p>#} {#                        </div>#} {#                    </div>#}
+        {#                    <div class="image-container d-flex flex-row justify-content-center align-items-center h-100">#}
+        {#                        <img src="/static/img/miniscanner.jpg" alt="更新提示 ICON" height="180" width="180"#}
+        {#                             class="icon-image">#} {#                    </div>#} {#                </div>#}
+        {#            </div>#}
+        {#            <button id="generateQRPdf" class="btn btn-primary btn-lg w-100 mb-4" data-bs-toggle="modal"#}
+        {#                    data-bs-target="#qrPdfModal">#}
+        {#                <i class="fa fa-qrcode me-2"></i> 生成 QRCode#} {#            </button>#}
+        {#            <div class="text-center p-3 border rounded">#} {#                <div id="output">#}
+        {#                    <img src="" class="img-fluid rounded shadow-sm" alt="生成中的 QR Code">#}
+        {#                </div>#} {#                <p class="text-muted mt-2 mb-0">QRCode 將在此處顯示</p>#}
+        {#            </div>#} {#        </div>#}
+        <div class="tab-pane fade p-3" id="desc" role="tabpanel" aria-labelledby="desc-tab">
+            {% include "barcode\desc_pageKC.html" %}
+        </div>
+        <div class="tab-pane fade p-3" id="hist" role="tabpanel" aria-labelledby="hist-tab">
+            {% include "barcode\hist_pageKC.html" %}
+        </div>
+        <div class="tab-pane fade show active p-3" id="home" role="tabpanel" aria-labelledby="home-tab">
+            <div class="card bg-white shadow-sm mb-4 p-3">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h4 class="mb-0 text-primary">
+                        <i class="fa fa-qrcode me-2"></i> SCAN PAGE </h4>
+                    <div class="d-flex align-items-center gap-3">
+                        <!-- Process -->
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="process" class="fw-bold">PROCESS</label> <select id="process"
+                                                                                         class="form-select form-select-sm">
+                            {% for p in processes %}
+                                <option value="{{ p }}" {% if p == process %}selected{% endif %}>
+                                    {{ p }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        </div>
+                        <!-- Department -->
+                        <div class="d-flex align-items-center gap-2">
+                            <label class="fw-bold">DEPT</label> <select id="barcodeDept"
+                                                                        class="form-select form-select-sm">
+                            {% for dept in depts %}
+                                <option value="{{ dept.barcodeDept }}"
+                                        {% if dept.barcodeDept == barcodeDept %}selected{% endif %}>
+                                    {{ dept.barcodeDept }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        </div>
+                        <!-- LT -->
+                        <div class="d-flex align-items-center gap-2">
+                            <label class="fw-bold">LT</label> <input type="number" id="lt"
+                                                                     class="form-control form-control-sm"
+                                                                     style="width:75px" min="1"
+                                                                     value="{{ lt|default:3 }}">
+                        </div>
+                        <!-- Printed -->
+                        <div class="form-check mb-0">
+                            <input type="checkbox" id="showprinted" class="form-check-input"
+                                   {% if printed %}checked{% endif %}> <label for="showprinted"
+                                                                              class="form-check-label"> Printed </label>
+                        </div>
+                        <!-- QUERY -->
+                        <button type="button" id="btnQuery" class="btn btn-primary">
+                            <i class="fa fa-search me-1"></i> QUERY
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-body mx-auto col-lg-12">
+                <div id="toolbar" class="d-flex justify-content-start mb-3">
+                    {#                    <button id="printpdf" class="btn btn-success me-2" disabled hidden>#}
+                    {#                        <i class="fa fa-print me-1"></i> PDF#} {#                    </button>#}
+                    <button id="genpdf" class="btn btn-success me-2" disabled>
+                        <i class="fa fa-print me-1"></i>
+                    </button>
+                    <button id="sendbackend" class="btn btn-success me-2" disabled>
+                        <i class="fa fa-print me-1"></i> EXCEL
+                    </button>
+                </div>
+                <div class="card border shadow-sm">
+                    <div class="card-body p-2">
+                        <table id="table"
+                                {#                               data-url='{% url 'pkiapp:json_scanqrcodeKC' barcodeDept lt printed %}'#}
+                               data-url="{% url 'pkiapp:json_scanqrcodeKC' barcodeDept lt printed %}?process={{ process|urlencode }}"
+                               data-toolbar="#toolbar" data-detail-view="true" data-detail-formatter="detailFormatter"
+                               data-show-refresh="true" data-show-toggle="true" data-show-fullscreen="true"
+                               data-show-columns="true" data-show-columns-toggle-all="true" data-show-export="true"
+                               data-click-to-select="true" data-show-pagination-switch="true" data-pagination="true"
+                               data-side-pagination="client" data-id-field="id" data-page-list="[50, 100, all]"
+                               data-search="true" data-filter-control="true"
+                               class="table table-sm table-striped"></table>
+                    </div>
+                </div>
+            </div>
+            {% comment %}            <div class="d-flex align-items-center justify-content-end mt-4 p-3 bg-light rounded shadow-sm">
+                <img src='/media/qrcode.jpg' style="height:50px; width: 50px" class="rounded me-3 border">
+                <a href="{% url 'pkiapp:getdeptoptions' process %}" download="data.json"
+                   class="btn btn-outline-secondary">
+                    <i class="fa fa-download me-1"></i> 下載 SETTING FILE
+                </a>
+            </div>{% endcomment %}
+        </div>
+        <div class="tab-pane fade p-3" id="profile" role="tabpanel" aria-labelledby="import-tab">
+            {% include "barcode\remote_import.html" %}
+        </div>
+    </div>
+
+    <script>
+        const $table = $('#table');
+        const $sendbackend = $('#sendbackend');
+        const $genpdf = $('#genpdf');
+        {#const $printpdf = $('#printpdf');#}
+        const $showprinted = $('#showprinted');
+        let isChecked = $showprinted.prop('checked');
+        let barcodeDept = '{{ barcodeDept|escapejs }}';
+        let process = '{{ process|escapejs }}';
+        // 取得目前查詢條件
+        function getQueryParams() {
+            return {
+                process: $('#process').val(),
+                barcodeDept: $('#barcodeDept').val(),
+                lt: $('#lt').val(),
+                printed: $('#showprinted').prop('checked')
+            };
+        }
+        // 查詢
+        function queryBarcode() {
+            const params = getQueryParams();
+            const url = new URL(window.location.href);
+            url.searchParams.set('process', params.process);
+            url.searchParams.set('barcodeDept', params.barcodeDept);
+            url.searchParams.set('lt', params.lt);
+            url.searchParams.set('printed', params.printed);
+            window.location.href = url.toString();
+        }
+        $('#process').on('change', function () {
+            const url = new URL(window.location.href);
+            url.searchParams.set('process', $(this).val());
+            // 清除舊部門，讓後端自動選擇新 PROCESS 的第一個部門
+            url.searchParams.delete('barcodeDept');
+            window.location.href = url.toString();
+        });
+        // QUERY 按鈕
+        $('#btnQuery').on('click', queryBarcode);
+        // Printed 切換後自動查詢
+        $showprinted.on('change', queryBarcode);
+        let selections = [];
+        function getIdSelections() {
+            return $.map($table.bootstrapTable('getSelections'), function (row) {
+                return row['id'];
+            });
+        }
+        window.detailFormatter = (index, row) => {
+            const html = [];
+            $.each(row, function (key, value) {
+                html.push(`<p><b>${key}:</b> ${value}</p>`);
+            });
+            return html.join('');
+        };
+        function initTable() {
+            $table.bootstrapTable('destroy').bootstrapTable({
+                height: 550,
+                columns: [
+                    [
+                        {field: 'state', checkbox: true, align: 'center', valign: 'top'},
+                        {title: 'FILE NO', field: 'orderno_text', align: 'center', valign: 'top', sortable: true},
+                        {title: 'PC NO', field: 'jobno_text', align: 'center', valign: 'top', sortable: true},
+                        {field: 'process', title: 'PROC', sortable: true, valign: 'top', align: 'center'},
+                        {field: 'barcodeDept', title: 'dept', sortable: true, align: 'center', valign: 'top'},
+                        {
+                            field: 'group_text',
+                            title: 'GROUP',
+                            sortable: true,
+                            filterControl: "select",
+                            align: 'center',
+                            valign: 'top'
+                        },
+                        {
+                            field: 'style_text',
+                            title: 'STYLE',
+                            sortable: true,
+                            filterControl: "select",
+                            align: 'center',
+                            valign: 'top'
+                        },
+                        {field: 'mpo_text', title: 'MPO', sortable: true, align: 'center', valign: 'top'},
+                        {field: 'col_text', title: 'COL', align: 'center', valign: 'top'},
+                        {title: 'ID', field: 'id', align: 'center', valign: 'top', sortable: true},
+                        {title: 'USER', field: 'user_text', align: 'center', valign: 'top', sortable: true},
+                        {
+                            title: 'created_at',
+                            field: 'created_at',
+                            align: 'center',
+                            valign: 'top',
+                            sortable: true,
+                            formatter: dateFormatter
+                        }
+                    ]
+                ]
+            });
+            $table.on('check.bs.table uncheck.bs.table check-all.bs.table uncheck-all.bs.table', function () {
+                $sendbackend.prop('disabled', !isChecked || !$table.bootstrapTable('getSelections').length);
+                {#$printpdf.prop('disabled', isChecked || !$table.bootstrapTable('getSelections').length);#}
+                selections = getIdSelections();
+            });
+            $table.on('load-success.bs.table', function (e, data) {
+                // 1. 重新獲取最新的選中狀態 (確保準確)
+                var currentIsChecked = $showprinted.prop('checked');
+                // 2. 獲取總行數
+                var options = $table.bootstrapTable('getOptions');
+                var total = options.totalRows;
+                var $displayElement = $('#genpdf');
+                // 3. 設定禁用狀態：如果是「已列印(isChecked)」，則禁用
+                $displayElement.prop('disabled', currentIsChecked);
+                // 4. 設定顯示邏輯：
+                // 如果 total > 0 且 不是「已列印」模式才顯示（或是根據你的業務需求調整）
+                if (total > 0 && !currentIsChecked) {
+                    $displayElement.text(total + " new records").show();
+                } else {
+                    $displayElement.hide();
+                }
+            });
+            $sendbackend.click(function () {
+                if (!confirm("您確定要生成單據嗎？")) {
+                    return; // 使用者點選取消
+                }
+                const selectedData = $table.bootstrapTable('getSelections');
+                if (selectedData && selectedData.length > 0) {
+                    const idsToDelete = $.map(selectedData, function (row) {
+                        return row['id'];
+                    });
+                    $.ajax({
+                        url: "{% url 'pkiapp:qrcodeKCprintxls' barcodeDept %}",
+                        type: 'POST',
+                        contentType: 'application/json',
+                        headers: {"X-CSRFToken": "{{ csrf_token }}"},
+                        data: JSON.stringify(idsToDelete),
+                        xhrFields: {responseType: 'blob'},
+                        success: function (response) {
+                            const blob = new Blob([response], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                            const downloadUrl = window.URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = downloadUrl;
+                            a.download = 'pki_scan.xlsx';
+                            document.body.appendChild(a);
+                            a.click();
+                            window.URL.revokeObjectURL(downloadUrl);
+                            $table.bootstrapTable('refresh');
+                        }
+                    });
+                }
+            });
+$genpdf.click(function () {
+    if (!confirm("您確定要生成並開啟 PDF 單據嗎？")) {
+        return;
+    }
+
+    const formData = new FormData();
+
+    // 直接取得前端目前選擇的值
+    const barcodeDept = $('#barcodeDept').val();
+    const process = $('#process').val();
+
+    formData.append('barcodeDept', barcodeDept);
+    formData.append('process', process);
+
+    fetch("{% url 'pkiapp:qrcodeKCprintPDF' %}", {
+        method: 'POST',
+        body: formData,
+        headers: {
+            "X-CSRFToken": "{{ csrf_token }}"
+        }
+    })
+    .then(response => {
+        if (response.ok) {
+            alert('Success');
+            location.reload();
+        } else {
+            alert("生成失敗，請稍後再試");
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert("發生錯誤");
+    });
+});
+        }
+        function dateFormatter(value) {
+            if (value) {
+                const date = new Date(value);
+                return date.toLocaleDateString('zh-CN');
+            }
+            return '-';
+        }
+        $(function () {
+            initTable();
+            {#initTablehist()#}
+            $('#table, #tablehist').on('load-success.bs.table', function () {
+                setTimeout(function () {
+                    $('.page-list .dropdown-menu a').each(function () {
+                        if ($(this).text().toLowerCase() === 'all') {
+                            $(this).click();
+                            return false;
+                        }
+                    });
+                }, 0);
+            });
+        });
+        const tabContainer = document.querySelector('#myTab');
+        tabContainer.addEventListener('shown.bs.tab', function (event) {
+            const activeTabId = event.target.id;
+            if (activeTabId === 'import-tab') {
+                console.log('import-tab')
+            } else if (activeTabId === 'hist-tab') {
+                const target = document.getElementById('hist-tab');
+                if (target) {
+                    $('#btn_query_hist').click();
+                }
+                console.log('hist-tab')
+                // 執行 SCAN 特有邏輯
+            }
+        });
+    </script>
+
+{% endblock content %}

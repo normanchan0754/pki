@@ -1,0 +1,2691 @@
+from django.http import JsonResponse
+# from .models.models_pki01 import Polist, Fcs_Dialy, UNPlAN, Plan_erp, PO_prog_cal, DialyFob,
+# Notes_trace,PlAN_FOB,PROC_prog
+from .models.models_pki01 import *
+from .models.models_base import Events, Holiday, Factory
+from django.db.models.functions import Round, Rank
+from .myunit import *
+from datetime import datetime, date
+from dateutil.relativedelta import relativedelta
+from django.core import serializers
+from django.db.models import Q, F, Sum, Count, Avg, IntegerField, FloatField, ExpressionWrapper, \
+    Window
+from .genrpt_planfilldown import dygen_planfilldown  # 產生充絨機計劃
+from django.contrib import admin
+from django.contrib.admin.views.decorators import staff_member_required
+from collections import defaultdict
+import json
+
+from django.db.models import Sum, F, ExpressionWrapper, FloatField, Min, Max, Avg, Count
+from collections import defaultdict
+from django.http import JsonResponse
+from .CAPACITY_Evaluate import *
+
+import re
+from urllib.parse import urlencode
+from django.http import Http404
+from django.shortcuts import render
+from django.urls import reverse
+# 不让前端任意指定 Django view；只开放允许显示的 JSON API
+TABLE_APIS = {"hanging_qty": "pkiapp:hanging_qty_json", "progress": "pkiapp:json_poprog_cal2",
+    "podone": "pkiapp:json_podone", "worst": "pkiapp:json_ftykpi_factory_trend", }
+def jsondashboard(request):
+    print("========== JSON DASHBOARD ==========")
+    print("GET =", request.GET)
+    report = request.GET.get("report")
+    print("REPORT =", report)
+
+    name = request.GET.get("name", "hanging_qty")
+    # 应该取一样的名称，就不用DICT了
+    api_name = TABLE_APIS.get(name)
+    if not api_name:
+        raise Http404("未知的表格类型")
+
+    table_id = request.GET.get("table_id", "dynamic-table")
+    # 防止 table id 被注入到 HTML
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", table_id):
+        raise Http404("不合法的 table_id")
+
+    # 只把 JSON API 真正需要的参数传给该 API
+    api_params = request.GET.copy()
+    for key in ["name", "table_id", "factory", "title"]:
+        api_params.pop(key, None)
+
+    if name == "hanging_qty":
+        api_params.setdefault("fac", "A")
+
+    elif name == "progress":
+        api_params.setdefault("fac", "A")
+        api_params.setdefault("lt", 15)
+        api_params.setdefault("hide_zero", 1)
+
+    elif name == "podone":
+        api_params.setdefault("key", "")
+
+    api_url = reverse(api_name)
+
+    if api_params:
+        api_url = f"{api_url}?{urlencode(api_params, doseq=True)}"
+
+    table = {"id": table_id, "factory": request.GET.get("factory", ""),
+        "title": request.GET.get("title", "DATA LIST"), "url": api_url, }
+    print(api_url, '#' * 50)  # table,
+    return render(request, "jsondashboard.html", {"table": table, })
+def jsondashboard3f(request):
+    base_name = request.GET.get("name", "hanging_qty")
+    base_table_id = request.GET.get("table_id", "hanging")
+    base_factory = request.GET.get("factory", "")
+    title = request.GET.get("title", "DATA LIST")
+    filtertype = request.GET.get("filtertype", "HANGING")
+
+    # 应该取一样的名称，就不用DICT了
+    api_name = TABLE_APIS.get(base_name)
+    if not api_name:
+        raise Http404("未知的表格类型")
+
+    tables = []
+
+    for suffix in ("A", "B", "C"):
+        tables.append({# 前端识别名称：hanging_qtya / hanging_qtyb / hanging_qtyc
+            "name": f"{base_name}{suffix}", # 实际 table id：hanginga / hangingb / hangingc
+            "id": f"{base_table_id}{suffix}", # 显示文字：faca / facb / facc
+            "factory": f"{base_factory}{suffix}", "title": title, # 实际 JSON 数据来源
+            # 如果 hanging_qty_json 使用 fac=A/B/C：
+            "url": (f"{reverse(api_name)}?"
+                    f"{urlencode({'fac': suffix.upper(), 'filtertype': filtertype})}"), })
+
+    return render(request, "jsondashboard3f.html", {"tables": tables, })
+def json_ftykpi(request):
+    # flat=True 保持原樣
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+    # 核心查詢：過去 7 天的數據
+    weekly_active_qs = DialyFob.objects.filter(fty_text__in=fty_list).past_active_days(7)
+
+    # 🚀 優化 1：用一次聚合同時拿到最大日期，減少一次資料庫查詢
+    date_info = weekly_active_qs.aggregate(max_date=Max('prod_date'))
+    today = date_info['max_date']
+
+    data = {"Efficiency": {}}
+
+    if today:
+        today_qs = weekly_active_qs.filter(prod_date=today)
+
+        # ==========================================================================
+        # 1 & 2. 當天基礎數據 (各廠與全廠)
+        # ==========================================================================
+        fty_raw_list = today_qs.values('fty_text').annotate(
+            efficiency=ExpressionWrapper(Sum(F('wkie_float') * F('qty_int')) / Sum('wkhour_float'),
+                                         output_field=FloatField()),
+            hourly_fob=ExpressionWrapper(Sum(F('fob_float')) / Sum('hour_int'),
+                                         output_field=FloatField()),
+            hourly_cmt=ExpressionWrapper(Sum(F('cmt_float')) / Sum('hour_int'),
+                                         output_field=FloatField()),
+            total_qty=Sum('qty_int')).order_by()
+
+        all_raw = today_qs.aggregate(
+            efficiency=ExpressionWrapper(Sum(F('wkie_float') * F('qty_int')) / Sum('wkhour_float'),
+                                         output_field=FloatField()),
+            hourly_fob=ExpressionWrapper(Sum(F('fob_float')) / Sum('hour_int'),
+                                         output_field=FloatField()),
+            hourly_cmt=ExpressionWrapper(Sum(F('cmt_float')) / Sum('hour_int'),
+                                         output_field=FloatField()), total_qty=Sum('qty_int'))
+
+        # 當天各線效率排名
+        group_efficiency_list = list(
+            today_qs.filter(qty_int__gt=0).values('fty_text', 'group_text').annotate(
+                eff=ExpressionWrapper(Sum(F('wkie_float') * F('qty_int')) / Sum('wkhour_float'),
+                                      output_field=FloatField()),
+                style_display=Min('ftystyle_text')).order_by('eff'))
+        def format_last_place_dict(group_list, index, show_fty=False):
+            if len(group_list) > index:
+                item = group_list[index]
+                group_name = item['group_text']
+                if show_fty:
+                    group_name = f"{item['fty_text']}-{group_name}"
+                return {"group": group_name, "style": item['style_display'] or "-",
+                    "eff": f"{round((item['eff'] or 0) * 100)}%"}
+            return {"group": "-", "style": "-", "eff": "-"}
+        alldg_qs = (work_order.objects.filter(ftyname_text__in=fty_list,
+                                              created_date__gt=datetime.now() - timedelta(
+                                                  days=60)).aggregate(
+            dg_qty=Sum(F('qcqty_int') - F('goodqty_int'))))
+        total_dg_qty = alldg_qs['dg_qty']
+
+        # 建立 ALL 資料
+        data["Efficiency"]["ALL"] = {"Efficiency": round((all_raw["efficiency"] or 0) * 100),
+            "FOB": round(all_raw["hourly_fob"] or 0, 2),
+            "CMT": round(all_raw["hourly_cmt"] or 0, 2), "QTY": all_raw["total_qty"] or 0,
+            "DG": total_dg_qty or 0,
+            "LAST 1": format_last_place_dict(group_efficiency_list, 0, show_fty=True),
+            "LAST 2": format_last_place_dict(group_efficiency_list, 1, show_fty=True),
+            "LAST 3": format_last_place_dict(group_efficiency_list, 2, show_fty=True), }
+
+        dg_qs = (work_order.objects.filter(ftyname_text__in=fty_list,
+                                           created_date__gt=datetime.now() - timedelta(
+                                               days=60)).values('ftyname_text').annotate(
+            dg_qty=Sum(F('qcqty_int') - F('goodqty_int'))))
+        dg_dict = {row['ftyname_text']: row['dg_qty'] or 0 for row in dg_qs}
+        # 各分廠資料歸類
+        groups_by_fty = defaultdict(list)
+        for g in group_efficiency_list:
+            groups_by_fty[g['fty_text']].append(g)
+
+        # 🚀 優化 2：利用 Python dict comprehension 直接建立排序好的字典，代替原本大段的 Key 排序重組
+        sorted_efficiency = {"ALL": data["Efficiency"]["ALL"]}
+        for fty in sorted(fty_raw_list, key=lambda x: x['fty_text']):
+            fty_name = fty['fty_text']
+            fty_groups = groups_by_fty[fty_name]
+            sorted_efficiency[fty_name] = {"Efficiency": round((fty["efficiency"] or 0) * 100),
+                "FOB": round(fty["hourly_fob"] or 0, 2), "CMT": round(fty["hourly_cmt"] or 0, 2),
+                "QTY": fty["total_qty"] or 0, "DG": dg_dict.get(fty_name, 0),  # 新增
+                "LAST 1": format_last_place_dict(fty_groups, 0),
+                "LAST 2": format_last_place_dict(fty_groups, 1),
+                "LAST 3": format_last_place_dict(fty_groups, 2), }
+        data["Efficiency"] = sorted_efficiency
+
+    # ==============================================================================
+    # 📅 核心基礎日期配置 (確保 B 與 C 報表都能共用此定義)
+    # ==============================================================================
+    dates_list = list(
+        weekly_active_qs.values_list('prod_date', flat=True).distinct().order_by('prod_date'))
+    dates_str_list = [d.strftime('%m/%d') for d in dates_list]
+    num_days = len(dates_str_list) or 1
+
+    # ==============================================================================
+    # B. 全廠與各客戶過去 7 天趨勢統計 (含 7 天平均值) -> 補回並優化
+    # ==============================================================================
+    trend_final = {"dates": dates_str_list,
+        "efficiency": defaultdict(lambda: {"num": 0, "den": 0, "daily": {}}),
+        "quantity": defaultdict(lambda: {"total": 0, "daily": {}}),
+        "line_count": defaultdict(lambda: {"total": 0, "daily": {}})}
+
+    # 1. 處理客戶每日數據
+    cst_daily_raw = weekly_active_qs.values('CSTNAME', 'prod_date').annotate(
+        num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'), qty=Sum('qty_int'),
+        lines=Count('group_text', distinct=True))
+
+    for row in cst_daily_raw:
+        cst = row['CSTNAME'] or "未知客戶"
+        d_str = row['prod_date'].strftime('%m/%d')
+
+        trend_final["efficiency"][cst]["num"] += (row['num'] or 0)
+        trend_final["efficiency"][cst]["den"] += (row['den'] or 0)
+        trend_final["quantity"][cst]["total"] += (row['qty'] or 0)
+        trend_final["line_count"][cst]["total"] += (row['lines'] or 0)
+
+        eff_val = round(((row['num'] or 0) / (row['den'] or 1)) * 100)
+        trend_final["efficiency"][cst]["daily"][d_str] = f"{eff_val}%"
+        trend_final["quantity"][cst]["daily"][d_str] = row['qty'] or 0
+        trend_final["line_count"][cst]["daily"][d_str] = row['lines'] or 0
+
+    # 2. 處理全廠 (ALL) 每日數據
+    all_daily_raw = weekly_active_qs.values('prod_date').annotate(
+        num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'), qty=Sum('qty_int'),
+        lines=Count('group_text', distinct=True))
+
+    for row in all_daily_raw:
+        d_str = row['prod_date'].strftime('%m/%d')
+        trend_final["efficiency"]["ALL"]["num"] += (row['num'] or 0)
+        trend_final["efficiency"]["ALL"]["den"] += (row['den'] or 0)
+        trend_final["quantity"]["ALL"]["total"] += (row['qty'] or 0)
+        trend_final["line_count"]["ALL"]["total"] += (row['lines'] or 0)
+
+        eff_val = round(((row['num'] or 0) / (row['den'] or 1)) * 100)
+        trend_final["efficiency"]["ALL"]["daily"][d_str] = f"{eff_val}%"
+        trend_final["quantity"]["ALL"]["daily"][d_str] = row['qty'] or 0
+        trend_final["line_count"]["ALL"]["daily"][d_str] = row['lines'] or 0
+
+    # 3. 格式化 B 報表最終回傳 JSON
+    report_data = {"dates": dates_str_list, "efficiency": {}, "quantity": {}, "line_count": {}}
+    for metric in ["efficiency", "quantity", "line_count"]:
+        for cst, v in trend_final[metric].items():
+            if metric == "efficiency":
+                avg_val = f"{round((v['num'] / (v['den'] or 1)) * 100)}%" if v['num'] > 0 else "-"
+            elif metric == "quantity":
+                avg_val = f"{round(v['total'] / num_days):,}"
+            else:  # line_count
+                avg_val = f"{round(v['total'] / num_days, 1)}"
+
+            report_data[metric][cst] = {"avg": avg_val,
+                "daily": {d: v["daily"].get(d, "-" if metric == "efficiency" else 0) for d in
+                          dates_str_list}}
+
+    # 💡 補回丟失的賦值！
+    data["TrendReport"] = report_data
+
+    # ==============================================================================
+    # C. 全廠與各廠過去 7 天每日指標趨勢 (🚀 重大效能優化版)
+    # ==============================================================================
+    # 1. 撈出「工廠、每日」的聚合數據
+    fty_daily_summary = weekly_active_qs.values('fty_text', 'prod_date').annotate(
+        num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'), fob_sum=Sum('fob_float'))
+
+    # 2. 撈出「全廠、每日」的聚合數據
+    all_daily_summary = weekly_active_qs.values('prod_date').annotate(
+        num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'), fob_sum=Sum('fob_float'))
+
+    # 3. 利用 DB 直接篩選符合加班條件的線，避免拉回 Python 算大循環
+    overtime_qs = weekly_active_qs.values('fty_text', 'group_text', 'prod_date').annotate(
+        wk_avg=Avg('sewingworker_int'), wkhrs_sum=Sum('wkhour_float')).filter(wk_avg__gt=0,
+        wkhrs_sum__gt=F('wk_avg') * 8.5)
+
+    ot_summary = defaultdict(lambda: defaultdict(int))
+    for row in overtime_qs:
+        d_str = row['prod_date'].strftime('%m/%d')
+        ot_summary[row['fty_text']][d_str] += 1
+        ot_summary["ALL"][d_str] += 1
+
+    # 4. 初始化結構
+    factory_trend_data = {"efficiency_num": defaultdict(lambda: defaultdict(float)),
+        "efficiency_den": defaultdict(lambda: defaultdict(float)),
+        "fob_total": defaultdict(lambda: defaultdict(float)), "efficiency_final": defaultdict(dict),
+        "fob_final": defaultdict(dict), "overtime_final": defaultdict(dict)}
+
+    for row in fty_daily_summary:
+        fty = row['fty_text'] or "未知廠"
+        d_str = row['prod_date'].strftime('%m/%d')
+        factory_trend_data["efficiency_num"][fty][d_str] = row['num'] or 0
+        factory_trend_data["efficiency_den"][fty][d_str] = row['den'] or 0
+        factory_trend_data["fob_total"][fty][d_str] = row['fob_sum'] or 0
+
+    for row in all_daily_summary:
+        d_str = row['prod_date'].strftime('%m/%d')
+        factory_trend_data["efficiency_num"]["ALL"][d_str] = row['num'] or 0
+        factory_trend_data["efficiency_den"]["ALL"][d_str] = row['den'] or 0
+        factory_trend_data["fob_total"]["ALL"][d_str] = row['fob_sum'] or 0
+
+    # 5. 封裝最終 C 報表資料
+    all_fty_keys = set(factory_trend_data["efficiency_num"].keys()) | {"ALL"}
+
+    for fty in all_fty_keys:
+        fty_total_num = sum(factory_trend_data["efficiency_num"][fty].values())
+        fty_total_den = sum(factory_trend_data["efficiency_den"][fty].values()) or 1
+
+        factory_trend_data["efficiency_final"][fty] = {
+            "avg": f"{round((fty_total_num / fty_total_den) * 100)}%" if fty_total_num > 0 else "-",
+            "daily": {
+                d: f"{round((factory_trend_data['efficiency_num'][fty].get(d, 0) / (factory_trend_data['efficiency_den'][fty].get(d, 1) or 1)) * 100)}%" if
+                factory_trend_data['efficiency_num'][fty].get(d, 0) > 0 else "-" for d in
+                dates_str_list}}
+
+        fty_total_fob = sum(factory_trend_data["fob_total"][fty].values())
+        factory_trend_data["fob_final"][fty] = {
+            "avg": f"${round(fty_total_fob / num_days):,}" if fty_total_fob > 0 else "$0",
+            "daily": {d: f"${round(factory_trend_data['fob_total'][fty].get(d, 0)):,}" for d in
+                      dates_str_list}}
+
+        fty_total_ot = sum(ot_summary[fty].values())
+        factory_trend_data["overtime_final"][fty] = {"avg": f"{round(fty_total_ot / num_days, 1)}",
+            "daily": {d: ot_summary[fty].get(d, 0) for d in dates_str_list}}
+
+    # ==============================================================================
+    # 6. 落後 10 條線趨勢 (僅對這 10 條線獨立精確查詢，速度最快)
+    # ==============================================================================
+    worst_lines_trend = {}
+    if 'group_efficiency_list' in locals() and group_efficiency_list:
+        worst_10_lines_qs = group_efficiency_list[:10]
+        worst_identifiers = [(item['fty_text'], item['group_text']) for item in worst_10_lines_qs]
+
+        worst_daily_raw = weekly_active_qs.filter(
+            fty_text__in=[x[0] for x in worst_identifiers]).values('fty_text', 'group_text',
+                                                                   'prod_date').annotate(
+            num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'))
+
+        worst_data_map = defaultdict(dict)
+        for row in worst_daily_raw:
+            k = f"{row['fty_text']}-{row['group_text']}"
+            d_str = row['prod_date'].strftime('%m/%d')
+            eff = round((row['num'] or 0) / (row['den'] or 1) * 100) if row['num'] else 0
+            worst_data_map[k][d_str] = f"{eff}%"
+
+        for item in worst_10_lines_qs:
+            line_key = f"{item['fty_text']}-{item['group_text']}"
+            worst_lines_trend[line_key] = {"avg": f"{round((item['eff'] or 0) * 100)}%",
+                "daily": {d: worst_data_map[line_key].get(d, "-") for d in dates_str_list}}
+
+    data["FactoryTrendReport"] = {"dates": dates_str_list,
+        "efficiency": dict(factory_trend_data["efficiency_final"]),
+        "fob": dict(factory_trend_data["fob_final"]),
+        "overtime_lines": dict(factory_trend_data["overtime_final"]),
+        "worst_10_lines": worst_lines_trend}
+    return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+                                                             'ensure_ascii': False, })  # OK 9/25
+    # 0:35
+# 將上面拆開
+def json_ftykpi_efficiency(request):
+    # flat=True 保持原樣
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+    # 核心查詢：過去 7 天的數據
+    weekly_active_qs = (DialyFob.objects.filter(fty_text__in=fty_list).past_active_days(7))
+
+    # 用一次聚合同時拿到最大日期
+    date_info = weekly_active_qs.aggregate(max_date=Max('prod_date'))
+    today = date_info['max_date']
+
+    data = {"Efficiency": {}}
+
+    if today:
+        today_qs = weekly_active_qs.filter(prod_date=today)
+
+        # ==========================================================================
+        # 1 & 2. 當天基礎數據 (各廠與全廠)
+        # ==========================================================================
+        fty_raw_list = (today_qs.values('fty_text').annotate(
+            efficiency=ExpressionWrapper(Sum(F('wkie_float') * F('qty_int')) / Sum('wkhour_float'),
+                output_field=FloatField()),
+            hourly_fob=ExpressionWrapper(Sum(F('fob_float')) / Sum('hour_int'),
+                output_field=FloatField()),
+            hourly_cmt=ExpressionWrapper(Sum(F('cmt_float')) / Sum('hour_int'),
+                output_field=FloatField()), total_qty=Sum('qty_int')).order_by())
+
+        all_raw = today_qs.aggregate(
+            efficiency=ExpressionWrapper(Sum(F('wkie_float') * F('qty_int')) / Sum('wkhour_float'),
+                output_field=FloatField()),
+            hourly_fob=ExpressionWrapper(Sum(F('fob_float')) / Sum('hour_int'),
+                output_field=FloatField()),
+            hourly_cmt=ExpressionWrapper(Sum(F('cmt_float')) / Sum('hour_int'),
+                output_field=FloatField()), total_qty=Sum('qty_int'))
+
+        # ==========================================================================
+        # 3. 當天各線效率排名
+        # ==========================================================================
+        group_efficiency_list = list(
+            today_qs.filter(qty_int__gt=0).values('fty_text', 'group_text').annotate(
+                eff=ExpressionWrapper(Sum(F('wkie_float') * F('qty_int')) / Sum('wkhour_float'),
+                    output_field=FloatField()), style_display=Min('ftystyle_text')).order_by('eff'))
+        def format_last_place_dict(group_list, index, show_fty=False):
+            if len(group_list) > index:
+                item = group_list[index]
+
+                group_name = item['group_text']
+
+                if show_fty:
+                    group_name = (f"{item['fty_text']}-"
+                                  f"{group_name}")
+
+                return {"group": group_name, "style": (item['style_display'] or "-"),
+                    "eff": (f"{round((item['eff'] or 0) * 100)}%")}
+
+            return {"group": "-", "style": "-", "eff": "-"}
+        # ==========================================================================
+        # 4. ALL DG
+        # ==========================================================================
+        alldg_qs = (work_order.objects.filter(ftyname_text__in=fty_list,
+            created_date__gt=(datetime.now() - timedelta(days=60))).aggregate(
+            dg_qty=Sum(F('qcqty_int') - F('goodqty_int'))))
+
+        total_dg_qty = alldg_qs['dg_qty']
+
+        # ==========================================================================
+        # 5. ALL 資料
+        # ==========================================================================
+        data["Efficiency"]["ALL"] = {"Efficiency": round((all_raw["efficiency"] or 0) * 100),
+            "FOB": round(all_raw["hourly_fob"] or 0, 2),
+            "CMT": round(all_raw["hourly_cmt"] or 0, 2), "QTY": all_raw["total_qty"] or 0,
+            "DG": total_dg_qty or 0,
+            "LAST 1": format_last_place_dict(group_efficiency_list, 0, show_fty=True),
+            "LAST 2": format_last_place_dict(group_efficiency_list, 1, show_fty=True),
+            "LAST 3": format_last_place_dict(group_efficiency_list, 2, show_fty=True), }
+
+        # ==========================================================================
+        # 6. 各廠 DG
+        # ==========================================================================
+        dg_qs = (work_order.objects.filter(ftyname_text__in=fty_list,
+            created_date__gt=(datetime.now() - timedelta(days=60))).values('ftyname_text').annotate(
+            dg_qty=Sum(F('qcqty_int') - F('goodqty_int'))))
+
+        dg_dict = {row['ftyname_text']: row['dg_qty'] or 0 for row in dg_qs}
+
+        # ==========================================================================
+        # 7. 各分廠資料歸類
+        # ==========================================================================
+        groups_by_fty = defaultdict(list)
+
+        for g in group_efficiency_list:
+            groups_by_fty[g['fty_text']].append(g)
+
+        # ==========================================================================
+        # 8. 建立排序好的 Efficiency
+        # ==========================================================================
+        sorted_efficiency = {"ALL": data["Efficiency"]["ALL"]}
+
+        for fty in sorted(fty_raw_list, key=lambda x: x['fty_text']):
+            fty_name = fty['fty_text']
+
+            fty_groups = groups_by_fty[fty_name]
+
+            sorted_efficiency[fty_name] = {"Efficiency": round((fty["efficiency"] or 0) * 100),
+                "FOB": round(fty["hourly_fob"] or 0, 2), "CMT": round(fty["hourly_cmt"] or 0, 2),
+                "QTY": fty["total_qty"] or 0, "DG": dg_dict.get(fty_name, 0),
+                "LAST 1": format_last_place_dict(fty_groups, 0),
+                "LAST 2": format_last_place_dict(fty_groups, 1),
+                "LAST 3": format_last_place_dict(fty_groups, 2), }
+
+        data["Efficiency"] = sorted_efficiency
+
+    return JsonResponse(data, safe=False,
+        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_ftykpi_trend(request):
+    report = request.GET.get("report", "all")
+    print("REPORT #####################################ftykpi_trend", report)
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+    # 核心查詢：過去 7 天的數據
+    weekly_active_qs = (DialyFob.objects.filter(fty_text__in=fty_list).past_active_days(7))
+
+    # ==========================================================================
+    # 📅 核心基礎日期配置
+    # ==========================================================================
+    dates_list = list(
+        weekly_active_qs.values_list('prod_date', flat=True).distinct().order_by('prod_date'))
+
+    dates_str_list = [d.strftime('%m/%d') for d in dates_list]
+
+    num_days = len(dates_str_list) or 1
+
+    # ==========================================================================
+    # B. 全廠與各客戶過去 7 天趨勢統計
+    # ==========================================================================
+    trend_final = {"dates": dates_str_list,
+        "efficiency": defaultdict(lambda: {"num": 0, "den": 0, "daily": {}}),
+        "quantity": defaultdict(lambda: {"total": 0, "daily": {}}),
+        "line_count": defaultdict(lambda: {"total": 0, "daily": {}})}
+
+    # ==========================================================================
+    # 1. 處理客戶每日數據
+    # ==========================================================================
+    cst_daily_raw = (weekly_active_qs.values('CSTNAME', 'prod_date').annotate(
+        num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'), qty=Sum('qty_int'),
+        lines=Count('group_text', distinct=True)))
+
+    for row in cst_daily_raw:
+        cst = (row['CSTNAME'] or "未知客戶")
+
+        d_str = row['prod_date'].strftime('%m/%d')
+
+        trend_final["efficiency"][cst]["num"] += (row['num'] or 0)
+
+        trend_final["efficiency"][cst]["den"] += (row['den'] or 0)
+
+        trend_final["quantity"][cst]["total"] += (row['qty'] or 0)
+
+        trend_final["line_count"][cst]["total"] += (row['lines'] or 0)
+
+        eff_val = round(((row['num'] or 0) / (row['den'] or 1)) * 100)
+
+        trend_final["efficiency"][cst]["daily"][d_str] = f"{eff_val}%"
+
+        trend_final["quantity"][cst]["daily"][d_str] = row['qty'] or 0
+
+        trend_final["line_count"][cst]["daily"][d_str] = row['lines'] or 0
+
+    # ==========================================================================
+    # 2. 處理全廠 (ALL) 每日數據
+    # ==========================================================================
+    all_daily_raw = (
+        weekly_active_qs.values('prod_date').annotate(num=Sum(F('wkie_float') * F('qty_int')),
+            den=Sum('wkhour_float'), qty=Sum('qty_int'), lines=Count('group_text', distinct=True)))
+
+    for row in all_daily_raw:
+        d_str = row['prod_date'].strftime('%m/%d')
+
+        trend_final["efficiency"]["ALL"]["num"] += (row['num'] or 0)
+
+        trend_final["efficiency"]["ALL"]["den"] += (row['den'] or 0)
+
+        trend_final["quantity"]["ALL"]["total"] += (row['qty'] or 0)
+
+        trend_final["line_count"]["ALL"]["total"] += (row['lines'] or 0)
+
+        eff_val = round(((row['num'] or 0) / (row['den'] or 1)) * 100)
+
+        trend_final["efficiency"]["ALL"]["daily"][d_str] = f"{eff_val}%"
+
+        trend_final["quantity"]["ALL"]["daily"][d_str] = row['qty'] or 0
+
+        trend_final["line_count"]["ALL"]["daily"][d_str] = row['lines'] or 0
+
+    # ==========================================================================
+    # 3. 格式化 B 報表最終回傳 JSON
+    # ==========================================================================
+    report_data = {"dates": dates_str_list, "efficiency": {}, "quantity": {}, "line_count": {}}
+
+    for metric in ["efficiency", "quantity", "line_count"]:
+        for cst, v in trend_final[metric].items():
+            if metric == "efficiency":
+                avg_val = (f"{round((v['num'] / (v['den'] or 1)) * 100)}%" if v['num'] > 0 else "-")
+
+            elif metric == "quantity":
+                avg_val = (f"{round(v['total'] / num_days):,}")
+
+            else:
+                avg_val = (f"{round(v['total'] / num_days, 1)}")
+
+            report_data[metric][cst] = {"avg": avg_val,
+                "daily": {d: v["daily"].get(d, "-" if metric == "efficiency" else 0) for d in
+                    dates_str_list}}
+
+    # ==========================================================
+    # report 參數
+    #
+    # ?report=all
+    # ?report=efficiency
+    # ?report=quantity
+    # ?report=line_count
+    # ==========================================================
+    if report == "efficiency":
+        report_data = {"dates": dates_str_list, "efficiency": report_data["efficiency"], }
+
+    elif report == "quantity":
+        report_data = {"dates": dates_str_list, "quantity": report_data["quantity"], }
+
+    elif report == "line_count":
+        report_data = {"dates": dates_str_list, "line_count": report_data["line_count"], }
+
+    return JsonResponse(report_data, safe=False,
+        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_ftykpi_factory_trend(request):
+    print("PATH =", request.path)
+    print("GET =", request.GET)
+    print("URL =", request.get_full_path())
+
+    report = request.GET.get("report", "all")
+    top_n = int(request.GET.get('top_n', 9))
+    print("REPORT =", report)
+    print("TOP_N =", top_n)
+
+    print("REPORT #####################################1", report)
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+    # 核心查詢：過去 7 天的數據
+    weekly_active_qs = (DialyFob.objects.filter(fty_text__in=fty_list).past_active_days(7))
+
+    # ==========================================================================
+    # 📅 核心基礎日期配置
+    # ==========================================================================
+    date_info = weekly_active_qs.aggregate(max_date=Max('prod_date'))
+
+    today = date_info['max_date']
+
+    dates_list = list(
+        weekly_active_qs.values_list('prod_date', flat=True).distinct().order_by('prod_date'))
+
+    dates_str_list = [d.strftime('%m/%d') for d in dates_list]
+
+    num_days = len(dates_str_list) or 1
+
+    # ==========================================================================
+    # 0. 取得當天各線效率排名
+    #
+    # 原本這個 group_efficiency_list 是 A 報表產生的。
+    # 拆開 API 後，C 報表自己重新取得。
+    # ==========================================================================
+    group_efficiency_list = []
+
+    if today:
+        today_qs = weekly_active_qs.filter(prod_date=today)
+
+        group_efficiency_list = list(
+            weekly_active_qs.filter(qty_int__gt=0).values('fty_text', 'group_text').annotate(
+                eff_num=Sum(F('wkie_float') * F('qty_int')), eff_den=Sum('wkhour_float'),
+                style_display=Min('ftystyle_text')).annotate(
+                eff=ExpressionWrapper(F('eff_num') / F('eff_den'),
+                                      output_field=FloatField())).order_by('eff'))
+
+    # ==========================================================================
+    # C. 全廠與各廠過去 7 天每日指標趨勢
+    # ==========================================================================
+    # 1. 撈出「工廠、每日」的聚合數據
+    fty_daily_summary = (weekly_active_qs.values('fty_text', 'prod_date').annotate(
+        num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float'), fob_sum=Sum('fob_float')))
+
+    # ==========================================================================
+    # 2. 撈出「全廠、每日」的聚合數據
+    # ==========================================================================
+    all_daily_summary = (
+        weekly_active_qs.values('prod_date').annotate(num=Sum(F('wkie_float') * F('qty_int')),
+            den=Sum('wkhour_float'), fob_sum=Sum('fob_float')))
+
+    # ==========================================================================
+    # 3. 利用 DB 直接篩選符合加班條件的線
+    # ==========================================================================
+    overtime_qs = (weekly_active_qs.values('fty_text', 'group_text', 'prod_date').annotate(
+        wk_avg=Avg('sewingworker_int'), wkhrs_sum=Sum('wkhour_float')).filter(wk_avg__gt=0,
+        wkhrs_sum__gt=F('wk_avg') * 8.5))
+
+    ot_summary = defaultdict(lambda: defaultdict(int))
+
+    for row in overtime_qs:
+        d_str = row['prod_date'].strftime('%m/%d')
+
+        ot_summary[row['fty_text']][d_str] += 1
+
+        ot_summary["ALL"][d_str] += 1
+
+    # ==========================================================================
+    # 4. 初始化結構
+    # ==========================================================================
+    factory_trend_data = {"efficiency_num": defaultdict(lambda: defaultdict(float)),
+        "efficiency_den": defaultdict(lambda: defaultdict(float)),
+        "fob_total": defaultdict(lambda: defaultdict(float)), "efficiency_final": defaultdict(dict),
+        "fob_final": defaultdict(dict), "overtime_final": defaultdict(dict)}
+
+    # ==========================================================================
+    # 5. 工廠每日數據
+    # ==========================================================================
+    for row in fty_daily_summary:
+        fty = (row['fty_text'] or "未知廠")
+
+        d_str = row['prod_date'].strftime('%m/%d')
+
+        factory_trend_data["efficiency_num"][fty][d_str] = (row['num'] or 0)
+
+        factory_trend_data["efficiency_den"][fty][d_str] = (row['den'] or 0)
+
+        factory_trend_data["fob_total"][fty][d_str] = (row['fob_sum'] or 0)
+
+    # ==========================================================================
+    # 6. ALL 每日數據
+    # ==========================================================================
+    for row in all_daily_summary:
+        d_str = row['prod_date'].strftime('%m/%d')
+
+        factory_trend_data["efficiency_num"]["ALL"][d_str] = (row['num'] or 0)
+
+        factory_trend_data["efficiency_den"]["ALL"][d_str] = (row['den'] or 0)
+
+        factory_trend_data["fob_total"]["ALL"][d_str] = (row['fob_sum'] or 0)
+
+    # ==========================================================================
+    # 7. 封裝最終 C 報表資料
+    # ==========================================================================
+    all_fty_keys = (set(factory_trend_data["efficiency_num"].keys()) | {"ALL"})
+
+    for fty in all_fty_keys:
+        fty_total_num = sum(factory_trend_data["efficiency_num"][fty].values())
+
+        fty_total_den = (sum(factory_trend_data["efficiency_den"][fty].values()) or 1)
+
+        factory_trend_data["efficiency_final"][fty] = {"avg": (
+            f"{round((fty_total_num / fty_total_den) * 100)}%" if fty_total_num > 0 else "-"),
+            "daily": {d: (
+                f"{round((factory_trend_data['efficiency_num'][fty].get(d, 0) / (factory_trend_data['efficiency_den'][fty].get(d, 1) or 1)) * 100)}%" if
+                factory_trend_data["efficiency_num"][fty].get(d, 0) > 0 else "-") for d in
+                dates_str_list}}
+
+        # ----------------------------------------------------------------------
+        # FOB
+        # ----------------------------------------------------------------------
+        fty_total_fob = sum(factory_trend_data["fob_total"][fty].values())
+
+        factory_trend_data["fob_final"][fty] = {
+            "avg": (f"${round(fty_total_fob / num_days):,}" if fty_total_fob > 0 else "$0"),
+            "daily": {d: f"${round(factory_trend_data['fob_total'][fty].get(d, 0)):,}" for d in
+                dates_str_list}}
+
+        # ----------------------------------------------------------------------
+        # Overtime
+        # ----------------------------------------------------------------------
+        fty_total_ot = sum(ot_summary[fty].values())
+
+        factory_trend_data["overtime_final"][fty] = {
+            "avg": (f"{round(fty_total_ot / num_days, 1)}"),
+            "daily": {d: ot_summary[fty].get(d, 0) for d in dates_str_list}}
+
+    print(group_efficiency_list, '==============================')
+    # ==========================================================================
+    # 8. 落後 10 條線趨勢
+    #
+    # 原本使用 A 報表的 group_efficiency_list。
+    # 現在這個變數已經在本 Function 前面重新取得。
+    # ==========================================================================
+    worst_lines_trend = {}
+    if group_efficiency_list:
+        if top_n > 0:
+            worst_10_lines_qs = (group_efficiency_list[:top_n])
+        elif top_n < 0:
+            worst_10_lines_qs = (group_efficiency_list[top_n:])
+        else:
+            worst_10_lines_qs = []
+
+        worst_identifiers = [(item['fty_text'], item['group_text']) for item in worst_10_lines_qs]
+
+        worst_daily_raw = (
+            weekly_active_qs.filter(fty_text__in=[x[0] for x in worst_identifiers]).values(
+                'fty_text', 'group_text', 'prod_date').annotate(
+                num=Sum(F('wkie_float') * F('qty_int')), den=Sum('wkhour_float')))
+
+        worst_data_map = defaultdict(dict)
+
+        for row in worst_daily_raw:
+            k = (f"{row['fty_text']}-"
+                 f"{row['group_text']}")
+
+            d_str = row['prod_date'].strftime('%m/%d')
+
+            eff = (round((row['num'] or 0) / (row['den'] or 1) * 100) if row['num'] else 0)
+
+            worst_data_map[k][d_str] = (f"{eff}%")
+
+        for item in worst_10_lines_qs:
+            line_key = (f"{item['fty_text']}-"
+                        f"{item['group_text']}")
+
+            worst_lines_trend[line_key] = {"avg": (f"{round((item['eff'] or 0) * 100)}%"),
+                "daily": {d: worst_data_map[line_key].get(d, "-") for d in dates_str_list}}
+
+    # ==========================================================================
+    # 9. 最終回傳
+    # ==========================================================================
+    data = {"dates": dates_str_list, "efficiency": dict(factory_trend_data["efficiency_final"]),
+        "fob": dict(factory_trend_data["fob_final"]),
+        "overtime_lines": dict(factory_trend_data["overtime_final"]),
+        "worst_10_lines": worst_lines_trend, }
+
+    print("REPORT #####################################2", report)
+    if report == "efficiency":  # 效率
+        data = {"dates": dates_str_list, "efficiency": data["efficiency"], }
+
+    elif report == "fob":  # FOB
+        data = {"dates": dates_str_list, "fob": data["fob"], }
+
+    elif report == "overtime":  # 加班
+        data = {"dates": dates_str_list, "overtime_lines": data["overtime_lines"], }
+
+    elif report == "worst":  # 最后10名
+        print('#' * 50)
+        rows = []
+
+        for group, value in data["worst_10_lines"].items():
+            row = {"group": group, "avg": value["avg"], }
+
+            for d in dates_str_list:
+                row[d] = value["daily"].get(d, "-")
+
+            rows.append(row)
+
+        data = rows
+        print('#' * 50, '#' * 50)  # data,
+
+    return JsonResponse(data, safe=False,
+        json_dumps_params={"sort_keys": False, "ensure_ascii": False, }, )
+def json_po_sch(request, fac, halfyear, fobonly, showfac, showcst):  # 天表
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    # showfac = False
+    # showcst = False
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠 FAC_ALL = ['A', 'B', 'C','LNN_A', 'TBA', 'PKI']
+    # elif fac == 'ALL':
+    #     faclist = FAC_VN
+    #     # showfac = True
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+
+    FOBQTY_FAC_FCS = Polist.objects.get_FOBQTY_FAC(monlist, faclist, fobonly, showfac,
+                                                   showcst)  # 0: fob&qty, 1:fob, 2:qty
+    FOBQTY_FAC_FCS.columns = ['#' + FOBQTY_FAC_FCS.columns[i] for i in
+                              range(0, FOBQTY_FAC_FCS.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_FCS = build_formatters(FOBQTY_FAC_FCS)
+    data = FOBQTY_FAC_FCS.to_dict('records')
+    return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+                                                             'ensure_ascii': False, })  # OK 9/25
+    # 0:35  # return HttpResponse(data)   #OK 9/23 17:17
+def json_year_fob(request, halfyear):
+    HALFYEARFOB = pd.DataFrame.from_records(
+        PlAN_FOB.objects.filter(planyear_text=halfyear).values())
+    HALFYEARFOB = pd.pivot_table(HALFYEARFOB, index=['planyear_text', 'planfty_text', ],
+                                 columns=['planmon_text'], values=['planfob_int', 'planqty_int'],
+                                 aggfunc=[np.sum], fill_value=0)
+    HALFYEARFOB = HALFYEARFOB.stack(level=-2)  # trans fob
+    HALFYEARFOB = HALFYEARFOB.stack(level=-1)  # trans po qty
+    HALFYEARFOB = HALFYEARFOB.unstack(level=-1).fillna(0).reset_index()  # unstack crd mon
+    HALFYEARFOB.rename(columns={"level_2": "項目", "planfty_text": "工廠", "planyear_text": "年", },
+                       inplace=True)
+    HALFYEARFOB.reset_index(inplace=True)
+    HALFYEARFOB.columns = [''.join(col).strip().replace('sum', '').replace('sum', '') for col in
+                           HALFYEARFOB.columns.values]
+    HALFYEARFOB.columns = ['#' + HALFYEARFOB.columns[i] for i in
+                           range(0, HALFYEARFOB.columns.size)]  # 為了json的無序
+
+    data = HALFYEARFOB.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+@staff_member_required
+def json_fac_sch(request, fac, halfyear, fobonly, showfac, showcst):  # 中排程產值
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    faclist = get_faclist(fac)
+    print('json_fac_sch', monlist, faclist)
+    FOBQTY_FAC_FCS = Fcs_Dialy.objects.get_Fcs_Dialy_FAC(monlist, faclist, fobonly, showfac,
+                                                         showcst)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_FCS.columns = ['#' + FOBQTY_FAC_FCS.columns[i] for i in
+                              range(0, FOBQTY_FAC_FCS.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_FCS = build_formatters(FOBQTY_FAC_FCS)
+    data = FOBQTY_FAC_FCS.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+# def json_fac_target(request, fac, halfyear, fobonly):  # 小排程目標數舊的
+#     monlist = get_month_list_from_halfyear_tag(halfyear)
+#     if fac == 'PKI':
+#         faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+#     else:
+#         faclist = [fac]
+#
+#     FOBQTY_FAC_target = Plan_erp.objects.get_Plan_Dialy_TARGET(monlist, faclist, fobonly)  # 0:
+#     fob&qty, 1:fob, 2:qty
+#
+#     FOBQTY_FAC_target.columns = ['#' + FOBQTY_FAC_target.columns[i] for i in
+#                                  range(0, FOBQTY_FAC_target.columns.size)]  # 為了json的無序
+#     FOBQTY_FAC_target = build_formatters(FOBQTY_FAC_target)
+#     data = FOBQTY_FAC_target.to_dict('records')
+#     return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+#     'ensure_ascii': False, })
+
+def json_fac_targetqty(request, fac, mon, fobqty):  # 小排程目標數NEW
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_target = Plan_erp.objects.get_Plan_Dialy_TARGET(mon, faclist,
+                                                               fobqty)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_target.columns = ['#' + FOBQTY_FAC_target.columns[i] for i in
+                                 range(0, FOBQTY_FAC_target.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_target = build_formatters(FOBQTY_FAC_target)
+    data = FOBQTY_FAC_target.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_plancompare(request, fac, mon, fobqty):  # 小排程目標數NEW
+    faclist = get_faclist(fac)
+    erpplan, fcsplan = Fcs_Dialy.objects.compare_target(mon, faclist, )
+
+    erpplan = pd.pivot_table(erpplan, index=['月份', '分廠', '組別', '目標日期', '工廠款號', ],
+                             values=['FOB金額(HKD)', '目標數量'], aggfunc=np.sum,
+                             fill_value=0, ).reset_index()
+    fcsplan = pd.pivot_table(fcsplan, index=['班組', '目標日期', '款號', ],
+                             values=['金額', '目標數'], aggfunc=np.sum,
+                             fill_value=0, ).reset_index()
+    if (len(erpplan) > 0) and (len(fcsplan) > 0):
+        COMPARE_ERP = pd.pivot_table(erpplan, index=['組別', '工廠款號'], values=['目標數量'],
+                                     aggfunc='sum', margins=False,
+                                     margins_name='匯總').reset_index()
+        COMPARE_FCS = pd.pivot_table(fcsplan, index=['班組', '款號'], values=['目標數'],
+                                     aggfunc='sum', margins=False,
+                                     margins_name='匯總').reset_index()
+        COMPARE = pd.merge(COMPARE_ERP, COMPARE_FCS, how='outer', left_on=['組別', '工廠款號'],
+                           right_on=['班組', '款號'], suffixes=('_erp',
+                                                                '_fcs'))  # COMPARE = pd.merge(
+        # erpplan[['月份', '分廠', '組別', '目標日期', '工廠款號', 'FOB金額(HKD)', '目標數量']],  #
+        # fcsplan[['班組', '目標日期', '款號', '金額', '目標數']], how='left', left_on=['組別', '目標日期'],
+        #                    right_on=['班組', '目標日期'], suffixes=('_erp', '_fcs'))  #  # mask =
+        #                    COMPARE.duplicated(subset=['組別', '目標日期', '工廠款號', 'FOB金額(HKD)',
+        #                    '目標數量'], keep='first')  # # 使用 where 語句，如果 duplicates_mask 為 True (
+        #                    重複)，則將 'Quantity_A' 設為 NaN  # # 否則保持原值  # COMPARE['目標數量'] = COMPARE[
+        #                    '目標數量'].where(~mask, np.nan)  # COMPARE['FOB金額(HKD)'] = COMPARE[
+        #                    'FOB金額(HKD)'].where(~mask, np.nan)  # mask = COMPARE.duplicated(
+        #                    subset=['班組', '目標日期', '款號', '金額', '目標數'], keep='first')  # COMPARE[
+        #                    '目標數'] = COMPARE['目標數'].where(~mask, np.nan)  # COMPARE['金額'] =
+        #                    COMPARE['金額'].where(~mask, np.nan)
+    else:
+        COMPARE = pd.DataFrame()
+
+    # COMPARE['組別']=COMPARE['組別'].fillna(COMPARE['班組'])
+    # COMPARE['班組']=COMPARE['班組'].fillna(COMPARE['組別'])
+    COMPARE['組別'] = COMPARE['組別'].combine_first(COMPARE['班組'])
+    COMPARE['班組'] = COMPARE['班組'].combine_first(COMPARE['組別'])
+    COMPARE = COMPARE.fillna('')
+    print(COMPARE, '######################################')
+
+    COMPARE.sort_values(['組別', '班組', '工廠款號'], inplace=True)
+    COMPARE.columns = ['#' + COMPARE.columns[i] for i in
+                       range(0, COMPARE.columns.size)]  # 為了json的無序
+    COMPARE = build_formatters(COMPARE)
+    data = COMPARE.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_fac_Capacity(request, fac, mon, fobqty):  # 小排程Capacitys
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_Capacity = Plan_erp.objects.get_Plan_Capacity(mon, faclist,
+                                                             fobqty)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_Capacity.columns = ['#' + FOBQTY_FAC_Capacity.columns[i] for i in
+                                   range(0, FOBQTY_FAC_Capacity.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_Capacity = build_formatters(FOBQTY_FAC_Capacity)
+    data = FOBQTY_FAC_Capacity.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_wip(request, fac, mon, fobqty):  # WIP
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    WIP = PROC_prog.objects.get_WIP(mon, faclist, fobqty)  # 0: fob&qty, 1:fob, 2:qty
+    WIP.columns = [''.join(col).strip().replace('生產數量', '') for col in WIP.columns.values]
+
+    # --- 【新增：防錯機制】檢查關鍵欄位是否存在，不存在則補 0 ---
+    required_cols = ['A4M', 'B1M', 'D0M', 'E1M', 'E2M']
+    for col in required_cols:
+        if col not in WIP.columns:
+            WIP[col] = 0  # 如果欄位不存在，直接建立並填入 0
+    # ----------------------------------------------------
+    # 如果有其他非計算必備、但最後輸出需要呈現的欄位，也可以順便防錯
+    for col in ['CHUYEN', 'STYLE', 'MPO', '生產命令車縫組']:
+        if col not in WIP.columns:
+            if col == '生產命令車縫組':
+                WIP[col] = ''  # 文字型欄位給空字串
+            else:
+                WIP[col] = ''
+
+    WIP = WIP[(WIP['A4M'] - WIP['E2M']) > 0]
+
+    # A4M 投產，B1M 裁剪，D0M 配套，E1M QC數,E2M倉入
+    WIP['B1'] = WIP.apply(lambda s: s['A4M'] - s['B1M'], axis=1)  # B1裁剪欠
+    WIP['E1'] = WIP.apply(lambda s: s['A4M'] - s['E1M'], axis=1)  # E1品檢欠
+    WIP['D0'] = WIP.apply(lambda s: s['B1M'] - s['D0M'], axis=1)  # E0配套欠  已裁，未配套收到
+    WIP['CHUYEN WIP'] = WIP.apply(lambda s: min(s['E1M'] - s['D0M'], s['E1']), axis=1)  # 車縫， 已配套未產出
+    # WIP['WIP2'] = WIP.apply(lambda s: s['A4M'] - s['B1M'], axis=1)
+    WIP['DG WIP'] = WIP.apply(lambda s: s['E1M'] - s['E2M'], axis=1)
+
+    # ─── 修改此段：確保欄位更名與篩選時，不會有重複欄位打架 ───
+    # 1. 如果本來就有 CHUYEN 欄位，先把它刪掉，避免等一下 rename 後變重複欄位
+    if 'CHUYEN' in WIP.columns:
+        WIP.drop(columns=['CHUYEN'], inplace=True)
+
+    # 2. 進行更名（這時候「生產命令車縫組」轉成「CHUYEN」就很安全）
+    WIP.rename(columns={'A4M': 'A4投產', 'B1': 'B1裁剪欠', 'D0': 'E0配套欠', 'E1': 'E1品檢欠',
+        'E2M': 'E2M倉入', '生產命令車縫組': 'CHUYEN'}, inplace=True)
+
+    # 3. 最終抽取需要的欄位
+    final_cols = ['CHUYEN', 'STYLE', 'MPO', 'A4投產', 'B1裁剪欠', 'E0配套欠', 'CHUYEN WIP',
+                  'E1品檢欠', 'DG WIP']
+
+    # 再次安全檢查：確保最終要輸出的欄位在 WIP 裡面都存在（不存在就補空值）
+    for col in final_cols:
+        if col not in WIP.columns:
+            WIP[col] = ''
+
+    WIP = WIP[final_cols]
+
+    # ─── 接下來再丟進 build_formatters 就不會因為同名雙欄位而崩潰了 ───
+    WIP = build_formatters(WIP)
+    data = WIP.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_Rap_Capacity(request, fac, mon, fobqty):  # Rap Capacitys
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_Capacity = Plan_erp.objects.get_Plan_MayRap(mon, faclist,
+                                                           fobqty)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_Capacity.columns = ['#' + FOBQTY_FAC_Capacity.columns[i] for i in
+                                   range(0, FOBQTY_FAC_Capacity.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_Capacity = build_formatters(FOBQTY_FAC_Capacity)
+    data = FOBQTY_FAC_Capacity.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_Down_Capacity(request, fac, mon, fobqty):  # Down Capacitys
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_Capacity = Plan_erp.objects.get_Plan_FillDown(mon, faclist,
+                                                             fobqty)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_Capacity.columns = ['#' + FOBQTY_FAC_Capacity.columns[i] for i in
+                                   range(0, FOBQTY_FAC_Capacity.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_Capacity = build_formatters(FOBQTY_FAC_Capacity)
+    data = FOBQTY_FAC_Capacity.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_DownFillplan(request, fac, mon, fobqty):  # Down Capacitys
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_Capacity = Plan_erp.objects.get_Plan_DownFillplan(mon, faclist,
+                                                                 fobqty)  # 0: fob&qty, 1:fob, 2:qty
+
+    dtypes = np.dtype([('MACHINE', int), ('PORT', int), ])
+    pandadata = np.empty(0, dtype=dtypes)
+    df_machinedown = pd.DataFrame(pandadata)
+    machinelist = Basedata.objects.filter(myname='DOWNMCHINE').values_list('mydesc')[0][0].split(
+        ',')
+
+    for i in range(0, len(machinelist)):
+        df_machinedown = pd.concat(
+            [df_machinedown, pd.DataFrame([{'MACHINE': int(machinelist[i])}, ])],
+            ignore_index=True)  # df_machinedown = df_machinedown.append({'MACHINE': int(
+        # machinelist[i])}, ignore_index=True)
+
+    df_machinedown['PORT'] = df_machinedown.index + 1
+
+    FOBQTY_FAC_Capacity = dygen_planfilldown(FOBQTY_FAC_Capacity, df_machinedown, fobqty)
+
+    FOBQTY_FAC_Capacity.columns = ['#' + FOBQTY_FAC_Capacity.columns[i] for i in
+                                   range(0, FOBQTY_FAC_Capacity.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_Capacity = build_formatters(FOBQTY_FAC_Capacity)
+
+    data = FOBQTY_FAC_Capacity.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_fac_fobcmt(request, fac, mon, fobqty):  # 小排程時均cmt
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_fobcmt = Plan_erp.objects.get_Plan_fobcmt(mon, faclist,
+                                                         fobqty)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_fobcmt.columns = ['#' + FOBQTY_FAC_fobcmt.columns[i] for i in
+                                 range(0, FOBQTY_FAC_fobcmt.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_fobcmt = build_formatters(FOBQTY_FAC_fobcmt)
+    data = FOBQTY_FAC_fobcmt.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_last_cmt(request, lt, sort='', countn=10):  # 最近7天日結落後的名次
+    lastday = DialyFob.objects.get_lastday_lt(lt)
+    # 選擇是最後/最高 N 名
+    df = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(hour_int__gt=0), Q(prod_date__gte=lastday),
+                                ~Q(fty_text='LNN_A')).values('group_text').annotate(
+            IE=Sum(F('qty_int') * F('wkie_float') * 1, output_field=models.IntegerField()) / Sum(
+                'wkhour_float'),
+            CMT_H=Round(Sum("cmt_float") / Sum("hour_int"), precision=2), ).order_by('CMT_H')[
+            :countn])
+
+    df2 = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(hour_int__gt=0), Q(prod_date__gte=lastday),
+                                ~Q(fty_text='LNN_A')).values('group_text', 'prod_date').annotate(
+            WKRATEd=Sum(F('qty_int') * F('wkie_float') * 1,
+                        output_field=models.IntegerField()) / Sum('wkhour_float'),
+            CMT_Hd=Round(Sum("cmt_float") / Sum("hour_int"), precision=2), ))
+    df = pd.merge(df, df2, on=['group_text'], how='left')
+
+    df['prod_date'] = df['prod_date'].apply(lambda s: '{:%m%d}'.format(s))
+
+    # 再連接 轉款檔
+    all_events = pd.DataFrame.from_records(Events.objects.filter(start_date__gte=lastday,
+                                                                 start_date__lt=datetime.today()).values().order_by(
+        'start_date'))
+    if len(all_events) > 0:
+        df = pd.merge(df, all_events[['group_text', 'start_date', 'style_text']], on=['group_text'],
+                      how='left')
+    else:
+        df['start_date'] = ''
+        df['styleco_text'] = ''
+        df['style_text'] = ''
+    df = df.fillna('')
+    df = pd.pivot_table(df, index=['IE', 'group_text', 'start_date', 'style_text'],
+                        columns=['prod_date'], values=['WKRATEd', ], aggfunc=[np.sum], fill_value=0)
+
+    # 僅格式化 'WKRATEd' 相關欄位,需要JINJA2
+    # df = df.style.format({('sum', 'WKRATEd', col): "{:.0%}" for col in df.columns.levels[2]})
+    # # 格式化為小數點後兩位
+    # styled_df = df_pivot.style.format("{:.2f}")
+    #
+    # # 顯示格式化後的 pivot table
+    # styled_df
+    # 格式化為小數點後兩位
+    df = df.applymap(lambda x: f"{x:.0%}" if isinstance(x, (int, float)) else x)
+
+    df.reset_index(inplace=True)
+    df['IE'] = df['IE'].apply(lambda x: format(x, '.0%'))
+    df.columns = [
+        ''.join(col).strip().replace('sum', '').replace('_date', '').replace('_text', '').replace(
+            'WKRATEd', '') for col in df.columns.values]
+
+    df.columns = ['#' + df.columns[i] for i in range(0, df.columns.size)]  # 為了json的無序
+
+    df = build_formatters(df)
+    data = df.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_cust_qty(request, lt, sort='', countn=10):  # 最近7天日結落後的名次
+    lastday = DialyFob.objects.get_lastday_lt(lt)
+    # 選擇是最後/最高 N 名
+    df = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(hour_int__gt=0), Q(prod_date__gte=lastday),
+                                ~Q(fty_text='LNN_A')).values('CSTNAME', 'prod_date').annotate(
+            QTY=Sum(F('qty_int'))))
+    print(df)
+    df['prod_date'] = df['prod_date'].apply(lambda s: '{:%m%d}'.format(s))
+
+    df = df.fillna('')
+    df = pd.pivot_table(df, index=['CSTNAME', ], columns=['prod_date'], values=['QTY', ],
+                        aggfunc=[np.sum], fill_value=0)
+
+    # df = df.applymap(lambda x: f"{x:.0%}" if isinstance(x, (int, float)) else x)
+    df.reset_index(inplace=True)
+
+    df.columns = [''.join(col).strip().replace('sum', '').replace('_date', '').replace('_text', '')
+        for col in df.columns.values]
+
+    df.columns = ['#' + df.columns[i] for i in range(0, df.columns.size)]  # 為了json的無序
+
+    df = build_formatters(df)
+    data = df.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_cust_performance(request, lt, sort='', countn=10):  # 最近7天日結落後的名次
+    lastday = DialyFob.objects.get_lastday_lt(lt)
+    # 選擇是最後/最高 N 名
+    df = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(hour_int__gt=0), Q(prod_date__gte=lastday),
+                                ~Q(fty_text='LNN_A')).values('CSTNAME').annotate(
+            IE=Sum(F('qty_int') * F('wkie_float') * 1, output_field=models.IntegerField()) / Sum(
+                'wkhour_float'),
+            CMT_H=Round(Sum("cmt_float") / Sum("hour_int"), precision=2), ).order_by('CMT_H')[
+            :countn])
+
+    df2 = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(hour_int__gt=0), Q(prod_date__gte=lastday),
+                                ~Q(fty_text='LNN_A')).values('CSTNAME', 'prod_date').annotate(
+            WKRATEd=Sum(F('qty_int') * F('wkie_float') * 1,
+                        output_field=models.IntegerField()) / Sum('wkhour_float'),
+            CMT_Hd=Round(Sum("cmt_float") / Sum("hour_int"), precision=2), ))
+    df = pd.merge(df, df2, on=['CSTNAME'], how='left')
+
+    df['prod_date'] = df['prod_date'].apply(lambda s: '{:%m%d}'.format(s))
+
+    df = df.fillna('')
+    df = pd.pivot_table(df, index=['CSTNAME', 'IE', ], columns=['prod_date'], values=['WKRATEd', ],
+                        aggfunc=[np.sum], fill_value=0)
+
+    # 僅格式化 'WKRATEd' 相關欄位,需要JINJA2
+    # df = df.style.format({('sum', 'WKRATEd', col): "{:.0%}" for col in df.columns.levels[2]})
+    # # 格式化為小數點後兩位
+    # styled_df = df_pivot.style.format("{:.2f}")
+    #
+    # # 顯示格式化後的 pivot table
+    # styled_df
+    # 格式化為小數點後兩位
+    df = df.applymap(lambda x: f"{x:.0%}" if isinstance(x, (int, float)) else x)
+
+    df.reset_index(inplace=True)
+    df['IE'] = df['IE'].apply(lambda x: format(x, '.0%'))
+    df.columns = [
+        ''.join(col).strip().replace('sum', '').replace('_date', '').replace('_text', '').replace(
+            'WKRATEd', '') for col in df.columns.values]
+
+    df.columns = ['#' + df.columns[i] for i in range(0, df.columns.size)]  # 為了json的無序
+
+    df = build_formatters(df)
+    data = df.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_cmtsort(request, lt, sort='LAST', countn=10):  # 最近7天日結落後的名次, 暫時不要LA
+    lastday = DialyFob.objects.get_lastday_lt(lt)
+    # 選擇是最後/最高 N 名
+    df = pd.DataFrame.from_records(
+        DialyFob.objects.filter(hour_int__gt=0, prod_date__gte=lastday).values(
+            'group_text').annotate(
+            CMT_H=Round(Sum("cmt_float") / Sum("hour_int"), precision=2), ).order_by(
+            ('-' if sort == 'TOP' else '') + 'CMT_H')[:countn])
+
+    df2 = pd.DataFrame.from_records(
+        DialyFob.objects.filter(hour_int__gt=0, prod_date__gte=lastday).values('group_text',
+                                                                               'prod_date').annotate(
+            CMT_Hd=Round(Sum("cmt_float") / Sum("hour_int"), precision=2), ))
+    df = pd.merge(df, df2, on=['group_text'], how='left')
+
+    df['prod_date'] = df['prod_date'].apply(lambda s: '{:%m%d}'.format(s))
+
+    # 再連接 轉款檔
+    # all_events = pd.DataFrame.from_records(Events.objects.filter(start_date__gte=lastday,
+    # start_date__lt=datetime.today()).values().order_by('start_date'))
+    # if len(all_events) >0:
+    #     df=pd.merge(df,all_events[['group_text','start_date','styleco_text','style_text']],
+    #     on=['group_text'],how='left')
+    # else:
+    #     df['start_date']=''
+    #     df['styleco_text']=''
+    #     df['style_text']=''
+    # df.fillna('',inplace=True)
+    df = pd.pivot_table(df, index=['CMT_H', 'group_text', ], columns=['prod_date'],
+                        values=['CMT_Hd', ], aggfunc=[np.sum], fill_value=0)
+
+    df.reset_index(inplace=True)
+    df.columns = [''.join(col).strip().replace('sum', '').replace('CMT_Hd', '') for col in
+                  df.columns.values]
+
+    df.columns = ['#' + df.columns[i] for i in range(0, df.columns.size)]  # 為了json的無序
+
+    df = build_formatters(df)
+    # df.info()
+    data = df.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_schNcrd(request, fac):  # 排程和貨期
+    now = datetime.now().date() + relativedelta(months=1)
+    nextmon = '{:%Y%m}'.format(now)
+    df = pd.DataFrame.from_records(Plan_erp.objects.filter(planmon_text=nextmon).values())
+    # df['style_text'] = df['style_text'].apply(lambda s: style2cstyle(s))   # 23/5/8 刪除了此行
+    df.rename(
+        columns={'planqty_int': 'qty_int', 'plancrd_date': 'pocrd_date', 'ftytext_text': 'fty_text',
+                 'planmon_text': 'pmon_str', 'amt_dec': 'fobamt_float', }, inplace=True)
+    df['sch'] = 'ERP'
+    faclist = get_faclist(fac)
+    df = df[df['fty_text'].isin(faclist)]
+    df['CRDMON'] = df['pocrd_date'].apply(lambda s: '{:%Y%m}'.format(s))
+    df['fobamt_float'].astype('int64')
+    df = pd.pivot_table(df, index=['sch', 'fty_text', 'pmon_str', ], columns=['CRDMON'],
+                        values=['fobamt_float', ], aggfunc=[np.sum], margins=True, fill_value=0)
+
+    df.reset_index(inplace=True)
+    df.columns = [''.join(col).strip().replace('sum', '').replace('fobamt_float', '#') for col in
+                  df.columns.values]
+
+    df = build_formatters(df)
+    data = df.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def get_planpics(data):
+    if not data:
+        return pd.DataFrame()
+
+    df = pd.DataFrame(data)
+
+    # 日期轉 pandas datetime
+    df["prod_date"] = pd.to_datetime(df["prod_date"])
+
+    # 取得該日期所在週的週一
+    df["week_start"] = df["prod_date"] - pd.to_timedelta(df["prod_date"].dt.weekday, unit="D")
+
+    # 表頭格式：260330
+    df["week_label"] = df["week_start"].dt.strftime("%y%m%d")
+
+    # 同一班組、同一週，如果有多個 Similar_text，取最後一筆
+    df = df.sort_values(["group_text", "week_start", "prod_date", "id"])
+
+    weekly_df = df.groupby(["group_text", "week_label"], as_index=False).last()
+
+    # 橫向展開
+    pivot_df = weekly_df.pivot(index="group_text", columns="week_label",
+        values="style_text").reset_index()
+
+    # 周欄位排序
+    week_cols = sorted([c for c in pivot_df.columns if c != "group_text"])
+
+    pivot_df = pivot_df[["group_text"] + week_cols]
+
+    # 如果 Similar_text 與上一週相同，改成 "="
+    for idx, row in pivot_df.iterrows():
+        prev_value = None
+
+        for col in week_cols:
+            current_value = row[col]
+
+            if pd.isna(current_value):
+                continue
+
+            if prev_value == current_value:
+                pivot_df.at[idx, col] = "="
+            else:
+                prev_value = current_value
+
+    # 欄位改名：group_text 顯示成 班組
+    pivot_df.rename(columns={"group_text": "班組"}, inplace=True)
+    # 补漏掉的星期
+    # week_range = pd.date_range(
+    #     start=start_date,
+    #     end=end_date,
+    #     freq="W-MON"
+    # )
+    #
+    # week_cols = [d.strftime("%y%m%d") for d in week_range]
+    #
+    # for col in week_cols:
+    #     if col not in pivot_df.columns:
+    #         pivot_df[col] = ""
+    #
+    # pivot_df = pivot_df[["group_text"] + week_cols]
+    # week_cols = [c for c in pivot_df.columns if c != '班組']
+    return pivot_df
+def json_planpic(request):
+    halfyear = request.GET.get('halfyear', '')
+    FACS = request.GET.get('FACS', '')
+    TYPE = request.GET.get('TYPE', '')
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+
+    if TYPE == '0':
+        qs = Fcs_Dialy.objects.all()
+        if monlist:
+            qs = qs.filter(pmon_str__gte=monlist[0], pmon_str__lte=monlist[1])
+        if FACS:
+            qs = qs.filter(fty_text=FACS)
+        qs = qs.exclude(prod_date__isnull=True).order_by("group_text", "prod_date", "id")
+        data = list(qs.values("id", "group_text", "style_text", "prod_date"))
+        pivot_df = get_planpics(data)
+    else:
+        qs = Plan_erp.objects.all()
+        if monlist:
+            qs = qs.filter(ftyarea_text='PKI', planmon_text__gte=monlist[0],
+                           planmon_text__lte=monlist[1])
+        if FACS:
+            qs = qs.filter(ftytext_text=FACS)
+        qs = qs.exclude(plandate_date__isnull=True).order_by("group_text", "plandate_date", "id")
+        data = list(
+            qs.annotate(_style_text=F("ftystyle_text"), _prod_date=F("plandate_date")).values("id",
+                "group_text", "_style_text", "_prod_date"))
+
+        for row in data:
+            row["style_text"] = row.pop("_style_text")
+            row["prod_date"] = row.pop("_prod_date")
+
+        pivot_df = get_planpics(data)
+
+    photo_dict = {s.style_text: s.photo.url if s.photo else "" for s in
+        Style_fty.objects.only("style_text", "photo")}
+    result = []
+    week_cols = [c for c in pivot_df.columns if c != "班組"]
+    for _, row in pivot_df.iterrows():
+        item = {"班組": row["班組"]}
+        for week in week_cols:
+            style = row[week]
+            if pd.isna(style):
+                item[week] = None
+            elif style == "=":
+                item[week] = {"style": "=", "photo": ""}
+            else:
+                item[week] = {"style": style, "photo": photo_dict.get(style, "")}
+        result.append(item)
+    return JsonResponse(result, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_schCO(request, fac):  # 排程和貨期
+    now = datetime.now().date() + relativedelta(months=1)
+    nextmon = '{:%Y%m}'.format(now)
+    df = pd.DataFrame.from_records(Plan_erp.objects.filter(planmon_text=nextmon).values())
+    df.rename(
+        columns={'planqty_int': 'QTY', 'plancrd_date': 'pocrd_date', 'ftytext_text': 'fty_text',
+                 'planmon_text': 'pmon_str', 'amt_dec': 'fobamt_float', }, inplace=True)
+    df['sch'] = 'ERP'
+
+    # if fac == 'ALL':
+    #     fac = FAC_ALL
+    #     df['fty_text'] = 'ALL'
+    # if type(fac).__name__ == 'str':
+    #     fac = list(fac.split(','))
+    #     df = df[df['fty_text'].isin(fac)]
+    faclist = get_faclist(fac)
+    df = df[df['fty_text'].isin(faclist)]
+    df['CRDMON'] = df['pocrd_date'].apply(lambda s: '{:%Y%m}'.format(s))
+    df['fobamt_float'].astype('int64')
+
+    STYLE_CO = pd.DataFrame.from_records(
+        Style_fty.objects.filter(season_text__in=(df['season_text'].unique())).values('season_text',
+                                                                                      'style_text',
+                                                                                      'isnewstyle_bool'))
+    df = pd.merge(df, STYLE_CO, on=['season_text', 'style_text'], how='left')
+    df['isnewstyle_bool'] = df['isnewstyle_bool'].apply(lambda s: 'NEW' if s == 1 else 'CO')
+    df.rename(columns={'isnewstyle_bool': 'NEW/CO', }, inplace=True)
+
+    df = pd.pivot_table(df, index=['fty_text', 'NEW/CO'], values=['QTY', 'fobamt_float', ],
+                        aggfunc=[np.sum], margins=True, fill_value=0)
+
+    # subtotal_rows = df.sum(level=0)
+    # subtotal_rows.index = pd.MultiIndex.from_arrays([subtotal_rows.index,
+    # len(subtotal_rows.index) * ['subtotal']])
+    # subtotal_cols = df.sum(level=1, axis=1)
+    # subtotal_cols.columns = pd.MultiIndex.from_arrays(
+    #     [len(subtotal_cols.columns) * ["ID"], subtotal_cols.columns, len(subtotal_cols.columns)
+    #     * ['subtotal']])
+    # df = df.join(subtotal_cols).sort_index(axis=1)
+    # df.loc[("Total", ""), :] = df.sum() / 2
+    # df.loc[:, ("ID", "Total", "")] = df.sum(axis=1) / 2
+    df.reset_index(inplace=True)
+
+    # approw = df[['fty_text', 'NEW/CO']].sum().rename('Grand Total')
+    # print(approw)
+    # pd.concat([df, approw.to_frame().T]).fillna('')
+    # pd.concat([
+    #     y.append(y.sum().rename((x, 'Total')))
+    #     for x, y in df.groupby(level=0)
+    # ]).append(df.sum().rename(('Grand', 'Total')))
+    df.columns = [''.join(col).strip().replace('sum', '').replace('fobamt_float', 'FOB') for col in
+                  df.columns.values]
+
+    df = build_formatters(df)
+    data = df.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_fac_fob(request, fac, halfyear, fobonly, showfac, showcst):  # 地表
+    # 2025.10.18 改為只取日結3
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    now = datetime.now()
+    curmon = '{:%Y%m}'.format(now)
+    monlists = pd.date_range(monlist[0] + '01', monlist[1] + '01', freq='MS').strftime(
+        "%Y%m").tolist()
+
+    monlist1 = []  # 實際產值
+    monlist2 = []  # 小排程
+    monlist3 = []  # 中排程
+    faclist = get_faclist(fac)
+    print('fac', fac, faclist)
+    # 2025.1.2 先這樣處理
+    fcsplan_firstmon = Fcs_Dialy.objects.get_firstmon(['A', 'B', 'C'])
+
+    for mon in monlists:
+        if mon < curmon:  # 已過的月份取實際
+            monlist1.append(mon)
+        elif mon >= fcsplan_firstmon:  # 有中排取中排
+            monlist3.append(mon)
+        else:
+            monlist2.append(mon)
+
+    # print(monlist1, monlist2, monlist3)
+    # 有中排的月份取中排，沒有取小排
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠 FAC_ALL = ['A', 'B', 'C','LNN_A', 'TBA', 'PKI']
+    # elif fac == 'ALL':
+    #     faclist = FAC_VN
+    #     showfac = True
+    # else:
+    #     faclist = [fac]
+    # print(monlists, monlist1, monlist2, monlist3)
+    FOBQTY_FAC = pd.DataFrame(columns=['工廠', '季節', '客戶', '項目'])
+    if len(monlist1) > 0:
+        FOBQTY_FAC1 = DialyFob.objects.get_Dialy_FAC([monlist1[0], monlist1[-1]], faclist, fobonly,
+                                                     showfac,
+                                                     showcst)  # 0: fob&qty, 1:fob, 2:qty 實際
+        FOBQTY_FAC1.drop('匯總', axis=1, inplace=True)
+        FOBQTY_FAC = pd.merge(FOBQTY_FAC, FOBQTY_FAC1, on=['工廠', '季節', '客戶', '項目', ],
+                              how='outer', )
+
+    # 2025.10.18 改為只取日結3
+    # if len(monlist2) > 0:
+    #     FOBQTY_FAC2 = Plan_erp.objects.get_Plan_Dialy_FAC([monlist2[0], monlist2[-1]], faclist,
+    #     fobonly, showfac,
+    #                                                       showcst)  # 0: fob&qty, 1:fob,
+    #                                                       2:qty 小排程F
+    #     FOBQTY_FAC2.drop('匯總', axis=1, inplace=True)
+    #     FOBQTY_FAC = pd.merge(FOBQTY_FAC, FOBQTY_FAC2, on=['工廠', '季節', '客戶', '項目', ], how='outer')
+    #
+    # if len(monlist3) > 0:
+    #     FOBQTY_FAC3 = Fcs_Dialy.objects.get_Fcs_Dialy_FAC([monlist3[0], monlist3[-1]], faclist,
+    #     fobonly, showfac,
+    #                                                       showcst)  # 0: fob&qty, 1:fob, 2:qty 中排程
+    #     FOBQTY_FAC3.drop('匯總', axis=1, inplace=True)
+    #     FOBQTY_FAC = pd.merge(FOBQTY_FAC, FOBQTY_FAC3, on=['工廠', '季節', '客戶', '項目', ], how='outer')
+    FOBQTY_FAC = FOBQTY_FAC.fillna(0, inplace=True)
+    FOBQTY_FAC.sort_values('工廠', inplace=True)
+
+    list = [monlists[i - 4] for i in range(4, FOBQTY_FAC.columns.size)]
+    # 已經是文本
+    FOBQTY_FAC['匯總'] = FOBQTY_FAC[list].sum(axis=1)
+
+    FOBQTY_FAC.columns = ['#' + FOBQTY_FAC.columns[i] for i in
+                          range(0, FOBQTY_FAC.columns.size)]  # 為了json的無序
+    FOBQTY_FAC = build_formatters(FOBQTY_FAC)
+    data = FOBQTY_FAC.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_fac_act(request, fac, halfyear, fobonly, showfac, showcst):  # 小排程產值(實際）
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    faclist = get_faclist(fac)
+    FOBQTY_FAC_ACT = Plan_erp.objects.get_Plan_Dialy_FAC(monlist, faclist, fobonly, showfac,
+                                                         showcst)  # 0: fob&qty, 1:fob, 2:qty
+
+    FOBQTY_FAC_ACT.columns = ['#' + FOBQTY_FAC_ACT.columns[i] for i in
+                              range(0, FOBQTY_FAC_ACT.columns.size)]  # 為了json的無序
+    FOBQTY_FAC_ACT = build_formatters(FOBQTY_FAC_ACT)
+    data = FOBQTY_FAC_ACT.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_fac_output(request, fac, halfyear, fobonly, showfac, showcst):
+    """
+    月度產值：
+    已過月份 → 實際產值 DialyFob
+    當月及未來 → 小排程 Plan_erp
+    """
+
+    monlists = get_month_list_from_halfyear_tag(halfyear)
+    faclist = get_faclist(fac)
+
+    now = datetime.now()
+    curmon = now.strftime('%Y%m')
+
+    # # 半年度/月度範圍
+    # monlists = (
+    #     pd.date_range(
+    #         monlist[0] + '01',
+    #         monlist[1] + '01',
+    #         freq='MS'
+    #     )
+    #     .strftime('%Y%m')
+    #     .tolist()
+    # )
+    # --------------------------------------------------
+    # 分成 Actual / Plan
+    # --------------------------------------------------
+    actual_months = [mon for mon in monlists if mon < curmon]
+
+    plan_months = [mon for mon in monlists if mon >= curmon]
+
+    frames = []
+    print(
+        f'monlists:{monlists},curmon:{curmon},actual_months: {actual_months},plan_months: '
+        f'{plan_months}')
+    # --------------------------------------------------
+    # 過去月份 → 實際
+    # --------------------------------------------------
+    if actual_months:
+        df_actual = DialyFob.objects.get_Dialy_FAC([actual_months[0], actual_months[-1]], faclist,
+            fobonly, showfac, showcst, )
+
+        if not df_actual.empty:
+            if '匯總' in df_actual.columns:
+                df_actual.drop(columns=['匯總'], inplace=True, )
+            df_actual.info()
+            frames.append(df_actual)
+
+    # --------------------------------------------------
+    # 當月 + 未來 → 排程
+    # --------------------------------------------------
+    if plan_months:
+        df_plan = Plan_erp.objects.get_Plan_Dialy_FAC([plan_months[0], plan_months[-1]], faclist,
+            fobonly, showfac, showcst, )
+
+        if not df_plan.empty:
+            if '匯總' in df_plan.columns:
+                df_plan.drop(columns=['匯總'], inplace=True, )
+            df_plan.info()
+            frames.append(df_plan)
+
+    # --------------------------------------------------
+    # 沒有資料
+    # --------------------------------------------------
+    if not frames:
+        return JsonResponse([], safe=False,
+            json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+
+    # --------------------------------------------------
+    # 合併 Actual + Plan
+    # --------------------------------------------------
+    key_columns = ['工廠', '季節', '客戶', '項目', ]
+
+    df = frames[0]
+
+    for frame in frames[1:]:
+        df = pd.merge(df, frame, on=key_columns, how='outer', )
+
+    # --------------------------------------------------
+    # 補 0
+    # --------------------------------------------------
+    df = df.fillna(0, inplace=True)
+
+    # --------------------------------------------------
+    # 工廠排序
+    # --------------------------------------------------
+    if '工廠' in df.columns:
+        df.sort_values('工廠', inplace=True, )
+
+    # --------------------------------------------------
+    # 匯總
+    # --------------------------------------------------
+    month_columns = [mon for mon in monlists if mon in df.columns]
+
+    df['匯總'] = df[month_columns].sum(axis=1)
+
+    # --------------------------------------------------
+    # JSON 欄位加 #
+    # --------------------------------------------------
+    df.columns = ['#' + str(col) for col in df.columns]
+
+    # --------------------------------------------------
+    # Formatter
+    # --------------------------------------------------
+    df = build_formatters(df)
+
+    data = df.to_dict('records')
+
+    return JsonResponse(data, safe=False,
+        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, }, )
+# def json_pounplan_sch(request, fac, halfyear, fobonly, showfac, showcst):  # 未排金額
+#     monlist = get_month_list_from_halfyear_tag(halfyear)
+#     if fac == 'PKI':
+#         faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+#     else:
+#         faclist = [fac]
+#
+#     FOBQTY_POUNPLAN_FCS = PO_prog_cal.objects.get_pounplan(monlist, faclist, fobonly, showfac,
+#                                                            showcst)  # 0: fob&qty, 1:fob, 2:qty
+#     FOBQTY_POUNPLAN_FCS.columns = ['#' + FOBQTY_POUNPLAN_FCS.columns[i] for i in
+#                                    range(0, FOBQTY_POUNPLAN_FCS.columns.size)]  # 為了json的無序
+#     FOBQTY_POUNPLAN_FCS = build_formatters(FOBQTY_POUNPLAN_FCS)
+#     data = FOBQTY_POUNPLAN_FCS.to_dict('records')
+#     return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+#     'ensure_ascii': False, })
+
+# def json_planed_sch(request, fac, halfyear, fobonly, showfac, showcst):  # 已排金額
+#     monlist = get_month_list_from_halfyear_tag(halfyear)
+#     if fac == 'PKI':
+#         faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+#     else:
+#         faclist = [fac]
+#
+#     FOBQTY_PLANED_FCS = PO_prog_cal.objects.get_planed(monlist, faclist, fobonly, showfac,
+#                                                        showcst)  # 0: fob&qty, 1:fob, 2:qty
+#
+#     FOBQTY_PLANED_FCS.columns = ['#' + FOBQTY_PLANED_FCS.columns[i] for i in
+#                                  range(0, FOBQTY_PLANED_FCS.columns.size)]  # 為了json的無序
+#     FOBQTY_PLANED_FCS = build_formatters(FOBQTY_PLANED_FCS)
+#     data = FOBQTY_PLANED_FCS.to_dict('records')
+#     return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+#     'ensure_ascii': False, })
+
+# def json_poundone(request, fac, halfyear, fobonly, showfac, showcst):  # 未做金額
+#     monlist = get_month_list_from_halfyear_tag(halfyear)
+#     if fac == 'PKI':
+#         faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+#     else:
+#         faclist = [fac]
+#
+#     FOBQTY_POUNDONE = PO_prog_cal.objects.get_poundone(monlist, faclist, fobonly, showfac,
+#                                                        showcst)  # 0: fob&qty, 1:fob, 2:qty
+#     FOBQTY_POUNDONE.columns = ['#' + FOBQTY_POUNDONE.columns[i] for i in
+#                                range(0, FOBQTY_POUNDONE.columns.size)]  # 為了json的無序
+#     FOBQTY_POUNDONE = build_formatters(FOBQTY_POUNDONE)
+#     data = FOBQTY_POUNDONE.to_dict('records')
+#     return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+#     'ensure_ascii': False, })
+
+def json_podone(request):  # 已完成的
+    fac = request.GET.get('fac', 'PKI')
+    fobonly = request.GET.get('fobonly', 1)
+    showfac = request.GET.get('showfac', 1)
+    showcst = request.GET.get('showcst', 0)
+    key = request.GET.get('key', 'FOB')
+    group_cus = request.GET.get('group_cus', '0') == '1'
+    faclist = get_faclist(fac)
+    FOBQTY_PODONE = PO_prog_cal.objects.get_podone(key, faclist, group_cus,fobonly, showfac, showcst,
+                                                   'E1M')  # 0: fob&qty, 1:fob, 2:qty
+    FOBQTY_PODONE.columns = ['#' + FOBQTY_PODONE.columns[i] for i in
+                             range(0, FOBQTY_PODONE.columns.size)]  # 為了json的無序
+    FOBQTY_PODONE = build_formatters(FOBQTY_PODONE)
+    data = FOBQTY_PODONE.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+# def json_pobalance(request, fac, halfyear, fobonly, showfac, showcst):  # 欠數
+#     if halfyear == 'top':
+#         halfyear = gethalfyear('{:%Y%m}'.format(datetime.now()))
+#
+#     monlist = get_month_list_from_halfyear_tag(halfyear)
+#     faclist = get_faclist(fac)
+#     FOBQTY_PODONE = PO_prog_cal.objects.get_pobanlance(monlist, faclist, fobonly, showfac,
+#                                                        showcst)  # 0: fob&qty, 1:fob, 2:qty
+#     # print(FOBQTY_PODONE.head(),'aaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+#     FOBQTY_PODONE.columns = ['#' + FOBQTY_PODONE.columns[i] for i in
+#                              range(0, FOBQTY_PODONE.columns.size)]  # 為了json的無序
+#     FOBQTY_PODONE = build_formatters(FOBQTY_PODONE)
+#     data = FOBQTY_PODONE.to_dict('records')
+#     return JsonResponse(data, safe=False, json_dumps_params={'sort_keys': False,
+#     'ensure_ascii': False, })
+
+
+def json_pobuy(request, fac, halfyear, fobonly, showfac, showcst):  # 欠數
+    if halfyear == 'top':
+        halfyear = gethalfyear('{:%Y%m}'.format(datetime.now()))
+
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    # if fac == 'PKI':
+    #     faclist = FAC_ALL  # MODEL 首次查詢要用所有廠
+    # else:
+    #     faclist = [fac]
+    faclist = get_faclist(fac)
+    POBUY = Polist.objects.get_pobuy(monlist, faclist, fobonly, showfac,
+                                     showcst)  # 0: fob&qty, 1:fob, 2:qty
+    POBUY.columns = ['#' + POBUY.columns[i] for i in range(0, POBUY.columns.size)]  # 為了json的無序
+    POBUY = build_formatters(POBUY)
+    data = POBUY.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_poprog_cal2(request):
+    def get_working_days(start_date, end_date, holidays):
+        return np.busday_count(start_date, end_date + timedelta(days=1), weekmask='1111110',
+            holidays=holidays)
+    print('json_poprog_cal')
+    fac_selected = request.GET.get('fac', 'A').strip()
+    lt_raw = request.GET.get('lt', '30')
+    hide_zero = request.GET.get('hide_zero', '1')  # 💡 接收隱藏零的參數，預設為 '1' (隱藏)
+
+    fac = [fac_selected] if fac_selected else ['A']
+
+    try:
+        lt = int(lt_raw)
+    except ValueError:
+        lt = 15
+
+    today = datetime.today()
+    end_date = today + timedelta(days=int(lt))
+
+    # 2. 讀取並處理出貨 PO 資料
+    po_qs = PO_prog_cal.objects.filter(section_text='E1M', ftyname_text__in=fac,
+                                       crd_date__gte=today, crd_date__lt=end_date).values()
+
+    dfpo = pd.DataFrame.from_records(po_qs)
+
+    if dfpo.empty:
+        return JsonResponse([], safe=False)
+
+    dfpo = dict_diangoChange(dfpo, 'po_prog_cal', False)
+    dfpo['STYLE'] = dfpo['STYLE'].map(lambda s: style2cstyle(s))
+    dfpo.rename(columns={"調控分廠": '工廠'}, inplace=True)
+    dfpo['出貨方式'].fillna('TBA', inplace=True)
+
+    # 篩選並建立樞紐表
+    dfpo = dfpo[(dfpo['分配完成1'] == 'NG') & (dfpo['出貨方式'] != 'SB')]
+    if dfpo.empty:
+        return JsonResponse([], safe=False)
+
+    dfpo = pd.pivot_table(dfpo, index=['客戶', '季別', 'BUY', 'STYLE', '最新交期', '工廠'],
+        values=['加裁數', '欠數1'], aggfunc=np.sum, fill_value=0).reset_index()
+
+    dfpo.rename(columns={'欠數1': '欠數'}, inplace=True)
+    dfpo['最新交期'] = pd.to_datetime(dfpo['最新交期']).dt.date
+
+    styles = dfpo['STYLE'].unique().tolist()
+    # mpos = dfpo['MPO'].unique().tolist()
+    # 3. 獲取並處理 DialyFob 產能數據
+    # 歷史產能拉回 60 天
+    history_start = today - timedelta(days=60)
+    data_raw = DialyFob.objects.filter(fty_text__in=fac, hour_int__gt=0, style_text__in=styles,
+        prod_date__gte=history_start).values('fty_text', 'group_text', 'prod_date').annotate(
+        QTY=Sum("qty_int"), STY=Max("style_text"),
+        HOURS=Sum("wkhour_float") / Avg("sewingworker_int"))
+
+    data = pd.DataFrame.from_records(data_raw)
+    ot_qty_dict = {}
+
+    if not data.empty:
+        data['prod_date'] = pd.to_datetime(data['prod_date']).dt.date
+        data.sort_values(['fty_text', 'group_text', 'prod_date'], ascending=False, inplace=True)
+
+        # 逐款、逐組計算標竿產能 (eva_ABC)
+        for s in styles:
+            df_style_all = data[data['STY'] == s]
+            if df_style_all.empty or len(s) <= 2:
+                continue
+
+            unique_groups = df_style_all['group_text'].unique()
+            for g in unique_groups:
+                df = df_style_all[df_style_all['group_text'] == g].copy()
+                df.rename(columns={"prod_date": "DATE", "group_text": "GROUP", "STY": "STYLE"},
+                          inplace=True)
+
+                # 呼叫您的產能評估函數
+                A, B, C = eva_ABC(df, 5)
+                # 🔑 修正：改以 (GROUP, 同款) 作為 Key，因為現場回饋產能是記錄在「同款」
+                ot_qty_dict[(g, s)] = C * 9.5
+
+    # 4. 🚀 效能優化核心：一次性撈出所有相關 ERP 排產計畫，避免在迴圈內反覆查詢資料庫 (解決 N+1 問題)
+    # 取 dfpo 中最大的交期作為查詢上限
+    max_ship_date = dfpo['最新交期'].max()
+    erp_qs = Plan_erp.objects.filter(ftystyle_text__in=styles, plandate_date__gte=today,
+        plandate_date__lte=max_ship_date).values('ftystyle_text', 'group_text', 'plandate_date',
+                                                 'planqty_int')
+
+    df_all_erp = pd.DataFrame(list(erp_qs))
+    if not df_all_erp.empty:
+        df_all_erp['plandate_date'] = pd.to_datetime(df_all_erp['plandate_date']).dt.date
+
+    # 5. 遍歷 dfpo 計算推算與欠數
+    result_records = []
+    holidays_list = np.array(Holiday.objects.values_list('hdate_date', flat=True),
+        dtype='datetime64[D]')
+
+    for index, row in dfpo.iterrows():
+        # mpo = row['MPO']
+        style = row['STYLE']
+        # same_style = row['同款']  # 取得同款欄位，用來對照產能
+        factory = row['工廠']
+        ship_date = row['最新交期']
+        shortage_qty = row['欠數']
+
+        # 從記憶體的 DataFrame 篩選，取代原先的資料庫查詢
+        if not df_all_erp.empty:
+            df_erp = df_all_erp[# (df_all_erp['mpo_text'] == mpo) &
+                (df_all_erp['ftystyle_text'] == style) & (df_all_erp['plandate_date'] <= ship_date)]
+        else:
+            df_erp = pd.DataFrame()
+
+        mpo_forecast_qty = 0
+
+        if not df_erp.empty:
+            # 1) 原始計劃數總和
+            mpo_plan_qty = df_erp['planqty_int'].sum()
+
+            # 計算交期剩餘工作天數
+            # working_days = (ship_date - today.date()).days + 1
+            # print(ship_date,today.date(),working_days)
+            # working_days = max(working_days, 0)
+            working_days = get_working_days(today.date(), ship_date, holidays_list)
+            # 2) 逐個 GROUP 統計「推算」
+            for group, group_df in df_erp.groupby('group_text'):
+                min_plan_date_for_group = group_df['plandate_date'].min()
+
+                # 如果該組最早生產日就是今天，採用推算產能
+                if min_plan_date_for_group <= today.date():
+                    daily_ot_qty = ot_qty_dict.get((group, style), 0)
+                    mpo_forecast_qty += (
+                                daily_ot_qty * working_days)  # print(f'working_days:{
+                    # working_days} daily_ot_qty:{daily_ot_qty}')
+                else:
+                    # 否則維持原本的 ERP 計劃數
+                    mpo_forecast_qty += group_df['planqty_int'].sum()
+
+        else:
+            mpo_plan_qty = 0
+            mpo_forecast_qty = 0
+
+        # 6. 🔑 修正縮排：確保不論 ERP 有無資料，都會正常執行欠數計算與紀錄寫入
+        final_shortage = shortage_qty - mpo_plan_qty  # mpo_forecast_qty
+        final_shortage = max(final_shortage, 0)
+        mpo_forecast_qty = 0 if pd.isna(mpo_forecast_qty) else int(mpo_forecast_qty)
+        result_records.append({# '客戶': row['客戶'],
+            # '季別': row['季別'],
+            # 'BUY': row['BUY'],
+            'STYLE': style, # 'MPO': mpo,
+            # '工廠': factory,
+            'CRD': ship_date, 'BAL': shortage_qty, 'PLAN': int(mpo_plan_qty),
+            'CAL': int(mpo_forecast_qty), 'S_PCS': int(final_shortage)})
+
+    # 7. 轉換回最終結果 DataFrame
+    df_final_report = pd.DataFrame(result_records)
+
+    # 💡 新增過濾邏輯：如果前端要求隱藏零 (hide_zero == '1') 且 DataFrame 不為空
+    if hide_zero == '1' and not df_final_report.empty:
+        df_final_report = df_final_report[df_final_report['S_PCS'] > 0]
+
+    if not df_final_report.empty:
+        df_final_report.sort_values(by='CRD', ascending=True, inplace=True)  # 8. 輸出給前端
+    # df_final_report['STYLE'] = df_final_report['STYLE'].map(lambda s: style2cstyle(s))
+    data_out = df_final_report.to_dict('records') if not df_final_report.empty else []
+
+    return JsonResponse(data_out, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False})
+def json_poprog_cal(request, fac, lt, searchfield, showdetail):  # 欠數
+    POPROG = PO_prog_cal.objects.get_poprog_cal(fac, lt, searchfield, showdetail)
+    # POPROG.columns = ['#'+ POPROG.columns[i] for i in range(0, POPROG.columns.size)]  #為了json的無序
+    POPROG = build_formatters(POPROG)
+    data = POPROG[0:15].to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_notes_trace(request):  # 已排金額
+    # notes= Notes_trace.objects.filter(used_bool=False,end_date__lt=datetime.datetime.today(),
+    # trace_date__gte=datetime.datetime.today())
+    data = pd.DataFrame.from_records(
+        Notes_trace.objects.filter(used_bool=False, end_date__gt=datetime.today()).values())
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_notes_group(request, fac):  # 已排金額
+    data = pd.DataFrame.from_records(
+        Group.objects.filter(catolog_text='WORKLINE', dept_text=fac).values())
+    # data = data.to_dict('records')
+    data = data[['name', 'memo_text']].to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_showkpi(request, catolog, dept, lt, showdetail):  # views.showkpi
+    if dept == 'ALL':
+        dept = ['A-DG', 'A-MR', 'C', 'TBA', 'PKI']
+    if catolog == 'ALL':
+        catolog = CATOLOG_ALL
+    else:
+        catolog = [catolog]
+
+    grouplist = Group.objects.filter(catolog_text__in=catolog).values_list('name')
+
+    kpidata = pd.DataFrame.from_records(Group_kpi.objects.filter(name__in=grouplist, mon_text__gte=(
+            datetime.today() - relativedelta(months=lt)).strftime("%Y%m")).values())
+    worktimedata = pd.DataFrame.from_records(Group_worktime.objects.filter(name__in=grouplist,
+                                                                           mon_text__gte=(
+                                                                                   datetime.today() - relativedelta(
+                                                                               months=lt)).strftime(
+                                                                               "%Y%m")).values())
+    data = pd.merge(kpidata, worktimedata, on=['name', 'mon_text'], how='left')
+    data['IE'] = data['kpi_float'] * 504
+    data['RATE%'] = 100 * data['IE'] / data['monworkhours_float']
+    data['Score/h'] = 3600 * data['kpi_float'] / data['monworkhours_float']
+    data.rename(columns={"kpi_float": "Score", "monworkhours_float": "hours"}, inplace=True)
+    data = pd.pivot_table(data, index=['name'], columns=['mon_text'],
+                          values=['Score', 'hours', 'IE', 'RATE%', 'Score/h'],
+                          aggfunc={'hours': 'sum', 'Score': 'sum', 'IE': 'sum', 'RATE%': 'mean',
+                                   'Score/h': 'mean'}, fill_value=0, margins=True,
+                          margins_name="匯總")
+
+    data = data.stack(level=-2)  # trans fob
+    data = data.stack(level=-1)  # trans po qty
+    data = data.unstack(level=-1).fillna(0).reset_index()  # unstack crd mon
+    data.rename(columns={"level_1": "項目", "name": "部門"}, inplace=True)
+
+    data.reset_index(inplace=True)
+    data.columns = [''.join(col).strip().replace('sum', '').replace('monworkhours_float', 'time')
+                    for col in data.columns.values]
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+    data = build_formatters(data, 1)
+
+    if showdetail == 'False':
+        data = data[data['#項目'] == 'RATE%']
+
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_showkpiALL(request, lt=3):
+    # 前端指定 KPI 類型
+    kpi_type = request.GET.get('kpi', 'score_hour')
+    catolog = CATOLOG_ALL
+    group_catolog = pd.DataFrame.from_records(
+        Group.objects.all().values('catolog_text', 'name', 'dept_text'))
+
+    grouplist = Group.objects.filter(catolog_text__in=catolog).values_list('name', flat=True)
+
+    start_month = (datetime.today() - relativedelta(months=lt)).strftime("%Y%m")
+
+    # =====================================
+    # KPI 計算區：依照前端指定類型切換
+    # =====================================
+    print(f'start month: {start_month}')
+    if kpi_type == 'score_hour':
+        kpidata = pd.DataFrame.from_records(
+            Group_kpi.objects.filter(name__in=grouplist, mon_text__gte=start_month).values())
+
+        worktimedata = pd.DataFrame.from_records(
+            Group_worktime.objects.filter(name__in=grouplist, mon_text__gte=start_month).values())
+
+        data = pd.merge(kpidata, worktimedata, on=['name', 'mon_text'], how='left')
+
+        data = pd.merge(data, group_catolog, on=['name'], how='left')
+        data.rename(columns={"kpi_float": "Score", "monworkhours_float": "hours"}, inplace=True)
+        data = pd.pivot_table(data, index=['catolog_text', 'dept_text', 'mon_text'],
+            values=['Score', 'hours'], aggfunc={'hours': 'sum', 'Score': 'sum'}, fill_value=0,
+            margins=False)
+        data['Score/h'] = (3600 * data['Score'] / data['hours'].replace(0, float('nan')))
+        value_field = 'Score/h'
+
+
+    elif kpi_type == 'cmt':
+        # elif kpi_type == 'cmt':
+        fobdata = pd.DataFrame.from_records(
+            DialyFob.objects.filter(pmon_str__gte=start_month).annotate(mon_text=F('pmon_str'),
+                CMT=ExpressionWrapper(1 * F('cmt_float'), output_field=IntegerField())).values(
+                'fty_text', 'mon_text', 'CMT'))
+
+        if fobdata.empty:
+            data = pd.DataFrame(columns=['catolog_text', 'dept_text', 'mon_text', 'CMT'])
+        else:
+            # 按工廠及月份計算 CMT
+            data = pd.pivot_table(fobdata, index=['fty_text', 'mon_text'], values=['CMT'],
+                                  aggfunc={'CMT': 'sum'}, fill_value=0).reset_index()
+            data['CMT'] = data["CMT"]/1000000 #*30.7
+            data['catolog_text'] = data["fty_text"]
+            data['dept_text'] = data["fty_text"]
+        value_field = 'CMT'
+    elif kpi_type == 'metric3':
+        # 第三種 KPI 的計算公式放這裡
+        return JsonResponse({'error': 'metric3 calculation not implemented'}, status=400)
+
+    else:
+        return JsonResponse({'error': 'Invalid KPI type'}, status=400)
+
+    # =====================================
+    # 共用輸出區：所有 KPI 使用相同格式
+    # =====================================
+    data = pd.pivot_table(data, index=['catolog_text', 'dept_text'], columns=['mon_text'],
+        values=[value_field], aggfunc={value_field: 'mean'}, fill_value=0, margins=False)
+
+    data.reset_index(inplace=True)
+
+    data.columns = [''.join(col).strip().replace(value_field, '') for col in data.columns.values]
+
+    data.rename(columns={"catolog_text": "項目", "dept_text": "部門"}, inplace=True)
+
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]
+
+    data = build_formatters(data, 1)
+
+    data = data.to_dict('records')
+
+    return JsonResponse(data, safe=False,
+        json_dumps_params={'sort_keys': False, 'ensure_ascii': False})
+def jons_event(request):  # 今天轉款
+    event = Events.objects.filter(start_date=datetime.today()).values()
+    # data = serializers.serialize('json', event)
+    data = list(event)
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+class CJsonEncoder(json.JSONEncoder):
+    """
+    JSONEncoder subclass that knows how to encode date/time, decimal types and UUIDs.
+    """
+    def default(self, o):
+        # See "Date Time String Format" in the ECMA-262 specification.
+        if isinstance(o, datetime.datetime):
+            r = o.isoformat()
+            if o.microsecond:
+                r = r[:23] + r[26:]
+            if r.endswith('+00:00'):
+                r = r[:-6] + 'Z'
+            return r
+        elif isinstance(o, datetime.date):
+            return o.isoformat()
+        elif isinstance(o, datetime.time):
+            if is_aware(o):
+                raise ValueError("JSON can't represent timezone-aware times.")
+            r = o.isoformat()
+            if o.microsecond:
+                r = r[:12]
+            return r
+        elif isinstance(o, datetime.timedelta):
+            return duration_iso_string(o)
+        elif isinstance(o, decimal.Decimal):
+            return str(o)
+        elif isinstance(o, uuid.UUID):
+            return str(o)
+        elif isinstance(o, Promise):
+            return six.text_type(o)
+        elif isinstance(o, CallableBool):
+            return bool(o)
+        else:
+            return super(DjangoJSONEncoder, self).default(o)
+def json_project(request, catalog):
+    # try:
+    #     limit = int(request.GET.get("limit", 15))
+    #     offset = int(request.GET.get("offset", 0))
+    # except ValueError:
+    #     limit = 15
+    #     offset = 0
+    # 获取前端送过来的额外查询条件
+    search_buy = request.GET.get("buy", "").strip()
+    # search_crd = request.GET.get("crd", "").strip()
+    search_fct = request.GET.get("fct", "").strip()
+
+    # 1. 基础过滤：直接锁死 catalog 和 used_bool
+    queryset = buyprojectdetail.objects.filter(buyproject__catolog_text=catalog, used_bool=True)
+
+    # 2. 动态串接过滤（注意：icontains 无法走索引，如果不需要模糊，推荐换成 exact）
+    # 这里要改成等号
+    if search_buy:
+        queryset = queryset.filter(buy_text__icontains=search_buy)
+
+    # if search_crd:
+    #     queryset = queryset.filter(crd_date__lt=search_crd)
+    if search_fct:
+        queryset = queryset.filter(ftytext_text__icontains=search_fct)
+
+    # .values()
+    # 破壞了
+    # select_related（最致命）
+    # 你在前面写了
+    # select_related('buyproject')
+    # 想进行联表缓存，但在最后取数据时用了
+    # queryset.values()。在
+    # Django
+    # 中，.values()
+    # 会让
+    # select_related
+    # 直接失效！ 它会丢弃已经联表的对象，重新生成一条极其复杂的原生
+    # SQL
+    # 去单独查询各个字段。如果你的
+    # buyprojectdetail
+    # 表字段很多（尤其是包含大文本或没有索引的字段），速度会断崖式下跌。
+    # 3. 性能优化核心：不要盲目 values() 全表！只挑前端表格真正需要的字段！
+    # 假设你的前端只需要 id, buy_text, crd_date 以及看板那几个字段 f1_plan_date, f2_plan_date...
+    # 请在下方列表中【严格限制】只写用到的字段，这能减少 80% 的数据传输和内存消耗！
+    needed_fields = ['id', 'used_bool', 'buy_text', 'crd_date', 'ftytext_text', 'f1_plan_date',
+        'f2_plan_date', 'f3_plan_date', 'f4_plan_date', 'f5_plan_date', 'f6_plan_date',
+        'f7_plan_date', 'f8_plan_date', 'f9_plan_date', 'f10_plan_date', 'f11_plan_date',
+        'f12_plan_date', 'f13_plan_date', 'f14_plan_date', 'f15_plan_date', 'f16_plan_date',
+        'f17_plan_date', 'f18_plan_date', 'f19_plan_date', 'f20_plan_date', 'f21_plan_date',
+        'f22_plan_date', 'f23_plan_date', 'f24_plan_date', 'f25_plan_date', 'f26_plan_date',
+        'f27_plan_date', 'f28_plan_date', 'f29_plan_date', 'f30_plan_date', ]
+
+    # 4. 执行高效的 Count 和 切片查询
+    total_count = queryset.count()  # 仅做条件计数
+
+    # 使用 select_related 配合 values 没用，我们直接用 F() 表达式拉取关联表的字段（如有需要）
+    # 比如如果需要关联表的某个字段，可以这样写：queryset = queryset.annotate(catalog_name=F('buyproject__catolog_text'))
+    # 此时只向数据库索要指定列的数据，且完成了高效率的数据库分页
+    # data = list(queryset.values(*needed_fields)[offset: offset + limit])
+    data = list(queryset.values())
+
+    return JsonResponse({"total": total_count, "rows": data}, safe=False,
+        json_dumps_params={'sort_keys': False, 'ensure_ascii': False})
+def jons_changeover(request, group, start, style):  # 轉款
+    data = DialyFob.objects.filter(group_text=group, hour_int__gt=0, prod_date__gte=start,
+                                   style_text=style).values('group_text', 'prod_date').annotate(
+        FOB=Sum("fob_float"), CMT=Sum("cmt_float"), QTY=Sum("qty_int"), HRS=Sum("hour_int"),
+        STY=Max("style_text"), CMT_H=Sum("cmt_float") / Sum("hour_int"), )
+    data = pd.DataFrame(data)
+    data['prod_date'] = data['prod_date'].map(lambda x: datetime.strftime(x, '%y%m%d'))
+    data = pd.pivot_table(data, index=['group_text'], columns=['prod_date'], values=['CMT_H'],
+                          aggfunc={np.sum}, fill_value=0)
+    # data.sort_values(-'prod_date')
+    chartlabels = data.columns.get_level_values(2).tolist()  # 取日期的栏位
+    column_now = data.columns.values.tolist()[-1]
+    column_pre = data.columns.values.tolist()[-2]
+
+    data = data.fillna(0, inplace=True)
+
+    data['CMT_P'] = (data[column_now] - data[column_pre]) / data[column_pre]
+    data = data.fillna(0, inplace=True)
+    data.reset_index(inplace=True)
+    data.columns = [''.join(col).strip().replace('sum', '').replace('CMT_H', '') for col in
+                    data.columns.values]
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_showdailycustomer(request, fac, lt=7):  # views.showkpi
+    fac = get_faclist(fac)
+    data = pd.DataFrame.from_records(DialyFob.objects.get_customer(fac, lt))
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_showdailyot(request, fac, lt=7):  # views.showkpi
+    fac = get_faclist(fac)
+    data = pd.DataFrame.from_records(DialyFob.objects.get_groupot(fac, lt))
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_balance_excel(request, choised='DISPLAY'):  # 天地表
+    newBALANCE = LOG_File.objects.get(memo_text='BALANCE CAPACITY')
+    FILENAME = newBALANCE.F_file.path
+    if choised == 'UPDATE':
+        base_qs = Polist.objects.filter(poqty_int__gt=0).extra(
+            select={'factoryname_text': 'factoryname_text',
+                    'styletype': 'pki_style_fty.style_type_text',
+                    'proctype_text': 'pki_style_fty.proctype_text',
+                    'Similar_text': 'pki_style_fty.Similar_text',
+                    'series_txt': 'pki_style_fty.series_text', }, tables=['pki_style_fty'],
+            where=['pki_polist.sea_text=pki_style_fty.season_text',
+                   'pki_polist.style_text=pki_style_fty.style_text']).annotate(
+            AMT=Min(('amt_dec') * 1, output_field=IntegerField()),
+            PRICE=Min(('fob_dec') * 1, output_field=IntegerField())).values('id', 'bulk_text',
+                                                                            'series_txt',
+                                                                            'customer_text',
+                                                                            'sea_text',
+                                                                            'style_text',
+                                                                            'Similar_text',
+                                                                            'buy_text', 'buy_date',
+                                                                            'styletype',
+                                                                            'planfty_text',
+                                                                            'buy_text', 'mpo_text',
+                                                                            'crd_date',
+                                                                            'proctype_text',
+                                                                            'crdmon_text', 'PRICE',
+                                                                            'AMT',
+                                                                            'poqty_int', ).order_by(
+            'bulk_text')
+
+        valuelist = ["bulk_text", "series_txt", "planfty_text", "customer_text", "sea_text",
+                     "style_text", "Similar_text", "buy_text", "buy_date", "styletype",
+                     "proctype_text", "crdmon_text", "poqty_int", "crd_date", "mpo_text", "PRICE",
+                     "AMT"]
+
+        UPDATE_BALANCE(FILENAME, base_qs, 'polist', valuelist)
+        newBALANCE.save()  # 保存到数据库
+
+    # wb = openpyxl.load_workbook(FILENAME)
+    # ws = wb['update']
+    # wb.save("xlsx-to-pdf.pdf", SaveFormat.PDF)
+    data = pd.read_excel(FILENAME, sheet_name=0, header=0, index_col=None, na_values=[''],
+                         engine='openpyxl')
+    data = data.fillna('')
+    # data = data.to_json(orient='records', indent=4)
+    # data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+    data = build_formatters(data)
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_analysisFMS(request, halfyear, fieldlist):  # views.showkpi
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    SUNRISELIST = list(
+        Group.objects.filter(~Q(sunriseline_text='X')).values_list('name', flat=True))
+    # 這裏有多條記錄有會問題
+    STYLETYPE = pd.DataFrame.from_records(
+        Style_fty.objects.all().values('style_text', 'style_type_text_id').distinct())
+    STYLETYPE = STYLETYPE.drop_duplicates(subset=['style_text', ], keep='last')
+
+    data = pd.DataFrame.from_records(
+        DialyFob.objects.filter(pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values())
+    data = data.drop(['Similar_text', 'style_text'], axis=1)
+
+    data['BULKSMS'] = data['mpo_text'].apply(
+        lambda s: 'SMS' if s.endswith("S") else 'BULK')  # B1裁剪欠
+    # data['cSTYLE'] = data['style_text'].apply(lambda s: style2cstyle(s))  # B1裁剪欠
+    data['FMS'] = data['group_text'].apply(
+        lambda s: 'FMS' if (s in SUNRISELIST) else 'CLASS')  # B1裁剪欠
+    data = pd.merge(data, STYLETYPE, left_on=['ftystyle_text'], right_on=['style_text'],
+                    how='outer', )
+
+    fieldlist = fieldlist.replace('FAC', 'fty_text').replace('TYPE', 'style_type_text_id')
+    fieldlist = fieldlist.split(',')
+    fieldlist.append('pmon_str')
+    data = data[data['BULKSMS'] == 'BULK']
+    data = pd.pivot_table(data, index=fieldlist, values=['cmt_float', 'hour_int'], aggfunc='sum',
+                          fill_value=0, margins=False, margins_name='匯總')
+    # data.info()
+    data['CMT/H'] = data['cmt_float'] / data['hour_int']
+
+    data.drop(columns=['cmt_float', 'hour_int'], inplace=True)
+    # data['pmon_str'].fillna('abc',inplace=True)
+    data = data.unstack('pmon_str').reset_index()
+    data.fillna(0, inplace=True)
+    data.rename(columns={"fty_text": "FAC", "style_type_text_id": "TYPE"}, inplace=True)
+    data.columns = [''.join(col).strip().replace('sum', '').replace('CMT/H', '') for col in
+                    data.columns.values]
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+    data = build_formatters(data)
+    data = data.to_dict('records')
+
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_analysis(request, halfyear, jsonstr, vorh='h', fieldlist='客戶'):
+    fielddict = {'客戶': 'CSTNAME', '系列': 'series_text', '款式': 'style_type_text',
+        '工廠': 'fty_text', '生產線': 'group_text', '同款': 'Similar_text', }
+
+    # 优化：使用字典推导式替代原始循环
+    index_dict = {k: fielddict[k] for k in fieldlist.split(',') if k in fielddict}
+
+    # 安全地通过 globals 执行对应的分析函数
+    if jsonstr in globals():
+        data = globals()[jsonstr](halfyear, vorh, index_dict)
+    else:
+        data = []
+
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False})
+# def json_qcocount(halfyear,vorh='h',fieldlist=''):  #每個班轉款數
+#     monlist = get_month_list_from_halfyear_tag(halfyear)
+#     # 這裏有多條記錄有會問題
+#     STYLETYPE = pd.DataFrame.from_records(Style_fty.objects.all().values('style_text',
+#     'Similar_text','style_type_text','series_text').distinct())
+#     STYLETYPE = STYLETYPE.drop_duplicates(subset=['style_text', ], keep='last')
+#
+#     data = pd.DataFrame.from_records(
+#         DialyFob.objects.filter(pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values())
+#     data['BULKSMS'] = data['mpo_text'].apply(lambda s: 'SMS' if s.endswith("S") else 'BULK')  #
+#     B1裁剪欠
+#     data= data[data['BULKSMS']=='BULK']
+#     data['cSTYLE'] = data['style_text'].apply(lambda s: style2cstyle(s))  # B1裁剪欠
+#     data = pd.merge(data[['fty_text','cSTYLE','pmon_str','group_text']], STYLETYPE[[
+#     'style_text','Similar_text','style_type_text','series_text']], left_on=['cSTYLE'],
+#     right_on=['style_text'], how='left', )
+#     data[['Similar_text']].fillna(data['cSTYLE'],inplace=True)
+#     data[['series_text']].fillna(data['CUSTOMER'],inplace=True)
+#     data[['style_type_text']].fillna('TBA',inplace=True)
+#
+#     g0 = data.groupby(['fty_text',],as_index=False).agg({"Similar_text":
+#     pd.Series.nunique}).rename(columns={'Similar_text': '廠款數'}) #group by chuyen
+#     g1 = data.groupby(['fty_text',"group_text"],as_index=False).agg({"Similar_text":
+#     pd.Series.nunique}).rename(columns={'Similar_text': '班款數'}) #group by chuyen
+#     g21 = data.groupby(['fty_text',"group_text","pmon_str",]).agg({"Similar_text":
+#     pd.Series.nunique}).rename(columns={'Similar_text': '月款數'}) #group by month+chuyen
+#     #g22 = g21.groupby(['fty_text',"group_text"]).sum({"Similar_text":
+#     pd.Series.nunique}).rename(columns={'Similar_text': '款數'}) #group by month+chuyen
+#
+#     print(g21)
+#     if vorh=='h':
+#         g21= g21.unstack(level=-1).fillna(0).reset_index()  # unstack crd mon
+#         g21.columns = [''.join(col).strip().replace('月款數', '') for col in g21.columns.values]
+# 總目標數
+#     else:
+#         g21 = g21.reset_index()
+#
+#     #g =pd.merge(g21, g22, on=['fty_text','group_text'],  how='left', suffixes=[None,'總'])
+#     g =pd.merge(g21, g1, on=['fty_text','group_text'],  how='left', )
+#     g =pd.merge(g, g0, on=['fty_text'],  how='left', )
+#     g.insert(0, 'year', halfyear)
+#     g.columns = ['#' + g.columns[i] for i in
+#                            range(0, g.columns.size)]  # 為了json的無序
+#     data = g.to_dict('records')
+#     return data
+
+def json_qcocount(halfyear, vorh='h', index_dict=''):
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+
+    # 优化1：在 values() 中指定只查需要的字段，极大减少内存和数据库I/O
+    style_fields = ['style_text', 'Similar_text', 'series_text', 'style_type_text']
+    STYLETYPE = pd.DataFrame.from_records(
+        Style_fty.objects.all().values(*style_fields).distinct()).drop_duplicates(
+        subset=['style_text'], keep='last')
+
+    fob_fields = ['mpo_text', 'ftystyle_text', 'group_text', 'pmon_str', 'prod_date', 'fty_text']
+    data = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(fty_text__in=fty_list), ~Q(mpo_text='0'),
+                                pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values(
+            *fob_fields))
+    if data.empty:
+        return []
+
+    # 优化2：利用 Pandas 向量化字符串切片，代替低效的 lambda apply
+    data['BULKSMS'] = np.where(data['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
+    data = data[data['BULKSMS'] == 'BULK'].copy()
+    data['CUSTOMER'] = data['mpo_text'].str[1:4]
+
+    # 合并款式主数据
+    data = pd.merge(data, STYLETYPE, left_on='ftystyle_text', right_on='style_text', how='left')
+
+    # 优化3：规避 SettingWithCopyWarning，改用更加高效的 fillna 方式
+    data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
+    data['series_text'] = data['series_text'].fillna(data['CUSTOMER'])
+    data['style_type_text'] = data['style_type_text'].fillna('TBA')
+    data['CUSTOMER'] = data['CUSTOMER'].fillna('TBA')
+    data['CSTNAME'] = data['CUSTOMER']
+
+    # 历史辅助数据处理 (codata)
+    codata = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(fty_text__in=fty_list), ~Q(mpo_text='0'), ~Q(ftystyle_text=""),
+                                pmon_str__lt=monlist[0]).values('group_text', 'pmon_str',
+                                                                'mpo_text', 'ftystyle_text'))
+    if not codata.empty:
+        codata['BULKSMS'] = np.where(codata['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
+        codata = codata[codata['BULKSMS'] == 'BULK'].copy()
+        codata = pd.merge(codata, STYLETYPE[['style_text', 'Similar_text']],
+                          left_on='ftystyle_text', right_on='style_text', how='left')
+        codata['Similar_text'] = codata['Similar_text'].fillna(codata['ftystyle_text'])
+        codata = codata.drop_duplicates(subset=['group_text', 'Similar_text'], keep='last').copy()
+        codata['pmon_str'] = '2000'
+        # 合并
+        data = pd.concat([data, codata], axis=0, ignore_index=True)
+
+    # 排序与计算新旧款 (向量化加速)
+    data.sort_values(['group_text', 'Similar_text', 'pmon_str', 'prod_date'], inplace=True)
+
+    # 优化4：用简洁的向量化逻辑判定新转款
+    data['newstyle'] = ~((data['group_text'] == data['group_text'].shift(1)) & (
+            data['Similar_text'] == data['Similar_text'].shift(1)))
+    data = data[data['pmon_str'] > '2000'].copy()  # 移除辅助历史数据
+
+    index = list(index_dict.values())
+    if 'Similar_text' in index:
+        index.remove('Similar_text')
+
+    # 核心数据矩阵计算
+    if vorh == 'h':
+        # 通过 groupby+nunique 替代复杂的无行列 pivot_table，效率提升数倍
+        pivot_data = data.groupby(index + ['pmon_str'])['Similar_text'].nunique().unstack(
+            fill_value=0).reset_index()
+        pivot_data.columns = [str(col) if i >= len(index) else col for i, col in
+                              enumerate(pivot_data.columns)]
+    else:
+        pivot_data = data.groupby(index + ['pmon_str']).agg(
+            {'Similar_text': 'nunique', 'newstyle': 'sum'}).reset_index()
+
+    # 优化5：将之前的多次单循环大表 Pivot 合并，改为一次性整体按维度聚合
+    for k, v in index_dict.items():
+        if v in pivot_data.columns:
+            sub_agg = data.groupby(v)['Similar_text'].nunique().to_frame(k).reset_index()
+            pivot_data = pd.merge(pivot_data, sub_agg, on=v, how='left')
+
+    # 统一格式化输出
+    pivot_data.insert(0, 'year', halfyear)
+    pivot_data.fillna(0, inplace=True)
+    pivot_data.columns = ['#' + str(c) for c in pivot_data.columns]
+
+    return build_formatters(pivot_data, 0).to_dict('records')
+def json_smsqcocount(halfyear, vorh='h', index_dict=''):
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+    fieldlist = list(index_dict.values())
+    # 优化1：仅查询必要字段
+    db_fields = fieldlist + ['mpo_text', 'ftystyle_text', 'pmon_str']
+    data = pd.DataFrame.from_records(
+        DialyFob.objects.filter(Q(fty_text__in=fty_list), pmon_str__gte=monlist[0],
+                                pmon_str__lte=monlist[1]).values(*db_fields))
+    if data.empty:
+        return []
+
+    # 优化2：向量化处理
+    data['BULKSMS'] = np.where(data['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
+    data = data[data['BULKSMS'] == 'SMS'].copy()
+
+    # 优化3：直接用重构后的字段过滤去重
+    data = data.drop_duplicates(subset=fieldlist + ['ftystyle_text'], keep='last')
+
+    # 聚合
+    data = data.groupby(fieldlist + ["pmon_str"]).agg({"ftystyle_text": "nunique"}).rename(
+        columns={'ftystyle_text': '款数'})
+
+    if vorh == 'h':
+        data = data.unstack(level=-1, fill_value=0).reset_index()
+        data.columns = [''.join(col).strip().replace('款数', '') for col in data.columns.values]
+    else:
+        data = data.reset_index()
+
+    data.insert(0, 'year', halfyear)
+    data.columns = ['#' + str(c) for c in data.columns]
+
+    return build_formatters(data, 0).to_dict('records')
+def json_analyoutput(halfyear, vorh='h', index_dict=''):
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+    fieldlist = list(index_dict.values())
+    db_fields = fieldlist + ['mpo_text', 'ftystyle_text', 'qty_int', 'hour_int', 'fob_float',
+                             'cmt_float', 'pmon_str']
+
+    data = pd.DataFrame.from_records(
+        DialyFob.objects.filter(fty_text__in=fty_list, pmon_str__gte=monlist[0],
+                                pmon_str__lte=monlist[1]).values(*db_fields))
+    if data.empty:
+        return []
+
+    # 向量化处理字符串
+    data['BULKSMS'] = np.where(data['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
+    data['CUSTOMER'] = data['mpo_text'].str[1:4]
+    data = data[data['BULKSMS'] == 'BULK'].copy()
+
+    # 合并款式类型
+    STYLETYPE = pd.DataFrame.from_records(
+        Style_fty.objects.all().values('style_text', 'Similar_text', 'series_text',
+                                       'style_type_text').distinct()).drop_duplicates(
+        subset=['style_text'], keep='last')
+
+    data = pd.merge(data, STYLETYPE, left_on='ftystyle_text', right_on='style_text', how='left')
+
+    # 填充空值
+    data['series_text'] = data['series_text'].fillna(data['CUSTOMER'])
+    data['style_type_text'] = data['style_type_text'].fillna('TBA')
+    data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
+
+    for v in fieldlist:
+        data[v] = data[v].fillna('TBA')
+
+    fieldlist_n = len(fieldlist)
+    data.rename(
+        columns={'qty_int': 'QTY', 'hour_int': 'HOURS', 'fob_float': 'FOB', 'cmt_float': 'CMT'},
+        inplace=True)
+
+    columns = [] if vorh == 'h' else ['pmon_str']
+
+    # 聚合
+    data = pd.pivot_table(data, index=fieldlist, columns=columns,
+                          values=['FOB', 'HOURS', 'CMT', 'QTY'], aggfunc='sum', fill_value=0)
+
+    if vorh == 'h':
+        data = data.reset_index()
+        data.columns = [''.join(col).strip().replace('sum', '') for col in data.columns.values]
+        # 规避分母为0的情况
+        data['FOB/PCS'] = data['FOB'] / data['QTY'].replace(0, np.nan)
+        data['FOB/H'] = data['FOB'] / data['HOURS'].replace(0, np.nan)
+        data['CMT/PCS'] = data['CMT'] / data['QTY'].replace(0, np.nan)
+        data['CMT/H'] = data['CMT'] / data['HOURS'].replace(0, np.nan)
+    else:
+        data = data.stack().stack()
+        data = data.unstack(level=fieldlist_n).reset_index()
+        data.columns = [''.join(col).strip().replace('sum', '') for col in data.columns.values]
+        data.rename(columns={'level_' + str(fieldlist_n): 'catalog'}, inplace=True)
+
+    # 计算生产线工时占比及排名
+    if vorh == 'h':
+        groupindex = [v for v in fieldlist if v in ["fty_text", "group_text"]]
+
+        # 优化：安全判断 group_text 是否在聚合条件里
+        if 'group_text' in groupindex:
+            data['GROUPHRS'] = data.groupby(groupindex)['HOURS'].transform('sum')
+            data['GHRS%'] = 100 * data['HOURS'] / data['GROUPHRS'].replace(0, np.nan)
+            data.sort_values(['group_text', 'HOURS'], ascending=False, inplace=True)
+
+            data['SN'] = (data['group_text'] == data['group_text'].shift(1)).astype(int)
+            data['SN'] = data.groupby('group_text')['SN'].transform('cumsum')
+
+    # 还原列名
+    inv_columns = {v: k for k, v in index_dict.items()}
+    data.rename(columns=inv_columns, inplace=True)
+
+    data.insert(0, 'year', halfyear)
+    data.columns = ['#' + str(c) for c in data.columns]
+
+    return build_formatters(data, 0).to_dict('records')
+def json_pooa_balance(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
+    data = PO_erp.objects.get_po_erp(crdlt=crdlt, MPO=MPO, )
+
+    data.fillna(0, inplace=True)
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+    data = build_formatters(data, 0)
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+def json_pooa_balanceold(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
+    # def json_pooa_balance(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
+    # # A 派工数>加裁数
+    # df_A = pd.DataFrame.from_records(
+    #     PO_prog_cal.objects.filter(qty_int__gt=0).values('mpo_text','col_text').annotate(
+    #         QTY_PC=Sum("prd_f_int"),QTY_PO=Sum("qty_int")))
+    df_org = pd.DataFrame.from_records(
+        PO_prog_cal.objects.filter(section_text='E1M', qty_int__gt=0).values('mpo_text',
+                                                                             'col_text').annotate(
+            QTY_PC=Sum("prd_f_int"), QTY_PO=Sum("qty_int")))
+
+    # df = pd.DataFrame.from_records(
+    #     PO_prog_cal.objects.filter(qty_int__gt=1, crd_date__gte=datetime.today(),
+    #     crd_date__lte=datetime.today() + timedelta(days=crdlt)).values().order_by('crd_date'))
+    # 从下一周开始（1）
+    df = pd.DataFrame.from_records(PO_prog_cal.objects.filter(section_text='E1M', qty_int__gt=1,
+                                                              crd_date__gte=skip_monday(
+                                                                  datetime.strftime(
+                                                                      datetime.today(), "%Y%m%d"),
+                                                                  1), crd_date__lte=skip_sunday(
+            datetime.strftime(datetime.today(), "%Y%m%d"), crdlt)).values().order_by('crd_date'))
+
+    data = pd.merge(df, df_org, on=['mpo_text', 'col_text', ], how='outer', )
+    print('json_pooa_balance', crdlt, MPO, )
+    data = data[(data['qty_int'] > data['poqty_int'])]
+    if MPO != 'ALL':
+        data = data[(data['mpo_text'] == MPO)]
+    else:
+        data = data[(data['QTY_PC'] > data['QTY_PO'])]
+    # if ALLPO=='False':  #False != 0, 已經是文本
+    #     data = data[(data['QTY_PC'] > data['QTY_PO'])]
+    #
+    # condition = "(data['qty_int']>data['poqty_int'])"  #可能加裁
+    # if MPO!='ALL':
+    #     condition = condition +"&([data['MPO']="+MPO+")]"
+    # elif not ALLPO:
+    #     condition= condition +"&(data['QTY_PC']>data['QTY_PO'])"
+    #    data = data[(data['qty_int']>data['poqty_int'])&((MPO!='') | (data['mpo_text']==MPO))&((
+    #    ALLPO==0) | (data['QTY_PC']>data['QTY_PO']) )]
+    # data=data[(data['QTY_PC']>data['QTY_PO'])&(data['qty_int']>data['poqty_int'])][[
+    # 'ftyname_text','mpo_text','buy_text','style_text','col_text','cpo_text','po_text',
+    # 'poitem_text','crd_date','poqty_int','qty_int','QTY_PC','QTY_PO']]
+    df['poitem_text'] = df['poitem_text'].astype(str)
+    data['3%'] = data['poqty_int'].apply(lambda s: int(s * 1.03))
+    data['可出'] = data['3%'] - data['qty_int']
+    data['庫存'] = data['QTY_PC'] - data['QTY_PO']
+    # data=data[data['QTY_PC']>data['QTY_PO']][['buy_text','style_text','mpo_text','col_text',
+    # 'cpo_text','crd_date','crd_date','qty_int']]
+    data = data[
+        ['ftyname_text', 'mpo_text', 'buy_text', 'style_text', 'col_text', 'cpo_text', 'po_text',
+         'poqty_int', 'qty_int', 'QTY_PC', 'QTY_PO', '可出', '庫存', '3%', 'poitem_text',
+         'crd_date', ]]
+
+    data.rename(
+        columns={'ftyname_text': '廠', 'mpo_text': 'MPO', 'buy_text': 'BUY', 'style_text': 'STYLE',
+            'col_text': 'CL', 'cpo_text': 'CPO', 'po_text': 'PO', 'poitem_text': 'Item',
+            'crd_date': 'CRD', 'poqty_int': '訂單', 'qty_int': '加裁', 'QTY_PC': '派工',
+            'QTY_PO': '出貨', }, inplace=True)
+
+    data.fillna(0, inplace=True)
+    data.columns = ['#' + data.columns[i] for i in range(0, data.columns.size)]  # 為了json的無序
+    data = build_formatters(data, 0)
+    data = data.to_dict('records')
+    return JsonResponse(data, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
+# return data
+
+def json_Learning_Curve(request, mon1, mon2, fac, onlylast=1, lt=20):  # 學習曲線
+    # 注意車工和時間IE 是後加的，很多是零
+    # 這個SIMILAR TEXT 要改為網頁
+    print('json_Learning_Curve', mon1, mon2, fac, onlylast, lt, 'aaaaaaaaaaaaaaaaaaaa')
+    faclist = get_faclist(fac)
+    start_date = \
+    DialyFob.objects.order_by('-prod_date').values_list('prod_date', flat=True).distinct()[
+        :int(lt)][int(lt) - 1]
+    base_qs = DialyFob.objects.filter(Q(hour_int__gt=0),
+                                      Q(prod_date__gte=start_date, pmon_str__gte=mon1,
+                                        pmon_str__lte=mon2, fty_text__in=faclist), ).values(
+        'group_text').annotate(QTY=Sum('qty_int'), CMT_H=Sum("cmt_float") / Sum("hour_int"),
+        IE_rate=Sum(F('qty_int') * F('wkie_float') * 1, output_field=models.IntegerField()) / Sum(
+            "wkhour_float"), CMT=Sum('cmt_float'), CMT_Hrs=Sum("hour_int"),
+        IE=Sum(F('qty_int') * F('wkie_float') * 1, output_field=models.IntegerField()),
+        WK_Hrs=Sum("wkhour_float"), ).values("group_text", 'ftystyle_text', "prod_date", "QTY",
+        "CMT_H", 'CMT', 'IE_rate', 'CMT_Hrs', "IE", "WK_Hrs", "pmon_str").order_by('group_text')
+
+    df = pd.DataFrame.from_records(base_qs)
+    SIMILAR = pd.DataFrame.from_records(
+        Style_fty.objects.all().values('style_text', 'Similar_text', ).distinct())
+    SIMILAR = SIMILAR.drop_duplicates(subset=['style_text', ], keep='last')
+    df = pd.merge(df, SIMILAR, left_on=['ftystyle_text'], right_on=['style_text'], how='outer', )
+
+    if onlylast == 'True':
+        last_styles_unique = df.groupby(['group_text'], as_index=False).apply(
+            lambda x: x.loc[x[x['prod_date'] == x['prod_date'].max()]['QTY'].idxmax()]).reset_index(
+            drop=True)
+        df = df.merge(last_styles_unique[['group_text', 'Similar_text']],
+                      on=['group_text', 'Similar_text'], how='inner')
+        print("\n過濾後的數據（僅包含各線最後款式）：", )
+
+    holidaylist = Holiday.objects.all().values_list('hdate_date')
+    # 創建一個完整的日期範圍，並排除假期
+    all_dates = pd.date_range(start=df['prod_date'].min(), end=df['prod_date'].max())
+    working_days = [d for d in all_dates if d not in holidaylist and d.weekday() != 6]
+    # 將日期映射到工作日序列的索引
+    date_to_working_day = {date: idx for idx, date in enumerate(working_days)}
+    df['working_day_idx'] = df['prod_date'].map(date_to_working_day)
+
+    df['DAY'] = 1 * (df['group_text'] == df['group_text'].shift(1)) & (
+            df['Similar_text'] == df['Similar_text'].shift(1))
+    df['DAY'] = df.groupby('group_text')['DAY'].transform('cumsum') + 1
+
+    df['diff'] = df['working_day_idx'].diff().fillna(0)
+    df['group'] = (df['diff'] > 1).cumsum()  # 當工作日索引差超過1，視為新段
+
+    df = df.fillna(0)
+    df = df[df['Similar_text'] != 0]
+
+    df.columns = ['#' + df.columns[i] for i in range(0, df.columns.size)]  # 為了json的無序
+    df = build_formatters(df, 2)
+    df = df.to_dict('records')
+    return JsonResponse(df, safe=False,
+                        json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })

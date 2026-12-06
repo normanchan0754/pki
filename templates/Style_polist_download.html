@@ -1,0 +1,324 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load core_tags_filters %}
+
+{% block content %}
+    <div>
+    <div class="container">
+        <form class="d-flex" method="get" action="{% url 'pkiapp:Style_polist_download' 'style_text' %}">
+            <div class="input-group">
+                <input class="form-control me-2" type="text" name="q"
+                       value="{% if filter.form.q.value %}{{ filter.form.q.value }}{% endif %}"
+                       class="form-control" id="id_q" placeholder="关键词或款号,如：33RG">
+                <button class="btn btn-outline-success" type="submit">Search</button>
+                <a href="{% url 'pkiapp:Style_polist_Search' 'style_text' %}" class="btn btn-info" role="button">PIC</a>
+            </div>
+        </form>
+    </div>
+
+
+    <div class="container">
+        <table class="mb-4" style="font-size:14px">
+            <tbody>
+            <tr class="mt-2">
+                <td class="align-text-top" style="width:40px;"><span><b>訂單</b></span></td>
+                {% with field=filter.form.bulk_text %}
+                    <!-- checkbox -->
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace bulk_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.bulk_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace bulk_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+                <td class="align-text-top" style="width:40px;"><span><b>新款</b></span></td>
+                </td>
+
+            </tr>
+
+
+            <tr class="mt-2">
+                <td class="align-text-top" style="width:40px;"><span><b>客户</b></span></td>
+                {% with field=filter.form.customer_text %}
+                    <!-- checkbox -->
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace customer_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.customer_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace customer_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+                <td class="align-text-top" style="width:40px;"><span><b>季节</b></span></td>
+                {% with field=filter.form.sea_text %}
+
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace sea_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.sea_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace sea_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+            </tr>
+
+            <tr class="mt-2">
+                <td class="align-text-top" style="width:40px;"><span><b>工厂</b></span></td>
+                {% with field=filter.form.planfty_text %}
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace planfty_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.planfty_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace planfty_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+
+                <td class="align-text-top" style="width:40px;"><span><b>款式</b></span></td>
+                {% with field=filter.form.prodtype_text %}
+
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace prodtype_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.prodtype_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace prodtype_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+            </tr>
+
+            <tr class="mt-2">
+                <td class="align-text-top" style="width:40px;"><span><b>BUY</b></span></td>
+                {% with field=filter.form.buy_text %}
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace buy_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.buy_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace buy_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+                <td class="align-text-top" style="width:40px;"><span><b>CRD</b></span></td>
+                {% with field=filter.form.crdmon_text %}
+                    <td class="tb-filter-item">
+                    <a href="?{% param_replace crdmon_text='' %}">
+                        <input type="checkbox"
+                                {% if not request.GET.crdmon_text %}
+                               checked="checked"
+                                {% endif %}
+                               disabled/>
+                        <span>全部</span>
+                    </a>
+                    {% for pk, choice in field.field.widget.choices %}
+                        {% if not forloop.first %}
+                            <a href="?{% param_replace crdmon_text=pk %}" class="align-items-center">
+                                <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                       type="checkbox" value="{{ pk }}" class=""
+                                        {% if field.value == pk %}
+                                       checked="checked"
+                                        {% endif %} disabled/>
+                                <span>{{ choice }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+                </td>
+
+            </tr>
+
+            <tr class="mt-2">
+                <td class="align-text-top" style="width:40px;">
+                    <div class="col-12">
+                 <span class="dropdown float-right">
+                    <a href="{{ request.path }}">
+                    <button type="button" class="btn btn-sm btn-light py-1 my-0" aria-expanded="false">X</button>
+                    </a>
+                 </span>
+                    </div>
+                </td>
+
+
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="row ">
+        <table
+                data-toggle="table"
+                id="base_qs"
+                data-pagination="true"
+                data-side-pagination="server"
+{#                data-url="https://examples.wenzhixin.net.cn/examples/bootstrap_table/data"#}
+{#                data-side-pagination="client"#}
+                data-key-events="true"
+                data-toolbar="#toolbar"
+                data-search="true"
+                data-show-search-clear-button="true"
+                data-show-columns="true"
+                data-page-list="[50, 100, all]"
+                data-page-size="30"
+                data-show-footer="true"
+                data-filter-control="true"
+                data-show-export="true"
+                data-show-button-text="true"
+                data-show-button-icons="true"
+                data-show-jump-to="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                <th data-sortable="true" data-field="bulk_text" data-sortable="true">bulk</th>
+                <th data-sortable="true" data-field="series_txt">ser</th>
+                <th data-sortable="true" data-field="planfty_text">fty</th>
+                <th data-sortable="true" data-field="customer_text">cus</th>
+                <th data-sortable="true" data-field="sea_text">sson</th>
+                <th data-sortable="true" data-field="style_text">style</th>
+                <th data-sortable="true" data-field="Similar_text">Sim</th>
+                <th data-sortable="true" data-field="buy_text">buy</th>
+                <th data-sortable="true" data-field="buy_date">bd</th>
+                <th data-sortable="true" data-field="styletype">stype</th>
+                <th data-sortable="true" data-field="proctype_text">pro</th>
+                <th data-sortable="true" data-field="crdmon_text">crdmon</th>
+                <th data-sortable="true" data-field="poqty_int">poqty</th>
+                <th data-sortable="true" data-field="crd_date">ship</th>
+                <th data-sortable="true" data-field="mpo_text">mpo</th>
+                <th data-sortable="true" data-field="fob_dec">fob</th>
+                <th data-sortable="true" data-field="amt_dec">amt</th>
+                <th data-sortable="true" data-field="CRD">GAC</th>
+
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for tr in base_qs %}
+                <tr>
+                    <th class="fs-6 ">{{ tr.bulk_text }}</th>
+                    <th class="fs-6 ">{{ tr.series_txt }}</th>
+                    <th class="fs-6 ">{{ tr.planfty_text }}</th>
+                    <th class="fs-6 ">{{ tr.customer_text }}</th>
+                    <th class="fs-6 ">{{ tr.sea_text }}</th>
+                    <th class="fs-6 ">{{ tr.style_text }}</th>
+                    <th class="fs-6 ">{{ tr.Similar_text }}</th>
+                    <th class="fs-6 ">{{ tr.buy_text }}</th>
+                    <th class="fs-6 ">{{ tr.buy_date }}</th>
+                    <th class="fs-6 ">{{ tr.styletype }}</th>
+                    <th class="fs-6 ">{{ tr.proctype_text }}</th>
+                    <th class="fs-6 ">{{ tr.crdmon_text }}</th>
+                    <th class="fs-6 ">{{ tr.poqty_int | floatformat:"0g" }}</th>
+                    <th class="fs-6 ">{{ tr.crd_date | date:"m/d" }}</th>
+                    <th class="fs-6 ">{{ tr.mpo_text }}</th>
+                    <th class="fs-6 ">{{ tr.fob_dec | floatformat:"0g" }}</th>
+                    <th class="fs-6 ">{{ tr.amt_dec | floatformat:"0g" }}</th>
+                    <th class="fs-6 ">{{ tr.CRD | date:"m/d" }}</th>
+
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            $(function () {
+                $('#base_qs').bootstrapTable({
+                    exportDataType: 'all',
+                    exportTypes: ['excel', 'pdf',],
+                })
+            })
+        </script>
+    </div>
+
+
+
+{% endblock %}
+
+
+

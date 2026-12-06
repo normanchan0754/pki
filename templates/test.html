@@ -1,0 +1,42 @@
+<div id="task"></div>
+
+<progress
+        id="bar"
+        value="0"
+        max="100"
+        style="width:500px;">
+</progress>
+
+<div id="text"></div>
+
+<script>
+    const progressId = 5;
+
+    function refreshProgress() {
+
+        fetch(`/progress/${progressId}/`)
+            .then(r => r.json())
+            .then(data => {
+
+                document.getElementById("task").innerHTML = data.task;
+
+                document.getElementById("bar").value = data.percent;
+
+                document.getElementById("text").innerHTML =
+                    `${data.percent}% (${data.current}/${data.total})`;
+
+                if (data.status === "RUNNING")
+                    setTimeout(refreshProgress, 1000);
+
+                if (data.status === "SUCCESS")
+                    alert("完成");
+
+                if (data.status === "FAILED")
+                    alert("失敗：" + data.message);
+
+            });
+
+    }
+
+    refreshProgress();
+</script>

@@ -1,0 +1,5 @@
+安裝 django-extensions 和 werkzeug
+
+pip install django-extensions werkzeug pyOpenSSL
+
+INSTALLED_APPS += ['django_extensions']

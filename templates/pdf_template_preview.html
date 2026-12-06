@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        @page {
+            size: A4;
+            margin: 1cm;
+        }
+        body { font-family: "Microsoft YaHei", sans-serif; }
+        .no-print {
+            background: #f8f9fa; padding: 10px; border-bottom: 1px solid #ddd;
+            text-align: right;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid black; padding: 8px; text-align: center; }
+
+        /* 只有在網頁瀏覽時顯示下載按鍵，PDF 裡隱藏 */
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <p>這是 PDF 預覽畫面</p>
+        <a href="{% url 'export_pdf_file' %}" class="btn">確認下載 PDF</a>
+    </div>
+
+    <h1>條碼生產清單</h1>
+    <table>
+        <thead>
+            <tr>
+                <th>STYLE</th>
+                <th>MPO</th>
+                <th>數量</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ item.style }}</td>
+                <td>{{ item.mpo }}</td>
+                <td>{{ item.qty }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

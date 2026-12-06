@@ -1,0 +1,2673 @@
+{% block content %}
+
+    <style>
+        .aps-card {
+            width: 100%;
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px 18px 12px;
+            box-sizing: border-box;
+        }
+
+        .aps-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .aps-title {
+            font-size: 19px;
+            font-weight: 600;
+            color: #222;
+        }
+
+        .aps-subtitle {
+            font-size: 12px;
+            color: #888;
+            margin-top: 3px;
+        }
+
+        .aps-controls {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .aps-control {
+            height: 34px;
+            padding: 0 9px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            color: #333;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .aps-control:focus {
+            border-color: #999;
+        }
+
+        .aps-label {
+            font-size: 12px;
+            color: #777;
+            white-space: nowrap;
+        }
+
+        .aps-period {
+            display: flex;
+            gap: 3px;
+        }
+
+        .aps-period button {
+            height: 34px;
+            padding: 0 11px;
+            border: 1px solid #ddd;
+            background: #fff;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .aps-period button:first-child {
+            border-radius: 6px 0 0 6px;
+        }
+
+        .aps-period button:last-child {
+            border-radius: 0 6px 6px 0;
+        }
+
+        .aps-period button.active {
+            background: #333;
+            color: #fff;
+            border-color: #333;
+        }
+
+        .aps-tabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 8px;
+        }
+
+        .aps-tab {
+            border: 0;
+            background: transparent;
+            padding: 9px 16px;
+            cursor: pointer;
+            color: #777;
+            font-size: 13px;
+            border-bottom: 2px solid transparent;
+        }
+
+        .aps-tab.active {
+            color: #222;
+            font-weight: 600;
+            border-bottom-color: #333;
+        }
+.aps-download {
+    border: 1px solid #ddd;
+    background: #fff;
+    padding: 7px 16px;
+    cursor: pointer;
+    color: #555;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.aps-download:hover {
+    background: #f5f5f5;
+    color: #222;
+}
+        .aps-view {
+            display: none;
+        }
+
+        .aps-view.active {
+
+            display: block;
+        }
+
+        #apsTimeline {
+            position: relative;
+            width: 100%;
+        }
+
+
+        .aps-table-wrap {
+            width: 100%;
+            overflow: auto;
+            max-height: calc(100vh - 190px);
+            border: 1px solid #eee;
+            border-radius: 6px;
+        }
+
+        .aps-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .aps-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f5f6f7;
+            border-bottom: 1px solid #ddd;
+            padding: 7px 8px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .aps-table td {
+            border-bottom: 1px solid #eee;
+            padding: 6px 8px;
+        }
+
+        .aps-table tbody tr:hover {
+            background: #fafafa;
+        }
+
+        .aps-number {
+            text-align: right !important;
+        }
+
+        .aps-summary-cards {
+            display: grid;
+            grid-template-columns:
+        repeat(7, minmax(110px, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .aps-summary-card {
+            border: 1px solid #eee;
+            border-radius: 8px;
+            padding: 10px;
+            background: #fafafa;
+        }
+
+        .aps-summary-label {
+            font-size: 11px;
+            color: #888;
+        }
+
+        .aps-summary-value {
+            font-size: 18px;
+            font-weight: 600;
+            margin-top: 3px;
+        }
+
+        .aps-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin: 13px 0 7px;
+        }
+
+        @media (max-width: 1100px) {
+            .aps-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .aps-summary-cards {
+                grid-template-columns:
+            repeat(3, minmax(110px, 1fr));
+            }
+        }
+    </style>
+
+    <div class="aps-card">
+        <!-- =========================================================
+             Header
+        ========================================================== -->
+        <div class="aps-header">
+            <div>
+                <div class="aps-title">
+                    APS 優化排程
+                </div>
+                <div class="aps-subtitle" id="apsSubtitle">
+                    APS 排程 / 每日安排 / 款號統計
+                </div>
+            </div>
+            <div class="aps-controls">
+
+<span class="aps-label">
+    開始月
+</span>
+<select id="apsStart" class="aps-control">
+</select>
+
+<span class="aps-label">
+    期間
+</span>
+<select id="apsPeriod" class="aps-control">
+    <option value="1">1 THANG</option>
+    <option value="3">3 THANG</option>
+    <option value="6" selected>6 THANG</option>
+</select>
+{#                <span class="aps-label">#}
+{#                開始#}
+{#            </span> <input id="apsStart" class="aps-control" type="month"> #}
+                <span class="aps-label">
+                FACTORY
+            </span> <select id="apsFactory" class="aps-control"> </select> <span class="aps-label">
+                GROUP
+            </span> <select id="apsGroup" class="aps-control"> </select> <span class="aps-label">
+                SEASON
+            </span> <select id="apsSeason" class="aps-control"> </select> <span class="aps-label">
+                STYLE
+            </span> <select id="apsStyle" class="aps-control"> </select>
+                <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="apsIgnoreSwitch">
+                    <label class="form-check-label aps-label mb-0" for="apsIgnoreSwitch">
+                        switch 忽略款
+                    </label>
+                </div>
+                <button type="button" id="apsRefresh" class="aps-control" style="cursor:pointer;">
+                    刷新
+                </button>
+            </div>
+        </div>
+        <!-- =========================================================
+             Tabs
+        ========================================================== -->
+        <div class="aps-tabs">
+            <button type="button" class="aps-tab active" data-tab="timeline">
+                Timeline
+            </button>
+            <button type="button" class="aps-tab" data-tab="daily">
+                Daily Matrix
+            </button>
+            <button type="button" class="aps-tab" data-tab="summary">
+                Style / Season Summary
+            </button>
+        </div>
+        <!-- =========================================================
+             Timeline
+        ========================================================== -->
+        <div id="apsViewTimeline" class="aps-view active">
+            <div id="apsTimeline"></div>
+        </div>
+        <!-- =========================================================
+             Daily Matrix
+        ========================================================== -->
+<div id="apsViewDaily" class="aps-view">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+<button type="button" id="apsDailyDownload" class="aps-download">
+    DOWNLOAD
+</button>
+    </div>
+    <div id="apsDailyTable" class="aps-table-wrap"></div>
+</div>
+        <!-- =========================================================
+             Summary
+        ========================================================== -->
+        <div id="apsViewSummary" class="aps-view">
+            <div id="apsSummary"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+    <script>
+        const rawAPSData =
+            {{ aps_data|safe }};
+        let apsSummary =
+            {{ aps_summary|safe }};
+        let factoryGroups =
+            {{ factory_groups|safe }};
+        const defaultStart =
+            '{{ default_start|default:"" }}';
+        const defaultPeriod =
+            Number(
+                '{{ default_period|default:"6" }}'
+            );
+        const apsTimeline =
+            document.getElementById(
+                'apsTimeline'
+            );
+        const apsMonthHeader =
+            document.getElementById(
+                'apsMonthHeader'
+            );
+        const apsFactory =
+            document.getElementById(
+                'apsFactory'
+            );
+        const apsGroup =
+            document.getElementById(
+                'apsGroup'
+            );
+        const apsSeason =
+            document.getElementById(
+                'apsSeason'
+            );
+        const apsStyle =
+            document.getElementById(
+                'apsStyle'
+            );
+        const apsStart =
+            document.getElementById(
+                'apsStart'
+            );
+        const apsPeriod =
+    document.getElementById(
+        'apsPeriod'
+    );
+        const apsSubtitle =
+            document.getElementById(
+                'apsSubtitle'
+            );
+        /* ============================================================
+           Filters
+        ============================================================ */
+        function buildStartMonthOptions() {
+    const currentValue =
+        apsStart.value ||
+        defaultStart;
+
+    const today =
+        new Date();
+
+    const currentYear =
+        today.getFullYear();
+
+    const currentMonth =
+        today.getMonth();
+
+    apsStart.innerHTML = '';
+
+    for (
+        let i = 0;
+        i < 12;
+        i++
+    ) {
+        const d =
+            new Date(
+                currentYear,
+                currentMonth + i,
+                1
+            );
+
+        const value =
+            d.getFullYear() +
+            '-' +
+            String(
+                d.getMonth() + 1
+            ).padStart(2, '0');
+
+        const option =
+            document.createElement(
+                'option'
+            );
+
+        option.value =
+            value;
+
+        option.textContent =
+            value;
+
+        apsStart.appendChild(
+            option
+        );
+    }
+
+    if (
+        [...apsStart.options]
+            .some(
+                option =>
+                    option.value ===
+                    currentValue
+            )
+    ) {
+        apsStart.value =
+            currentValue;
+    } else {
+        apsStart.value =
+            defaultStart ||
+            apsStart.options[0]?.value ||
+            '';
+    }
+}
+        function buildSelect(
+            select,
+            values,
+            allText = 'ALL'
+        ) {
+            const oldValue =
+                select.value;
+            select.innerHTML = '';
+            const allOption =
+                document.createElement(
+                    'option'
+                );
+            allOption.value = '';
+            allOption.textContent =
+                allText;
+            select.appendChild(
+                allOption
+            );
+            values.forEach(
+                value => {
+                    if (!value) {
+                        return;
+                    }
+                    const option =
+                        document.createElement(
+                            'option'
+                        );
+                    option.value = value;
+                    option.textContent =
+                        value;
+                    select.appendChild(
+                        option
+                    );
+                }
+            );
+            if (
+                values.includes(
+                    oldValue
+                )
+            ) {
+                select.value =
+                    oldValue;
+            }
+        }
+        function updateFactoryOptions() {
+            const factories = [
+                ...new Set(
+                    rawAPSData
+                        .map(
+                            item =>
+                                item.factory
+                        )
+                        .filter(Boolean)
+                )
+            ].sort();
+            buildSelect(
+                apsFactory,
+                factories
+            );
+
+            {#默認第一個工廠#}
+                if (
+        !apsFactory.value &&
+        factories.length
+    ) {
+        apsFactory.value =
+            factories[0];
+    }
+        }
+        function updateGroupOptions() {
+            const factory =
+                apsFactory.value;
+            const groups =
+                factory
+                    ? (
+                        factoryGroups[
+                            factory
+                            ] || []
+                    )
+                    : [
+                        ...new Set(
+                            rawAPSData
+                                .map(
+                                    item =>
+                                        item.line
+                                )
+                                .filter(Boolean)
+                        )
+                    ].sort();
+            buildSelect(
+                apsGroup,
+                groups
+            );
+        }
+        function updateSeasonOptions() {
+            const factory =
+                apsFactory.value;
+            const group =
+                apsGroup.value;
+            const values = [
+                ...new Set(
+                    rawAPSData
+                        .filter(
+                            item =>
+                                (
+                                    !factory ||
+                                    item.factory ===
+                                    factory
+                                ) &&
+                                (
+                                    !group ||
+                                    item.line ===
+                                    group
+                                )
+                        )
+                        .map(
+                            item =>
+                                item.season
+                        )
+                        .filter(Boolean)
+                )
+            ].sort();
+            buildSelect(
+                apsSeason,
+                values
+            );
+        }
+        function updateStyleOptions() {
+            const factory =
+                apsFactory.value;
+            const group =
+                apsGroup.value;
+            const season =
+                apsSeason.value;
+            const values = [
+                ...new Set(
+                    rawAPSData
+                        .filter(
+                            item =>
+                                (
+                                    !factory ||
+                                    item.factory ===
+                                    factory
+                                ) &&
+                                (
+                                    !group ||
+                                    item.line ===
+                                    group
+                                ) &&
+                                (
+                                    !season ||
+                                    item.season ===
+                                    season
+                                )
+                        )
+                        .map(
+                            item =>
+                                item.style
+                        )
+                        .filter(Boolean)
+                )
+            ].sort();
+            buildSelect(
+                apsStyle,
+                values
+            );
+        }
+        /* ============================================================
+           Filter Data
+        ============================================================ */
+        function getFilteredData() {
+            const factory =
+                apsFactory.value;
+            const group =
+                apsGroup.value;
+            const season =
+                apsSeason.value;
+            const style =
+                apsStyle.value;
+            const ignoreSwitch =
+                document.getElementById('apsIgnoreSwitch').checked;
+            return rawAPSData.filter(
+                item =>
+                    (
+                        !factory ||
+                        item.factory ===
+                        factory
+                    ) &&
+                    (
+                        !group ||
+                        item.line ===
+                        group
+                    ) &&
+                    (
+                        !season ||
+                        item.season ===
+                        season
+                    ) &&
+                    (
+                        !style ||
+                        item.style ===
+                        style
+                    ) &&
+                    (
+                        !ignoreSwitch ||
+                        !['NEW', 'CO'].includes(
+                            String(item.switch_type || '').trim().toUpperCase()
+                        )
+                    )
+            );
+        }
+        /* ============================================================
+           Date Range
+        ============================================================ */
+        function getDateRange() {
+            const value =
+                apsStart.value ||
+                defaultStart;
+            const [
+                year,
+                month
+            ] =
+                value
+                    .split('-')
+                    .map(Number);
+const period =
+    Number(
+        apsPeriod.value ||
+        defaultPeriod
+    );
+            const start =
+                new Date(
+                    year,
+                    month - 1,
+                    1
+                );
+            const end =
+                new Date(
+                    year,
+                    month - 1 + period,
+                    0
+                );
+            return {
+                start,
+                end,
+                period
+            };
+        }
+        /* ============================================================
+           Style Colors
+        ============================================================ */
+        const apsColors = [
+            '#4e79a7',
+            '#59a14f',
+            '#f28e2b',
+            '#e15759',
+            '#b07aa1',
+            '#76b7b2',
+            '#edc949',
+            '#9c755f',
+            '#499894',
+            '#86bc86',
+            '#d37295',
+            '#79706e',
+            '#d4a6c8',
+            '#8cd17d',
+            '#b6992d',
+            '#a0cbe8',
+            '#ff9da7',
+            '#9c9ede',
+            '#637939',
+            '#843c39',
+            '#7b4173',
+            '#3182bd',
+            '#31a354',
+            '#756bb1',
+            '#e6550d',
+            '#8c6d31',
+            '#bd9e39',
+            '#637939',
+            '#843c39',
+            '#7b4173'
+        ];
+        const apsStyleColors = {};
+        function buildStyleColors() {
+            const styles = [
+                ...new Set(
+                    rawAPSData
+                        .map(
+                            item =>
+                                String(
+                                    item.style ||
+                                    ''
+                                )
+                                    .trim()
+                                    .toUpperCase()
+                        )
+                        .filter(Boolean)
+                )
+            ].sort();
+            styles.forEach(
+                (
+                    style,
+                    index
+                ) => {
+                    apsStyleColors[
+                        style
+                        ] =
+                        apsColors[
+                        index %
+                        apsColors.length
+                            ];
+                }
+            );
+            apsStyleColors.BLANK =
+                '#555';
+        }
+        /* ============================================================
+           Timeline
+        ============================================================ */
+        function renderTimeline() {
+            const data =
+                getFilteredData();
+            const holidayDates =
+                new Set(
+                    {{ holiday_dates|safe }}
+                );
+            const {
+                start,
+                end,
+                period
+            } =
+                getDateRange();
+            /*
+
+
+
+            /*
+             * =====================================================
+             * VISIBLE DATA
+             * =====================================================
+             */
+            const visible =
+                data.filter(
+                    item => {
+                        const d =
+                            new Date(
+                                item.date +
+                                'T00:00:00'
+                            );
+                        return (
+                            d >= start &&
+                            d <= end
+                        );
+                    }
+                );
+            if (
+                !visible.length
+            ) {
+                apsTimeline.innerHTML = `
+            <div style="
+                padding:50px;
+                text-align:center;
+                color:#999;
+            ">
+                沒有 APS 排程資料
+            </div>
+        `;
+                return;
+            }
+            /*
+             * =====================================================
+             * GROUP + STYLE ROW
+             * =====================================================
+             */
+            const rows = [];
+            const rowMap = {};
+            visible.forEach(
+                item => {
+                    const line =
+                        String(
+                            item.line || ''
+                        ).trim();
+                    const style =
+                        String(
+                            item.style || ''
+                        ).trim();
+                    const key =
+                        line +
+                        '|' +
+                        style;
+                    if (
+                        !rowMap[key]
+                    ) {
+                        rowMap[key] = {
+                            line,
+                            style,
+                            key
+                        };
+                        rows.push(
+                            rowMap[key]
+                        );
+                    }
+                    item._rowKey =
+                        key;
+                }
+            );
+            /*
+             * =====================================================
+             * 連續日期合併
+             * =====================================================
+             */
+            const sorted =
+                [...visible].sort(
+                    (a, b) => {
+                        const lineA =
+                            String(
+                                a.line || ''
+                            );
+                        const lineB =
+                            String(
+                                b.line || ''
+                            );
+                        const styleA =
+                            String(
+                                a.style || ''
+                            );
+                        const styleB =
+                            String(
+                                b.style || ''
+                            );
+                        if (
+                            lineA !==
+                            lineB
+                        ) {
+                            return lineA.localeCompare(
+                                lineB
+                            );
+                        }
+                        if (
+                            styleA !==
+                            styleB
+                        ) {
+                            return styleA.localeCompare(
+                                styleB
+                            );
+                        }
+                        return String(
+                            a.date
+                        ).localeCompare(
+                            String(
+                                b.date
+                            )
+                        );
+                    }
+                );
+            /*
+             * =====================================================
+             * 6個月模式：工作日 X 軸
+             *
+             * 星期日 / Holiday 不佔 X 軸空間
+             * 星期六正常保留
+             * =====================================================
+             */
+            let workingDates = [];
+            let dateIndexMap = new Map();
+            let mondayTickVals = [];
+            let mondayTickText = [];
+            if (period >= 6) {
+                const cursor =
+                    new Date(start);
+                while (cursor <= end) {
+                    const y =
+                        cursor.getFullYear();
+                    const m =
+                        String(
+                            cursor.getMonth() + 1
+                        ).padStart(2, '0');
+                    const d =
+                        String(
+                            cursor.getDate()
+                        ).padStart(2, '0');
+                    const dateKey =
+                        `${y}-${m}-${d}`;
+                    const isSunday =
+                        cursor.getDay() === 0;
+                    const isHoliday =
+                        holidayDates.has(
+                            dateKey
+                        );
+                    if (
+                        !isSunday &&
+                        !isHoliday
+                    ) {
+                        const index =
+                            workingDates.length;
+                        workingDates.push({
+                            date: dateKey,
+                            index
+                        });
+                        dateIndexMap.set(
+                            dateKey,
+                            index
+                        );
+                        /*
+                         * 只顯示星期一日期
+                         */
+                        if (
+                            cursor.getDay() === 1
+                        ) {
+                            mondayTickVals.push(
+                                index
+                            );
+                            mondayTickText.push(
+                                String(
+                                    cursor.getMonth() + 1
+                                ).padStart(2, '0') +
+                                '/' +
+                                String(
+                                    cursor.getDate()
+                                ).padStart(2, '0')
+                            );
+                        }
+                    }
+                    cursor.setDate(
+                        cursor.getDate() + 1
+                    );
+                }
+            }
+            const segments = [];
+            sorted.forEach(
+                item => {
+                    const line =
+                        String(
+                            item.line || ''
+                        ).trim();
+                    const style =
+                        String(
+                            item.style || ''
+                        ).trim();
+                    const date =
+                        String(
+                            item.date || ''
+                        );
+                    const quantity =
+                        Number(
+                            item.qty ??
+                            item.quantity ??
+                            0
+                        );
+                    const hours =
+                        Number(
+                            item.hours_used ??
+                            0
+                        );
+                    const previous =
+                        segments[
+                        segments.length - 1
+                            ];
+                    let continuous =
+                        false;
+                    if (
+                        previous &&
+                        previous.line ===
+                        line &&
+                        previous.style ===
+                        style
+                    ) {
+                        const currentDate =
+                            new Date(
+                                date +
+                                'T00:00:00'
+                            );
+                        const checkDate =
+                            new Date(
+                                previous.end +
+                                'T00:00:00'
+                            );
+                        checkDate.setDate(
+                            checkDate.getDate() + 1
+                        );
+                        while (
+                            checkDate <
+                            currentDate
+                            ) {
+                            const y =
+                                checkDate.getFullYear();
+                            const m =
+                                String(
+                                    checkDate.getMonth() + 1
+                                ).padStart(
+                                    2,
+                                    '0'
+                                );
+                            const d =
+                                String(
+                                    checkDate.getDate()
+                                ).padStart(
+                                    2,
+                                    '0'
+                                );
+                            const dateKey =
+                                `${y}-${m}-${d}`;
+                            const isSunday =
+                                checkDate.getDay() === 0;
+                            const isHoliday =
+                                holidayDates.has(
+                                    dateKey
+                                );
+                            /*
+                             * 中間只允許：
+                             * 星期日 / Holiday
+                             */
+                            if (
+                                !isSunday &&
+                                !isHoliday
+                            ) {
+                                break;
+                            }
+                            checkDate.setDate(
+                                checkDate.getDate() + 1
+                            );
+                        }
+                        continuous =
+                            checkDate >=
+                            currentDate;
+                    }
+if (
+    continuous
+) {
+    previous.end =
+        date;
+    previous.quantity +=
+        quantity;
+    previous.hours +=
+        hours;
+
+    if (
+        !previous.photo &&
+        item.photo
+    ) {
+        previous.photo =
+            item.photo;
+    }
+} else {
+segments.push({
+    line,
+    style,
+    season:
+        item.season ||
+        '',
+    photo:
+        item.photo ||
+        '',
+    start:
+        date,
+    end:
+        date,
+    quantity,
+    hours,
+    y:
+        line +
+        '|' +
+        style
+});
+                    }
+                }
+            );
+            /*
+             * =====================================================
+             * STYLE COLOR
+             * =====================================================
+             */
+            const getStyleColor =
+                style => {
+                    const key =
+                        String(
+                            style || ''
+                        )
+                            .trim()
+                            .toUpperCase();
+                    if (
+                        key ===
+                        'BLANK'
+                    ) {
+                        return null;
+                    }
+                    return (
+                        apsStyleColors[
+                            key
+                            ] ||
+                        '#777'
+                    );
+                };
+            /*
+             * =====================================================
+             * TRACE / BAR SHAPES
+             * =====================================================
+             */
+            const traces = [];
+            const barShapes = [];
+            segments.forEach(
+                segment => {
+                    const color =
+                        getStyleColor(
+                            segment.style
+                        );
+                    let x0;
+                    let x1;
+                    if (period >= 6) {
+                        x0 =
+                            dateIndexMap.get(
+                                segment.start
+                            );
+                        x1 =
+                            dateIndexMap.get(
+                                segment.end
+                            );
+                    } else {
+                        x0 =
+                            new Date(
+                                segment.start +
+                                'T00:00:00'
+                            );
+                        x1 =
+                            new Date(
+                                segment.end +
+                                'T00:00:00'
+                            );
+                    }
+                    const isBlank =
+                        String(
+                            segment.style || ''
+                        )
+                            .trim()
+                            .toUpperCase() ===
+                        'BLANK';
+                    /*
+                     * -------------------------------------------------
+                     * 單日
+                     * -------------------------------------------------
+                     */
+                    if (
+                        segment.start ===
+                        segment.end
+                    ) {
+                        traces.push({
+                            type:
+                                'scatter',
+                            mode:
+                                'markers+text',
+                            x: [
+                                x0,
+                                x1
+                            ],
+                            y: [
+                                segment.y
+                            ],
+                            marker: {
+                                size:
+                                    16,
+                                color:
+                                    isBlank
+                                        ? '#fff'
+                                        : color,
+                                line: {
+                                    width:
+                                        2,
+                                    color:
+                                        isBlank
+                                            ? '#555'
+                                            : color
+                                }
+                            },
+                            text: [
+                                Number(
+                                    segment.quantity
+                                ).toLocaleString()
+                            ],
+                            textposition:
+                                'middle center',
+                            textfont: {
+                                size:
+                                    10,
+                                color:
+                                    '#111'
+                            },
+                            hovertemplate:
+                                '<b>' +
+                                segment.style +
+                                '</b>' +
+                                '<br>GROUP：' +
+                                segment.line +
+                                '<br>日期：' +
+                                segment.start +
+                                '<br>數量：' +
+                                Number(
+                                    segment.quantity
+                                ).toLocaleString() +
+                                '<br>工時：' +
+                                segment.hours.toFixed(
+                                    2
+                                ) +
+                                '<extra></extra>',
+                            showlegend:
+                                false
+                        });
+                        return;
+                    }
+                    /*
+                    * -------------------------------------------------
+                    * 多日 BAR
+                    *
+                    * 6個月模式：
+                    * 每一個實際工作日各畫一段，
+                    * Sunday / Holiday 根本沒有座標。
+                    *
+                    * 其他期間：
+                    * 維持原本單一 BAR。
+                    * -------------------------------------------------
+                    */
+                    if (period >= 6) {
+                        const startIndex =
+                            dateIndexMap.get(
+                                segment.start
+                            );
+                        const endIndex =
+                            dateIndexMap.get(
+                                segment.end
+                            );
+                        if (
+                            startIndex !== undefined &&
+                            endIndex !== undefined
+                        ) {
+                            for (
+                                let i = startIndex;
+                                i <= endIndex;
+                                i++
+                            ) {
+                                const x =
+                                    i;
+                                if (isBlank) {
+                                    /*
+                                     * BLANK 外框
+                                     */
+                                    barShapes.push({
+                                        type:
+                                            'line',
+                                        xref:
+                                            'x',
+                                        yref:
+                                            'y',
+                                        x0:
+                                            x - 0.5,
+                                        x1:
+                                            x + 0.5,
+                                        y0:
+                                        segment.y,
+                                        y1:
+                                        segment.y,
+                                        layer:
+                                            'below',
+                                        line: {
+                                            color:
+                                                '#555',
+                                            width:
+                                                24
+                                        }
+                                    });
+                                    /*
+                                     * BLANK 內部
+                                     */
+                                    barShapes.push({
+                                        type:
+                                            'line',
+                                        xref:
+                                            'x',
+                                        yref:
+                                            'y',
+                                        x0:
+                                            x - 0.5,
+                                        x1:
+                                            x + 0.5,
+                                        y0:
+                                        segment.y,
+                                        y1:
+                                        segment.y,
+                                        layer:
+                                            'below',
+                                        line: {
+                                            color:
+                                                '#fff',
+                                            width:
+                                                20
+                                        }
+                                    });
+                                } else {
+                                    /*
+                                     * 普通 BAR
+                                     */
+                                    barShapes.push({
+                                        type:
+                                            'line',
+                                        xref:
+                                            'x',
+                                        yref:
+                                            'y',
+                                        x0:
+                                            x - 0.5,
+                                        x1:
+                                            x + 0.5,
+                                        y0:
+                                        segment.y,
+                                        y1:
+                                        segment.y,
+                                        layer:
+                                            'below',
+                                        line: {
+                                            color:
+                                            color,
+                                            width:
+                                                24
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    } else {
+                        /*
+                         * =================================================
+                         * 非6個月模式
+                         *
+                         * 完全維持原本 Date BAR
+                         * =================================================
+                         */
+                        if (isBlank) {
+                            barShapes.push({
+                                type:
+                                    'line',
+                                xref:
+                                    'x',
+                                yref:
+                                    'y',
+                                x0:
+                                x0,
+                                x1:
+                                x1,
+                                y0:
+                                segment.y,
+                                y1:
+                                segment.y,
+                                layer:
+                                    'below',
+                                line: {
+                                    color:
+                                        '#555',
+                                    width:
+                                        24
+                                }
+                            });
+                            barShapes.push({
+                                type:
+                                    'line',
+                                xref:
+                                    'x',
+                                yref:
+                                    'y',
+                                x0:
+                                x0,
+                                x1:
+                                x1,
+                                y0:
+                                segment.y,
+                                y1:
+                                segment.y,
+                                layer:
+                                    'below',
+                                line: {
+                                    color:
+                                        '#fff',
+                                    width:
+                                        20
+                                }
+                            });
+                        } else {
+                            barShapes.push({
+                                type:
+                                    'line',
+                                xref:
+                                    'x',
+                                yref:
+                                    'y',
+                                x0:
+                                x0,
+                                x1:
+                                x1,
+                                y0:
+                                segment.y,
+                                y1:
+                                segment.y,
+                                layer:
+                                    'below',
+                                line: {
+                                    color:
+                                    color,
+                                    width:
+                                        24
+                                }
+                            });
+                        }
+                    }
+                    /*
+                     * -------------------------------------------------
+                     * BAR 的文字 + Hover
+                     *
+                     * 本身不負責畫 BAR，
+                     * 只負責數量及 hover。
+                     * -------------------------------------------------
+                     */
+                    traces.push({
+                        type:
+                            'scatter',
+                        mode:
+                            'markers+text',
+                        x: [
+                            x0,
+                            x1
+                        ],
+                        y: [
+                            segment.y,
+                            segment.y
+                        ],
+                        marker: {
+                            size:
+                                28,
+                            color:
+                                'rgba(0,0,0,0)',
+                            line: {
+                                width:
+                                    0,
+                                color:
+                                    'rgba(0,0,0,0)'
+                            }
+                        },
+                        text: [
+                            '',
+                            Number(
+                                segment.quantity
+                            ).toLocaleString()
+                        ],
+                        textposition:
+                            'middle center',
+                        textfont: {
+                            size:
+                                10,
+                            color:
+                                '#111'
+                        },
+                        hovertemplate:
+                            '<b>' +
+                            segment.style +
+                            '</b>' +
+                            '<br>GROUP：' +
+                            segment.line +
+                            '<br>生產：' +
+                            segment.start +
+                            ' ～ ' +
+                            segment.end +
+                            '<br>數量：' +
+                            Number(
+                                segment.quantity
+                            ).toLocaleString() +
+                            '<br>工時：' +
+                            segment.hours.toFixed(
+                                2
+                            ) +
+                            '<extra></extra>',
+                        showlegend:
+                            false
+                    });
+                }
+            );
+            /*
+             * =====================================================
+             * X AXIS
+             * =====================================================
+             */
+            let xAxisConfig;
+            if (period >= 6) {
+                /*
+                 * =================================================
+                 * 6個月
+                 *
+                 * 使用工作日 index
+                 * Sunday / Holiday 不佔位置
+                 * Saturday 保留
+                 * 星期一顯示日期
+                 * =================================================
+                 */
+                xAxisConfig = {
+                    type:
+                        'linear',
+                    range: [
+                        -0.5,
+                        workingDates.length - 0.5
+                    ],
+                    side:
+                        'top',
+                    tickmode:
+                        'array',
+                    tickvals:
+                    mondayTickVals,
+                    ticktext:
+                    mondayTickText,
+                    showgrid:
+                        true,
+                    gridcolor:
+                        '#eeeeee',
+                    fixedrange:
+                        true,
+                    automargin:
+                        true
+                };
+            } else {
+                /*
+                 * =================================================
+                 * 1 / 3 / 12個月
+                 *
+                 * 完全維持原本日期軸
+                 * =================================================
+                 */
+                xAxisConfig = {
+                    type:
+                        'date',
+                    range: [
+                        start,
+                        end
+                    ],
+                    side:
+                        'top',
+                    tickformat:
+                        '%m/%d',
+                    dtick:
+                        'D7',
+                    showgrid:
+                        true,
+                    gridcolor:
+                        '#eeeeee',
+                    fixedrange:
+                        true,
+                    automargin:
+                        true
+                };
+            }
+            /*
+             * =====================================================
+             * Y AXIS BACKGROUND
+             *
+             * 每一行固定一個 Y 座標區間。
+             * 背景直接跟 Plotly Y 軸走，
+             * 不再另外建立 HTML LABEL。
+             * =====================================================
+             */
+const lineBackgroundMap = {};
+let lineBackgroundIndex = 0;
+
+rows.forEach(row => {
+    if (
+        !Object.prototype.hasOwnProperty.call(
+            lineBackgroundMap,
+            row.line
+        )
+    ) {
+        lineBackgroundMap[row.line] =
+            lineBackgroundIndex % 2 === 0
+                ? '#ffffff'
+                : '#f5f6f7';
+
+        lineBackgroundIndex++;
+    }
+});
+
+const rowBackgroundShapes =
+    rows.map(
+        (row, index) => ({
+            type:
+                'rect',
+            xref:
+                'paper',
+            yref:
+                'y',
+            x0:
+                -0.15,
+            x1:
+                1,
+            y0:
+                index - 0.5,
+            y1:
+                index + 0.5,
+            fillcolor:
+                lineBackgroundMap[
+                    row.line
+                ],
+            line: {
+                width:
+                    0
+            },
+            layer:
+                'below'
+        })
+    );
+            /*
+             * =====================================================
+             * Y AXIS ANNOTATIONS
+             *
+             * GROUP / STYLE 都使用 Plotly Y 座標，
+             * 因此一定會跟 BAR 對齊。
+             * =====================================================
+             */
+            const rowAnnotations =
+                rows.map(
+                    row => {
+                        return [
+                            {
+                                xref:
+                                    'paper',
+                                yref:
+                                    'y',
+                                x:
+                                    -0.11,
+                                y:
+                                row.key,
+                                text:
+                                row.line,
+                                showarrow:
+                                    false,
+                                xanchor:
+                                    'left',
+                                yanchor:
+                                    'middle',
+                                align:
+                                    'left',
+                                font: {
+                                    size:
+                                        12,
+                                    color:
+                                        '#222'
+                                }
+                            },
+                            {
+                                xref:
+                                    'paper',
+                                yref:
+                                    'y',
+                                x:
+                                    -0.05,
+                                y:
+                                row.key,
+                                text:
+                                row.style,
+                                showarrow:
+                                    false,
+                                xanchor:
+                                    'left',
+                                yanchor:
+                                    'middle',
+                                align:
+                                    'left',
+                                font: {
+                                    size:
+                                        12,
+                                    color:
+                                        '#222'
+                                }
+                            }
+                        ];
+                    }
+                ).flat();
+            /*
+             * =====================================================
+             * PLOT
+             * =====================================================
+             */
+Plotly.newPlot(
+    apsTimeline,
+    traces,
+    {
+        margin: {
+            l:
+                150,
+            r:
+                25,
+            t:
+                45,
+            b:
+                30
+        },
+
+        height:
+            rows.length * 45 +
+            75,
+
+        xaxis:
+            xAxisConfig,
+
+        yaxis: {
+            type:
+                'category',
+            categoryorder:
+                'array',
+            categoryarray:
+                rows.map(
+                    row =>
+                        row.key
+                ),
+
+            tickvals:
+                rows.map(
+                    row =>
+                        row.key
+                ),
+            ticktext:
+                rows.map(
+                    () => ''
+                ),
+
+            autorange:
+                false,
+            fixedrange:
+                true,
+            tickfont: {
+                size:
+                    12
+            },
+            showgrid:
+                true,
+            gridcolor:
+                '#f3f3f3',
+            range: [
+                rows.length - 0.8,
+                -0.8
+            ]
+        },
+
+        annotations:
+            rowAnnotations,
+
+        shapes:
+            [
+                ...rowBackgroundShapes,
+                ...barShapes
+            ],
+
+        plot_bgcolor:
+            '#ffffff',
+
+        paper_bgcolor:
+            '#ffffff',
+
+        showlegend:
+            false,
+
+        hovermode:
+            'closest',
+
+        dragmode:
+            false
+    },
+    {
+        displaylogo:
+            false,
+        modeBarButtonsToRemove: [
+            'zoom2d',
+            'pan2d',
+            'select2d',
+            'lasso2d',
+            'zoomIn2d',
+            'zoomOut2d',
+            'autoScale2d',
+            'resetScale2d',
+            'toggleSpikelines'
+        ],
+        responsive:
+            true
+    }
+).then(
+    function(gd) {
+        renderAPSTimelinePhotos(
+            gd,
+            segments,
+            rows,
+            period,
+            dateIndexMap
+        );
+    }
+);
+        }
+        function renderAPSTimelinePhotos(
+    gd,
+    segments,
+    rows,
+    period,
+    dateIndexMap
+) {
+    const container =
+        gd;
+
+    container
+        .querySelectorAll(
+            '.aps-timeline-photo-layer'
+        )
+        .forEach(
+            el =>
+                el.remove()
+        );
+
+    const fullLayout =
+        gd._fullLayout;
+
+    const xaxis =
+        fullLayout.xaxis;
+
+    const yaxis =
+        fullLayout.yaxis;
+
+    if (
+        !xaxis ||
+        !yaxis
+    ) {
+        return;
+    }
+
+    const layer =
+        document.createElement(
+            'div'
+        );
+
+    layer.className =
+        'aps-timeline-photo-layer';
+
+    Object.assign(
+        layer.style,
+        {
+            position:
+                'absolute',
+            left:
+                '0',
+            top:
+                '0',
+            width:
+                '100%',
+            height:
+                '100%',
+            pointerEvents:
+                'none',
+            zIndex:
+                '20'
+        }
+    );
+
+    container.appendChild(
+        layer
+    );
+
+    segments.forEach(
+        segment => {
+
+            if (
+                !segment.photo ||
+                !segment.start
+            ) {
+                return;
+            }
+
+            const rowIndex =
+                rows.findIndex(
+                    row =>
+                        row.key ===
+                        segment.y
+                );
+
+            if (
+                rowIndex < 0
+            ) {
+                return;
+            }
+
+            let x;
+
+            if (
+                period >= 6
+            ) {
+                const index =
+                    dateIndexMap.get(
+                        segment.start
+                    );
+
+                if (
+                    index === undefined
+                ) {
+                    return;
+                }
+
+                x =
+                    xaxis._offset +
+                    xaxis.l2p(
+                        index
+                    );
+
+            } else {
+
+                const start =
+                    new Date(
+                        segment.start +
+                        'T00:00:00'
+                    );
+
+                x =
+                    xaxis._offset +
+                    xaxis.d2p(
+                        start
+                    );
+            }
+
+            const y =
+                yaxis._offset +
+                yaxis.l2p(
+                    rowIndex
+                );
+
+            const img =
+                document.createElement(
+                    'img'
+                );
+
+            img.className =
+                'aps-timeline-photo';
+
+            img.src =
+                segment.photo;
+
+            Object.assign(
+                img.style,
+                {
+                    position:
+                        'absolute',
+                    left:
+                        `${x - 15}px`,
+                    top:
+                        `${y - 15}px`,
+                    width:
+                        '30px',
+                    height:
+                        '30px',
+                    objectFit:
+                        'contain',
+                    display:
+                        'block'
+                }
+            );
+
+            layer.appendChild(
+                img
+            );
+        }
+    );
+}
+        /* ============================================================
+           Daily Matrix
+        ============================================================ */
+        function renderDailyMatrix() {
+            const data =
+                getFilteredData();
+            const holidayDates =
+                new Set(
+                    {{ holiday_dates|safe }}
+                );
+            const {
+                start,
+                end
+            } =
+                getDateRange();
+            const visible =
+                data.filter(
+                    item => {
+                        const d =
+                            new Date(
+                                item.date +
+                                'T00:00:00'
+                            );
+                        return (
+                            d >= start &&
+                            d <= end
+                        );
+                    }
+                );
+            if (!visible.length) {
+                document.getElementById(
+                    'apsDailyTable'
+                ).innerHTML =
+                    '<div style="padding:30px;color:#999;text-align:center">沒有資料</div>';
+                return;
+            }
+            const rows = {};
+            visible.forEach(
+                item => {
+                    const key =
+                        item.date +
+                        '|' +
+                        item.line;
+                    if (!rows[key]) {
+                        rows[key] = {
+                            date: item.date,
+                            line: item.line,
+                            styles: [],
+                            quantity: 0,
+                            target_qty:0,
+                            qty: 0,
+                            amt:0,
+                            fob_unit:0,
+                            hours: 0,
+                            switch: 0,
+                            switch_types: []
+                        };
+                    }
+                    rows[key].styles.push(
+                        item.style
+                    );
+                    rows[key].quantity +=
+                        Number(
+                            item.quantity ||
+                            0
+                        );
+                    rows[key].qty +=
+                        Number(
+                            item.qty ||
+                            0
+                        );
+                    rows[key].amt +=
+                        Number(
+                            item.target_fob ||
+                            0
+                        );
+                    rows[key].fob_unit =
+                        Number(
+                            item.fob_unit ||
+                            0
+                        );
+                    rows[key].target_qty =
+                        Number(
+                            item.target_qty ||
+                            0
+                        );
+                    rows[key].hours +=
+                        Number(
+                            item.hours_used ||
+                            0
+                        );
+                    if (item.switch_type) {
+                        rows[key].switch_types.push(item.switch_type);
+                    }
+                    rows[key].switch +=
+                        Number(
+                            item.switch_time ||
+                            0
+                        );
+                }
+            );
+            const list =
+                Object.values(
+                    rows
+                ).sort(
+                    (a, b) =>
+                        a.date.localeCompare(
+                            b.date
+                        ) ||
+                        a.line.localeCompare(
+                            b.line
+                        )
+                );
+
+            let html = `
+        <table class="aps-table">
+
+            <thead>
+                <tr>
+                    <th>日期</th>
+                    <th>班組</th>
+                    <th>款號</th>
+                    <th class="aps-number">安排數</th>
+                    <th class="aps-number">加班目標</th>
+                    <th class="aps-number">產值</th>
+                    <th class="aps-number">單價</th>
+                    <th class="aps-number">使用工時</th>
+                    <th>換款類型</th>
+                    <th class="aps-number">換款時間</th>
+                </tr>
+            </thead>
+
+            <tbody>
+    `;
+            list.forEach(
+                row => {
+                    const styles = [
+                        ...new Set(
+                            row.styles
+                        )
+                    ].join(
+                        ', '
+                    );
+                    html += `
+                <tr>
+                    <td>${row.date}</td>
+                    <td>${row.line}</td>
+                    <td>${styles}</td>
+                    <td class="aps-number">
+                        ${row.quantity.toLocaleString()}
+                    </td>
+                    <td class="aps-number">
+                        ${Math.round(row.target_qty).toLocaleString()}
+                    </td>
+                    <td class="aps-number">
+                        ${Math.round(row.amt).toLocaleString()}
+                    </td>
+                    <td class="aps-number">
+                        ${row.fob_unit.toFixed(0)}
+                    </td>
+                    <td class="aps-number">
+                        ${row.hours.toFixed(2)}
+                    </td>
+                    <td>${[...new Set(row.switch_types)].join(', ')}</td>
+                    <td class="aps-number">
+                        ${row.switch.toFixed(2)}
+                    </td>
+                </tr>
+            `;
+                }
+            );
+            html += `
+            </tbody>
+        </table>
+    `;
+            document.getElementById(
+                'apsDailyTable'
+            ).innerHTML =
+                html;
+                        window.apsDailyMatrixExportData = list.map(
+                row => ({
+                    '日期': row.date,
+                    '班組': row.line,
+                    '款號': [
+                        ...new Set(row.styles)
+                    ].join(', '),
+                    '安排數': row.quantity,
+                    '加班目標': row.target_qty,
+                    '產值': row.amt,
+                    '單價': row.fob_unit,
+                    '使用工時': Number(row.hours.toFixed(2)),
+                    '換款類型': [...new Set(row.switch_types)].join(', '),
+                    '換款時間': Number(row.switch.toFixed(2))
+                })
+            );
+        }
+        /* ============================================================
+   Daily Matrix Download
+============================================================ */
+document.getElementById(
+    'apsDailyDownload'
+).addEventListener(
+    'click',
+    function () {
+        const data =
+            window.apsDailyMatrixExportData || [];
+
+        if (!data.length) {
+            alert('沒有可下載的資料');
+            return;
+        }
+
+        const worksheet =
+            XLSX.utils.json_to_sheet(data);
+
+        const workbook =
+            XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            worksheet,
+            'Daily Matrix'
+        );
+
+        XLSX.writeFile(
+            workbook,
+            'APS_Daily_Matrix.xlsx'
+        );
+    }
+);
+        /* ============================================================
+           Summary
+        ============================================================ */
+        function renderSummary() {
+            const summary =
+                apsSummary;
+            const format =
+                value =>
+                    Number(
+                        value || 0
+                    ).toLocaleString(
+                        undefined,
+                        {
+                            maximumFractionDigits:
+                                2
+                        }
+                    );
+            let html = `
+        <div class="aps-summary-cards">
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    排程筆數
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.total_rows)}
+                </div>
+            </div>
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    款號
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.styles)}
+                </div>
+            </div>
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    季別
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.seasons)}
+                </div>
+            </div>
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    班組
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.lines)}
+                </div>
+            </div>
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    安排數
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.quantity)}
+                </div>
+            </div>
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    已排數量
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.qty)}
+                </div>
+            </div>
+
+            <div class="aps-summary-card">
+                <div class="aps-summary-label">
+                    使用工時
+                </div>
+                <div class="aps-summary-value">
+                    ${format(summary.hours)}
+                </div>
+            </div>
+
+        </div>
+
+        <div class="aps-section-title">
+            Style Summary
+        </div>
+
+        <div class="aps-table-wrap">
+
+            <table class="aps-table">
+
+                <thead>
+                    <tr>
+                        <th>款號</th>
+                        <th>季別</th>
+                        <th>班組</th>
+                        <th>生產天數</th>
+                        <th class="aps-number">安排數</th>
+                        <th class="aps-number">已排數量</th>
+                        <th class="aps-number">工時</th>
+                        <th class="aps-number">換款時間</th>
+                        <th>最新交期</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+    `;
+            (
+                summary.style_summary ||
+                []
+            ).forEach(
+                row => {
+                    html += `
+                <tr>
+                    <td>${row.style}</td>
+                    <td>${row.season}</td>
+                    <td>${row.lines}</td>
+                    <td>${row.days}</td>
+                    <td class="aps-number">
+                        ${format(row.quantity)}
+                    </td>
+                    <td class="aps-number">
+                        ${format(row.qty)}
+                    </td>
+                    <td class="aps-number">
+                        ${format(row.hours)}
+                    </td>
+                    <td class="aps-number">
+                        ${format(row.switch_hours)}
+                    </td>
+                    <td>${row.latest_crd || ''}</td>
+                </tr>
+            `;
+                }
+            );
+            html += `
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="aps-section-title">
+            Season Summary
+        </div>
+
+        <div class="aps-table-wrap">
+
+            <table class="aps-table">
+
+                <thead>
+                    <tr>
+                        <th>季別</th>
+                        <th>款號數</th>
+                        <th>班組</th>
+                        <th>生產天數</th>
+                        <th class="aps-number">安排數</th>
+                        <th class="aps-number">已排數量</th>
+                        <th class="aps-number">工時</th>
+                        <th class="aps-number">換款時間</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+    `;
+            (
+                summary.season_summary ||
+                []
+            ).forEach(
+                row => {
+                    html += `
+                <tr>
+                    <td>${row.season}</td>
+                    <td>${row.styles}</td>
+                    <td>${row.lines}</td>
+                    <td>${row.days}</td>
+                    <td class="aps-number">
+                        ${format(row.quantity)}
+                    </td>
+                    <td class="aps-number">
+                        ${format(row.qty)}
+                    </td>
+                    <td class="aps-number">
+                        ${format(row.hours)}
+                    </td>
+                    <td class="aps-number">
+                        ${format(row.switch_hours)}
+                    </td>
+                </tr>
+            `;
+                }
+            );
+            html += `
+                </tbody>
+            </table>
+
+        </div>
+    `;
+            document.getElementById(
+                'apsSummary'
+            ).innerHTML =
+                html;
+        }
+        /* ============================================================
+           Reload
+        ============================================================ */
+        async function loadAPSData() {
+            const start =
+                apsStart.value;
+const period =
+    apsPeriod.value ||
+    '6';
+            const url =
+                new URL(
+                    window.location.href
+                );
+            url.searchParams.set(
+                'start',
+                start
+            );
+            url.searchParams.set(
+                'period',
+                period
+            );
+            url.searchParams.set(
+                'ignore_switch',
+                document.getElementById('apsIgnoreSwitch').checked ? '1' : '0'
+            );
+            try {
+                const response =
+                    await fetch(
+                        url.toString(),
+                        {
+                            headers: {
+                                'X-Requested-With':
+                                    'XMLHttpRequest',
+                                'Accept':
+                                    'application/json'
+                            }
+                        }
+                    );
+                if (!response.ok) {
+                    throw new Error(
+                        'HTTP ' +
+                        response.status
+                    );
+                }
+                const result =
+                    await response.json();
+                rawAPSData.length = 0;
+                result.aps_data.forEach(
+                    item =>
+                        rawAPSData.push(
+                            item
+                        )
+                );
+                apsSummary =
+                    result.aps_summary ||
+                    {};
+                factoryGroups =
+                    result.factory_groups ||
+                    {};
+                updateFactoryOptions();
+                updateGroupOptions();
+                updateSeasonOptions();
+                updateStyleOptions();
+                buildStyleColors();
+                renderCurrentView();
+            } catch (error) {
+                console.error(
+                    'APS Timeline LOAD:',
+                    error
+                );
+            }
+        }
+        /* ============================================================
+           Current View
+        ============================================================ */
+        let currentTab =
+            'timeline';
+        function renderCurrentView() {
+            if (
+                currentTab ===
+                'timeline'
+            ) {
+                renderTimeline();
+            } else if (
+                currentTab ===
+                'daily'
+            ) {
+                renderDailyMatrix();
+            } else {
+                renderSummary();
+            }
+            const factory =
+                apsFactory.value ||
+                'ALL';
+            const group =
+                apsGroup.value ||
+                'ALL';
+            apsSubtitle.textContent =
+                factory +
+                ' · ' +
+                group +
+                ' · APS 優化排程';
+        }
+        /* ============================================================
+           Period
+        ============================================================ */
+apsPeriod.addEventListener(
+    'change',
+    function () {
+        loadAPSData();
+    }
+);
+        /* ============================================================
+           Filters
+        ============================================================ */
+        apsStart.value =
+            defaultStart;
+        apsFactory.addEventListener(
+            'change',
+            function () {
+                updateGroupOptions();
+                updateSeasonOptions();
+                updateStyleOptions();
+                renderCurrentView();
+            }
+        );
+        apsGroup.addEventListener(
+            'change',
+            function () {
+                updateSeasonOptions();
+                updateStyleOptions();
+                renderCurrentView();
+            }
+        );
+        apsSeason.addEventListener(
+            'change',
+            function () {
+                updateStyleOptions();
+                renderCurrentView();
+            }
+        );
+        apsStyle.addEventListener(
+            'change',
+            function () {
+                renderCurrentView();
+            }
+        );
+        document.getElementById('apsIgnoreSwitch').addEventListener(
+            'change',
+            function () {
+                renderCurrentView();
+            }
+        );
+        document.getElementById('apsRefresh').addEventListener(
+            'click',
+            function () {
+                loadAPSData();
+            }
+        );
+        apsStart.addEventListener(
+            'change',
+            function () {
+                loadAPSData();
+            }
+        );
+        /* ============================================================
+           Tabs
+        ============================================================ */
+        document
+            .querySelectorAll(
+                '.aps-tab'
+            )
+            .forEach(
+                tab => {
+                    tab.addEventListener(
+                        'click',
+                        function () {
+                            document
+                                .querySelectorAll(
+                                    '.aps-tab'
+                                )
+                                .forEach(
+                                    item =>
+                                        item.classList.remove(
+                                            'active'
+                                        )
+                                );
+                            document
+                                .querySelectorAll(
+                                    '.aps-view'
+                                )
+                                .forEach(
+                                    item =>
+                                        item.classList.remove(
+                                            'active'
+                                        )
+                                );
+                            this.classList.add(
+                                'active'
+                            );
+                            currentTab =
+                                this.dataset.tab;
+                            document
+                                .getElementById(
+                                    'apsView' +
+                                    currentTab
+                                        .charAt(0)
+                                        .toUpperCase() +
+                                    currentTab.slice(1)
+                                )
+                                .classList.add(
+                                'active'
+                            );
+                            renderCurrentView();
+                        }
+                    );
+                }
+            );
+        /* ============================================================
+           Initial
+        ============================================================ */
+buildStartMonthOptions();
+
+apsPeriod.value =
+    String(
+        defaultPeriod
+    );
+        updateFactoryOptions();
+        updateGroupOptions();
+        updateSeasonOptions();
+        updateStyleOptions();
+        buildStyleColors();
+        renderCurrentView();
+    </script>
+
+{% endblock %}

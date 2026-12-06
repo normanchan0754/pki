@@ -1,0 +1,50 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load video_tag %}
+
+{% block content %}
+    <div class="container">
+        <div class="row row-cols-1 row-cols-md-12 mb-12 text-center">
+
+            <div class="col col-sm-8">
+                           <div class="card-body">
+                <video class="video" width="640" height="480" controls autoplay="autoplay" controls="controls"
+                       controlslist="nodownload"
+                       disablePictureInPicture>
+                    <source src="{{ video.file.url }}" type="video/mp4">
+                </video>
+
+            </div>
+            </div>
+            <div class="col col-sm-4">
+                <div>
+
+                </div>
+                <div class="video-info">
+                    <div class="text-start video-title">Title: {{ video.title }}</div>
+                    <div class="text-start video-view-operation">
+                        Desc: {{ video.desc }}
+                    </div>
+                    <div>
+                        OP
+                    </div>
+                    <div class="text-wrap text-start">
+                        {{ video.memo_text | safe|linebreaksbr}}
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+{% endblock %}
+
+{% block javascript %}
+
+    <script>
+        var video_id =
+        {{ video.id }}
+    </script>
+
+{% endblock javascript %}
+
+

@@ -1,0 +1,39 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="mx-auto col-lg-12">
+        <table
+                data-toggle="table"
+                id="table"
+                data-show-export="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                {% for data in df %}
+                    <th data-field="{{ data }}">{{ data }}</th>
+                {% endfor %}
+            <tr>
+            </thead>
+            <tbody>
+            {% for id, record in df.iterrows %}
+                <tr>
+                    {% for value in record %}
+                        <td class="fs-6 text-end">{{ value }}</td>
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            $(function () {
+                $('#table').bootstrapTable({
+                    exportDataType: $(this).val(),
+                    exportTypes: ['excel', 'pdf',],
+                })
+            })
+        </script>
+    </div>
+
+
+
+{% endblock %}

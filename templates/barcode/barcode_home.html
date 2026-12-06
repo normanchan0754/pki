@@ -1,0 +1,1302 @@
+{% extends "basePRD.html" %}{% load static %}{% load pki_tag %}
+{% block content %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        /* Custom CSS */
+        .custom-card-body {
+            align-items: stretch;
+        }
+
+        .image-container {
+            height: 100%;
+            width: 120px;
+        }
+
+        .icon-image {
+            width: 240px;
+            height: 120px;
+        }
+
+        /* Barcode Cutting */
+
+        .bc-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .bc-toolbar .form-group {
+            min-width: 160px;
+        }
+
+        .bc-toolbar label {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .bc-modal-table {
+            max-height: 55vh;
+            overflow: auto;
+        }
+
+        .bc-modal-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f1f3f5;
+            white-space: nowrap;
+        }
+
+        .bc-modal-table td {
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        /* 只限制一般輸入欄位，不影響 Checkbox */
+        .bc-modal-table input:not([type="checkbox"]) {
+            min-width: 70px;
+        }
+
+        /* Checkbox 保持正常大小 */
+        #workOrderTable input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            min-width: 16px;
+            margin: 0;
+        }
+
+        .bc-modal-table input[type="number"] {
+            width: 90px;
+        }
+
+        .bc-required::after {
+            content: " *";
+            color: red;
+        }
+
+        .bc-small {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .bc-summary {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+        }
+
+        /* 查詢條件欄位寬度 */
+        .bc-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .bc-toolbar .form-group {
+            min-width: 0;
+            flex: 0 0 auto;
+        }
+
+        /* 各欄位獨立設定 */
+        #process {
+            width: 100px;
+        }
+
+        #filterDept {
+            width: 110px;
+        }
+
+        #filterJobno {
+            width: 180px;
+        }
+
+        #filterKeyword {
+            width: 200px;
+        }
+
+        #filterDateFrom,
+        #filterDateTo {
+            width: 150px;
+        }
+
+        /* 隱藏批量新增明細表第 9～13 欄 */
+        #workOrderTable th:nth-child(n+9):nth-child(-n+15),
+        #workOrderTable td:nth-child(n+9):nth-child(-n+15) {
+            display: none;
+        }
+
+        /* 隱藏對應的整個表單區塊，包括 Label */
+        #editModal .col-md-4:has(
+    #editPart,
+    #editFab,
+    #editCutting,
+    #editBundle,
+    #editBundleSn,
+    #editStart,
+    #editEnd
+) {
+            display: none;
+        }
+    </style>
+
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <a class="nav-link active" id="home-tab" data-bs-toggle="tab" href="#home" role="tab" aria-controls="home"
+               aria-selected="true">SCAN</a>
+        </li>
+        {% if process != 'KC' %}
+            <li class="nav-item" role="presentation">
+                <a class="nav-link" id="batch-create-tab" data-bs-toggle="tab" href="#batch-create" role="tab"
+                   aria-controls="batch-create" aria-selected="false">BATCH CREATE</a>
+            </li>
+        {% endif %}
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="import-tab" data-bs-toggle="tab" href="#profile" role="tab" aria-controls="profile"
+               aria-selected="false">IMPORT</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="hist-tab" data-bs-toggle="tab" href="#hist" role="tab" aria-controls="hist"
+               aria-selected="false">HIST</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="desc-tab" data-bs-toggle="tab" href="#desc" role="tab" aria-controls="desc"
+               aria-selected="false">DESC</a>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="myTabContent">
+        {#        <div class="tab-pane fade p-3" id="desc" role="tabpanel" aria-labelledby="desc-tab">#}
+        {#            <div class="card bg-light mb-4 shadow-sm">#}
+        {#                <div class="card-body custom-card-body d-flex p-4">#}
+        {#                    <div class="content-wrapper flex-grow-1 me-4">#}
+        {#                        <h5 class="card-title text-primary mb-3">操作指南 (v1.0)</h5>#}
+        {#                        <div class="mb-2">#} {#                            <p class="mb-0 text-success">#}
+        {#                                <img src="/static/img/wechat.png" alt="更新提示 ICON" height="30" width="30">#}
+        {#                                WECHAT 按住 **【SAVE】** 按鍵可以發送掃描結果文件朋友。 MINI APP: PKI SCAN TOOL#}
+        {#                            </p>#} {#                        </div>#}
+        {#                        <div class="mb-0">#} {#                            <p class="mb-0 text-primary">#}
+        {#                                <img src="/static/img/zalo.png" alt="更新提示 ICON" height="30" width="30">#}
+        {#                                ZALO 按住 **【SHARE】** 按鍵可以發送掃描結果文件到服務器和朋友。MINI APP:Norman PKI mini Scanner#}
+        {#                            </p>#} {#                        </div>#} {#                    </div>#}
+        {#                    <div class="image-container d-flex flex-row justify-content-center align-items-center h-100">#}
+        {#                        <img src="/static/img/miniscanner.jpg" alt="更新提示 ICON" height="180" width="180"#}
+        {#                             class="icon-image">#} {#                    </div>#} {#                </div>#}
+        {#            </div>#}
+        {#            <button id="generateQRPdf" class="btn btn-primary btn-lg w-100 mb-4" data-bs-toggle="modal"#}
+        {#                    data-bs-target="#qrPdfModal">#}
+        {#                <i class="fa fa-qrcode me-2"></i> 生成 QRCode#} {#            </button>#}
+        {#            <div class="text-center p-3 border rounded">#} {#                <div id="output">#}
+        {#                    <img src="" class="img-fluid rounded shadow-sm" alt="生成中的 QR Code">#}
+        {#                </div>#} {#                <p class="text-muted mt-2 mb-0">QRCode 將在此處顯示</p>#}
+        {#            </div>#} {#        </div>#}
+        <div class="tab-pane fade p-3" id="desc" role="tabpanel" aria-labelledby="desc-tab">
+            {% include "barcode\desc_pageKC.html" %}
+        </div>
+        <div class="tab-pane fade p-3" id="hist" role="tabpanel" aria-labelledby="hist-tab">
+            {% include "barcode\hist_pageKC.html" %}
+        </div>
+        <div class="tab-pane fade show active p-3" id="home" role="tabpanel" aria-labelledby="home-tab">
+            <div class="card bg-white shadow-sm mb-4 p-3">
+                <h4 class="mb-3 text-primary"><i class="fa fa-qrcode me-2"></i> SCAN PAGE</h4>
+                <div class="bc-toolbar mb-2">
+                    <div class="form-group"><label>PROCESS</label> <select id="process"
+                                                                           class="form-select form-select-sm">
+                        {% for p in processes %}
+                            <option value="{{ p }}"
+                                    {% if p == process %}selected{% endif %}>{{ p }}</option>{% endfor %}
+                    </select>
+                    </div>
+                    <div class="form-group"><label>DEPT</label> <select id="filterDept"
+                                                                        class="form-select form-select-sm">
+                        {% for dept in depts %}
+                            <option value="{{ dept.barcodeDept }}"
+                                    {% if dept.barcodeDept == barcodeDept %}selected{% endif %}>
+                                {{ dept.barcodeDept }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    </div>
+                    <div class="form-group"><label>WD NO</label> <input id="filterJobno"
+                                                                        class="form-control form-control-sm"
+                                                                        placeholder="WDXXXX-XXXXX">
+                    </div>
+                    <div class="form-group"><label>STYLE / MPO</label> <input id="filterKeyword"
+                                                                              class="form-control form-control-sm"
+                                                                              placeholder="KEY WORD">
+                    </div>
+                    <div class="form-group"><label>START</label> <input type="date" id="filterDateFrom"
+                                                                        class="form-control form-control-sm">
+                    </div>
+                    <div class="form-group"><label>END</label> <input type="date" id="filterDateTo"
+                                                                      class="form-control form-control-sm">
+                    </div>
+                    <div class="form-group">
+                        <label for="showprinted">Printed</label>
+                        <div class="d-flex align-items-center" style="height:31px; padding-left:10px;">
+                            <input type="checkbox" id="showprinted" class="form-check-input mt-0">
+                        </div>
+                    </div>
+                    <button type="button" id="btnSearch" class="btn btn-success btn-sm"><i class="bi bi-search"></i>
+                        QUERY
+                    </button>
+                    <button type="button" id="btnReset" class="btn btn-outline-secondary btn-sm"><i
+                            class="bi bi-arrow-counterclockwise"></i> CLEAR
+                    </button>
+                </div>
+                {#                <input type="hidden" id="lt" value="{{ lt|default:3 }}">#}
+                {#                <input type="hidden" id="barcodeDept" value="{{ barcodeDept|escape }}">#}
+            </div>
+            <div class="accordion-body mx-auto col-lg-12">
+                <div id="toolbar" class="d-flex justify-content-start mb-3">
+                    {#                    <button id="printpdf" class="btn btn-success me-2" disabled hidden>#}
+                    {#                        <i class="fa fa-print me-1"></i> PDF#} {#                    </button>#}
+                    <button id="genpdf" class="btn btn-success me-2" disabled>
+                        <i class="fa fa-print me-1"></i>
+                    </button>
+                    <button id="exportexcel" class="btn btn-success me-2" disabled>
+                        <i class="fa fa-print me-1"></i> EXCEL
+                    </button>
+                </div>
+                <div class="card border shadow-sm">
+                    <div class="card-body p-2">
+                        <table id="table" data-toolbar="#toolbar" data-detail-view="true"
+                               data-detail-formatter="detailFormatter" data-show-refresh="true" data-show-toggle="true"
+                               data-show-fullscreen="true" data-show-columns="true" data-show-columns-toggle-all="true"
+                               data-show-export="true" data-click-to-select="true" data-show-pagination-switch="true"
+                               data-pagination="true" data-side-pagination="client" data-id-field="id"
+                               data-page-list="[50, 100, all]" data-search="true" data-filter-control="true"
+                               class="table table-sm table-striped"></table>
+                    </div>
+                </div>
+            </div>
+            {% comment %}            <div class="d-flex align-items-center justify-content-end mt-4 p-3 bg-light rounded shadow-sm">
+                <img src='/media/qrcode.jpg' style="height:50px; width: 50px" class="rounded me-3 border">
+                <a href="{% url 'pkiapp:getdeptoptions' process %}" download="data.json"
+                   class="btn btn-outline-secondary">
+                    <i class="fa fa-download me-1"></i> 下載 SETTING FILE
+                </a>
+            </div>{% endcomment %}
+        </div>
+        <div class="tab-pane fade p-3" id="batch-create" role="tabpanel" aria-labelledby="batch-create-tab">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white"><h5 class="mb-0">NEW</h5></div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label bc-required"> DEPT </label> <select id="createDept"
+                                                                                         class="form-select">
+                            <option value="">SELECT</option>
+                            {% for dept in depts %}
+                                {% if dept.process != 'KC' %}
+                                    <option value="{{ dept.barcodeDept }}"
+                                            {% if dept.barcodeDept == barcodeDept %}selected{% endif %}>
+                                        {{ dept.barcodeDept }}
+                                    </option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label bc-required"> WD </label>
+                            <div class="input-group">
+                                <input id="createJobno" class="form-control" placeholder="KEY IN WD NO">
+                                <button class="btn btn-outline-primary" id="btnFindJob">
+                                    SEARCH
+                                </button>
+                            </div>
+                            <select id="jobSelect" class="form-select mt-2" style="display:none"> </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">SOURCE</label> <input class="form-control" value="FG" disabled>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button class="btn btn-success w-100" id="btnLoadWorkOrder">
+                                <i class="bi bi-download"></i> DOWNLOAD DATA
+                            </button>
+                        </div>
+                    </div>
+                    <!-- 批量設定 -->
+                    <div class="card border-primary mb-3 d-none">
+                        <div class="card-header bg-light">
+                            <strong> <i class="bi bi-sliders"></i> BATCH INPUT </strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-2">
+                                    <label class="form-label">DEPT</label> <input id="batchPart"
+                                                                                  class="form-control form-control-sm"
+                                                                                  placeholder="BODY">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">FAB</label> <input id="batchFab"
+                                                                                 class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">LAYER</label> <input id="batchCutting"
+                                                                                   class="form-control form-control-sm"
+                                                                                   placeholder="01">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">BUNDLE</label> <input id="batchBundleStart" type="number"
+                                                                                    min="1"
+                                                                                    class="form-control form-control-sm"
+                                                                                    value="1">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">START</label> <input id="batchSerialStart" type="number"
+                                                                                   min="1"
+                                                                                   class="form-control form-control-sm"
+                                                                                   value="1">
+                                </div>
+                                <div class="col-md-2">
+                                    <button id="btnApplyBatch" type="button" class="btn btn-primary btn-sm w-100">
+                                        <i class="bi bi-lightning-charge"></i> APPLY
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bc-summary">
+                    <span class="me-4">
+                        COUNT：
+                        <strong id="workOrderCount">0</strong>
+                    </span> <span class="me-4">
+                        SELECTED：
+                        <strong id="selectedCount">0</strong>
+                    </span> <span>
+                        SL：
+                        <strong id="selectedQty">0</strong>
+                    </span>
+                    </div>
+                    <div class="bc-modal-table">
+                        <table class="table table-bordered table-sm" id="workOrderTable">
+                            <thead>
+                            <tr>
+                                <th style="width:40px; min-width:40px; max-width:40px;
+           padding:4px; text-align:center;">
+                                    <input type="checkbox" id="checkAll">
+                                </th>
+                                <th>STYLE</th>
+                                <th>MPO</th>
+                                <th>COL</th>
+                                <th>SIZE</th>
+                                <th>GROUP</th>
+                                <th>PC</th>
+                                <th>QTY</th>
+                                <th>部位</th>
+                                <th>布種</th>
+                                <th>裁次</th>
+                                <th>扎號</th>
+                                <th>扎序號</th>
+                                <th>起始</th>
+                                <th>結束</th>
+                            </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="d-flex justify-content-end mt-3 mb-3">
+                        <button class="btn btn-primary" id="btnSaveCreate"><i class="bi bi-upload"></i> UPLOAD</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade p-3" id="profile" role="tabpanel" aria-labelledby="import-tab">
+            {% include "barcode\remote_import.html" %}
+        </div>
+    </div>
+
+    <!-- 編輯 Modal -->
+    <!-- ========================================= -->
+    <div class="modal fade" id="editModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">編輯 Barcode Cutting</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editId">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label>DEPT</label> <select id="editDept" class="form-select"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label>WD NO</label> <input id="editJobno" class="form-control" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label>STYLE</label> <input id="editStyle" class="form-control" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label>MPO</label> <input id="editMpo" class="form-control" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label>COL</label> <input id="editCol" class="form-control" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label>SIZE</label> <input id="editSize" class="form-control" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label>QTY</label> <input type="number" id="editQty" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>BV</label> <input id="editPart" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>VAI</label> <input id="editFab" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>裁次</label> <input id="editCutting" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>扎號</label> <input id="editBundle" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>扎序號</label> <input id="editBundleSn" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>起始序號</label> <input type="number" id="editStart" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label>結束序號</label> <input type="number" id="editEnd" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">
+                        取消
+                    </button>
+                    <button class="btn btn-primary" id="btnSaveEdit">
+                        儲存修改
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <script>
+        const $table = $('#table');
+        const $exportexcel = $('#exportexcel');
+        const $genpdf = $('#genpdf');
+        {#const $printpdf = $('#printpdf');#}
+        const $showprinted = $('#showprinted');
+        let isChecked = $showprinted.prop('checked');
+        let barcodeDept = '{{ barcodeDept|escapejs }}';
+        let process = '{{ process|escapejs }}';
+        // PROCESS 改變時，重新載入對應部門；保留原本 process 的伺服器流程。
+        $('#process').on('change', function () {
+            const url = new URL(window.location.href);
+            url.searchParams.set('process', $(this).val());
+            url.searchParams.delete('barcodeDept');
+            // 保留目前查詢日期
+            url.searchParams.set('date_from', $('#filterDateFrom').val());
+            url.searchParams.set('date_to', $('#filterDateTo').val());
+            url.searchParams.set('printed', $('#showprinted').prop('checked'));
+            window.location.href = url.toString();
+        });
+        function queryBarcode() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('process', $('#process').val());
+            url.searchParams.set('barcodeDept', $('#filterDept').val() || '');
+            url.searchParams.set('lt', $('#lt').val());
+            url.searchParams.set('printed', $('#showprinted').prop('checked'));
+            url.searchParams.set('jobno_text', $('#filterJobno').val());
+            url.searchParams.set('keyword', $('#filterKeyword').val());
+            url.searchParams.set('date_from', $('#filterDateFrom').val());
+            url.searchParams.set('date_to', $('#filterDateTo').val());
+            window.location.href = url.toString();
+        }
+        let selections = [];
+        function getIdSelections() {
+            return $.map($table.bootstrapTable('getSelections'), function (row) {
+                return row['id'];
+            });
+        }
+        window.detailFormatter = (index, row) => {
+            const html = [];
+            $.each(row, function (key, value) {
+                html.push(`<p><b>${key}:</b> ${value}</p>`);
+            });
+            return html.join('');
+        };
+        function operateFormatter(value, row, index) {
+            if (!row.editable) {
+                return '<span class="text-muted">已鎖定</span>';
+            }
+            return `
+        <button type="button"
+                class="btn btn-sm btn-outline-primary btn-edit"
+                title="EDIT">
+            <i class="bi bi-pencil"></i>
+        </button>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-danger btn-delete"
+                title="DELETE">
+            <i class="bi bi-trash"></i>
+        </button>
+    `;
+        }
+        function initTable() {
+            $table.bootstrapTable('destroy').bootstrapTable({
+                url: "{% url 'pkiapp:barcode_cutting_list' %}",
+                method: 'get',
+                pagination: true,
+                sidePagination: 'server',
+                pageSize: 100,
+                pageList: [50, 100, 200, 500],
+                toolbar: '#toolbar',
+                striped: true,
+                showRefresh: true,
+                showColumns: true,
+                uniqueId: 'id',
+                queryParams: function (params) {
+                    return {
+                        {#limit: params.limit,#}
+                        {#offset: params.offset,#}
+                        barcodeDept: $('#filterDept').val(),
+                        jobno_text: $('#filterJobno').val(),
+                        keyword: $('#filterKeyword').val(),
+                        date_from: $('#filterDateFrom').val(),
+                        date_to: $('#filterDateTo').val(),
+                        printed: $('#showprinted').prop('checked'),
+                        process: $('#process').val() || ''
+                    };
+                },
+                columns: [[
+                    {field: 'state', checkbox: true, visible: $('#showprinted').prop('checked')},
+                    {field: 'id', title: 'ID', visible: false},
+                    {
+                        field: 'orderno_text',
+                        title: 'FILE NO',
+                        visible: $showprinted.prop('checked'),
+                        sortable: true
+                    },
+                    {field: 'jobno_text', title: 'WD'},
+                    {field: 'process', title: 'PROC'},
+                    {field: 'barcodeDept', title: 'DEPT'},
+                    {field: 'group_text', title: 'GROUP'},
+                    {field: 'style_text', title: 'STYLE'},
+                    {field: 'mpo_text', title: 'MPO'},
+                    {field: 'col_text', title: 'COL'},
+                    {field: 'size_text', title: 'SIZE'},
+                    {
+                        field: 'poqty_int',
+                        title: 'PC',
+                        align: 'right',
+                        formatter: value => Number(value || 0).toLocaleString()
+                    },
+                    {
+                        field: 'qty_int',
+                        title: 'QTY',
+                        align: 'right',
+                        formatter: value => Number(value || 0).toLocaleString()
+                    },
+                    {field: 'part_text', title: '部位', visible: false},
+                    {field: 'fab_text', title: '布種', visible: false},
+                    {field: 'cuttingno_text', title: '裁次', visible: false},
+                    {field: 'bundleno_text', title: '扎號', visible: false},
+                    {field: 'bundlesn_text', title: '扎序號', visible: false},
+                    {field: 'user_text', title: 'USER', visible: false},
+                    {field: 'created_at', title: 'CREATE', formatter: dateFormatter},
+                    {
+                        field: 'operate',
+                        title: 'ACTION',
+                        visible: String(process || '').trim().toUpperCase() !== 'KC'
+                            && !$showprinted.prop('checked'),
+                        switchable: false,
+                        align: 'center',
+                        formatter: operateFormatter,
+                        events: {
+                            'click .btn-edit': function (e, value, row) {
+                                window.openEdit(row);
+                            },
+                            'click .btn-delete': function (e, value, row) {
+                                window.deleteRecord(row);
+                            }
+                        }
+                    }
+                ]]
+            });
+            $table.on('check.bs.table uncheck.bs.table check-all.bs.table uncheck-all.bs.table', function () {
+                const printed = $('#showprinted').prop('checked');
+                const hasSelection = $table.bootstrapTable('getSelections').length > 0;
+                $exportexcel.prop('disabled', !printed || !hasSelection);
+                selections = getIdSelections();
+            });
+            $table.on('load-success.bs.table', function (e, data) {
+                // 1. 重新獲取最新的選中狀態 (確保準確)
+                var currentIsChecked = $showprinted.prop('checked');
+                // 2. 獲取總行數
+                var options = $table.bootstrapTable('getOptions');
+                var total = options.totalRows;
+                var $displayElement = $('#genpdf');
+                // 3. 設定禁用狀態：如果是「已列印(isChecked)」，則禁用
+                $displayElement.prop('disabled', currentIsChecked);
+                // 4. 設定顯示邏輯：
+                // 如果 total > 0 且 不是「已列印」模式才顯示（或是根據你的業務需求調整）
+                if (total > 0 && !currentIsChecked) {
+                    $displayElement.text(total + " new records").show();
+                } else {
+                    $displayElement.hide();
+                }
+            });
+            $exportexcel.click(function () {
+                if (!confirm("download to excel？")) {
+                    return; // 使用者點選取消
+                }
+                const selectedData = $table.bootstrapTable('getSelections');
+                if (selectedData && selectedData.length > 0) {
+                    if (selectedData.some(row => !row.orderno_text)) {
+                        alert('此資料來源未提供 FILE NO，尚未確認 Excel 列印 ID 與原 API 相容，已停止匯出。');
+                        return;
+                    }
+                    const idsToDelete = $.map(selectedData, function (row) {
+                        return row['id'];
+                    });
+                    $.ajax({
+                        url: "{% url 'pkiapp:qrcodeKCprintxls' process barcodeDept %}",
+                        type: 'POST',
+                        contentType: 'application/json',
+                        headers: {"X-CSRFToken": "{{ csrf_token }}"},
+                        data: JSON.stringify(idsToDelete),
+                        xhrFields: {responseType: 'blob'},
+                        success: function (response) {
+                            const blob = new Blob([response], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                            const downloadUrl = window.URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = downloadUrl;
+                            a.download = 'pki_scan.xlsx';
+                            document.body.appendChild(a);
+                            a.click();
+                            window.URL.revokeObjectURL(downloadUrl);
+                            $table.bootstrapTable('refresh');
+                        }
+                    });
+                }
+            });
+            $genpdf.click(function () {
+                if (!confirm("您確定要生成並開啟 PDF 單據嗎？")) {
+                    return;
+                }
+                const formData = new FormData();
+                formData.append('barcodeDept', $('#filterDept').val());
+                formData.append('process', $('#process').val());
+                fetch("{% url 'pkiapp:qrcodeKCprintPDF' %}", {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        "X-CSRFToken": "{{ csrf_token }}"
+                    }
+                })
+                    .then(response => {
+                        if (response.ok) {
+                            alert('Success');
+                            location.reload();
+                        } else {
+                            alert("生成失敗，請稍後再試");
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert("發生錯誤");
+                    });
+            });
+        }
+        function dateFormatter(value) {
+            if (value) {
+                const date = new Date(value);
+                return date.toLocaleDateString('zh-CN');
+            }
+            return '-';
+        }
+        $(function () {
+            const params = new URLSearchParams(window.location.search);
+            function formatLocalDate(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            const today = new Date();
+            const startDate = new Date(today);
+            startDate.setDate(startDate.getDate() - 3);
+            $('#filterDateFrom').val(
+                params.get('date_from') || formatLocalDate(startDate)
+            );
+            $('#filterDateTo').val(
+                params.get('date_to') || formatLocalDate(today)
+            );
+            // 日期設定完成後才查詢
+            // 保留原本 EXCEL 初始化等其他程式
+            // 初始化 EXCEL 按鈕狀態
+            const printed = $('#showprinted').prop('checked');
+            $('#exportexcel').toggle(printed).prop('disabled', true);
+            initTable();
+        });
+        const tabContainer = document.querySelector('#myTab');
+        tabContainer.addEventListener('shown.bs.tab', function (event) {
+            const activeTabId = event.target.id;
+            if (activeTabId === 'import-tab') {
+                console.log('import-tab')
+            } else if (activeTabId === 'hist-tab') {
+                const target = document.getElementById('hist-tab');
+                if (target) {
+                    $('#btn_query_hist').click();
+                }
+                console.log('hist-tab')
+                // 執行 SCAN 特有邏輯
+            }
+        });
+    </script>
+
+    <script>
+        $(function () {
+            // 預設開始日期和結束日期為今天（使用本地日期）
+            function formatLocalDate(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            const now = new Date();
+            const today = formatLocalDate(now);
+            const startDate = new Date(now);
+            startDate.setDate(startDate.getDate() - 3);
+            const dateFrom = formatLocalDate(startDate);
+            {#$('#filterDateFrom').val(dateFrom);#}
+            {#$('#filterDateTo').val(today);#}
+            const URLS = {
+                list: "{% url 'pkiapp:barcode_cutting_list' %}",
+                depts: "{% url 'pkiapp:barcode_cutting_depts' %}",
+                jobs: "{% url 'pkiapp:barcode_cutting_jobs' %}",
+                workOrder: "{% url 'pkiapp:barcode_cutting_work_order' %}",
+                create: "{% url 'pkiapp:barcode_cutting_create' %}",
+                updateBase: "{% url 'pkiapp:barcode_cutting_update' pk=0 %}",
+                deleteBase: "{% url 'pkiapp:barcode_cutting_delete' pk=0 %}"
+            };
+            const editModal = new bootstrap.Modal(
+                document.getElementById('editModal')
+            );
+            // Modal 關閉前，移走內部按鈕的焦點
+            $('#editModal').on('hide.bs.modal', function () {
+                if (this.contains(document.activeElement)) {
+                    document.activeElement.blur();
+                }
+            });
+            let workOrderRows = [];
+            // CSRF
+            function getCookie(name) {
+                const cookies = document.cookie.split(';');
+                for (const cookie of cookies) {
+                    const c = cookie.trim();
+                    if (c.startsWith(name + '=')) {
+                        return decodeURIComponent(
+                            c.substring(name.length + 1)
+                        );
+                    }
+                }
+                return '';
+            }
+            function postJSON(url, data) {
+                return $.ajax({
+                    url: url,
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    data: JSON.stringify(data)
+                });
+            }
+            function showError(xhr) {
+                const message =
+                    xhr.responseJSON?.message ||
+                    '操作失敗，請稍後重試';
+                alert(message);
+            }
+            function escapeHtml(value) {
+                return String(value ?? '').replace(
+                    /[&<>"']/g,
+                    function (c) {
+                        return {
+                            '&': '&amp;',
+                            '<': '&lt;',
+                            '>': '&gt;',
+                            '"': '&quot;',
+                            "'": '&#39;'
+                        }[c];
+                    }
+                );
+            }
+            // ==========================================
+            // 載入部門
+            // ==========================================
+            function loadDepartments() {
+                $.getJSON(URLS.depts, function (res) {
+                    const options = res.rows.map(row => {
+                        return `<option value="${escapeHtml(row.barcodeDept)}">
+                    ${escapeHtml(row.barcodeDept)}
+                    - ${escapeHtml(row.memo_text)}
+                </option>`;
+                    }).join('');
+                    $('#filterDept').html(
+                        '<option value="">全部部門</option>' + options
+                    ).val(new URLSearchParams(window.location.search).get('barcodeDept') || $('#barcodeDept').val() || '');
+                    $('#createDept').html(
+                        '<option value="">SELECT</option>' + options
+                    );
+                    $('#editDept').html(
+                        '<option value="">SELECT</option>' + options
+                    );
+                }).fail(showError);
+            }
+            {#loadDepartments();#}
+            // ==========================================
+            // 主表
+            // ==========================================
+            function numberFormatter(value) {
+                return Number(value || 0).toLocaleString();
+            }
+            function operateFormatter(value, row) {
+                if (!row.editable) {
+                    return '<span class="text-muted">已鎖定</span>';
+                }
+                return `
+            <button class="btn btn-sm btn-outline-primary btn-edit">
+                <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger btn-delete">
+                <i class="bi bi-trash"></i>
+            </button>
+        `;
+            }
+            $('#btnSearch').on('click', function () {
+                $('#table').bootstrapTable('refresh', {pageNumber: 1});
+                // SCAN 原端點未確認支援 WD/STYLE/日期過濾，故不假裝它已同步過濾。
+            });
+            // DEPT 改變時，自動執行 QUERY
+            $('#filterDept').on('change', function () {
+                $('#btnSearch').trigger('click');
+            });
+            // PRINTED 改變時立即重新查詢
+            $('#showprinted').on('change', function () {
+                const printed = $(this).prop('checked');
+                const currentProcess = String(process || '').trim().toUpperCase();
+                $table.bootstrapTable(
+                    printed ? 'showColumn' : 'hideColumn',
+                    'state'
+                );
+                // FILE NO
+                $table.bootstrapTable(
+                    printed ? 'showColumn' : 'hideColumn',
+                    'orderno_text'
+                );
+                // ACTION
+                $table.bootstrapTable(
+                    currentProcess !== 'KC' && !printed
+                        ? 'showColumn'
+                        : 'hideColumn',
+                    'operate'
+                );
+                // EXCEL
+                $exportexcel.toggle(printed);
+                $exportexcel.prop('disabled', true);
+                // 重新查詢
+                $table.bootstrapTable('refresh', {
+                    pageNumber: 1
+                });
+            });
+            $('#btnReset').on('click', function () {
+                $('#filterDept').val('');
+                $('#filterJobno').val('');
+                $('#filterKeyword').val('');
+                {#$('#filterDateFrom').val(dateFrom);#}
+                {#$('#filterDateTo').val(today);#}
+                {#$('#showprinted').prop('checked', false);#}
+                $('#table').bootstrapTable('refresh', {
+                    pageNumber: 1
+                });
+            });
+            // ==========================================
+            // 開啟批量新增
+            // ==========================================
+            $('#batch-create-tab').on('shown.bs.tab', function () {
+                $('#createDept').val('');
+                $('#createJobno').val('');
+                $('#jobSelect').hide().empty();
+                $('#workOrderTable tbody').empty();
+                $('#checkAll').prop('checked', false);
+                workOrderRows = [];
+                updateSummary();
+                // 重置批量設定
+                $('#batchPart').val('');
+                $('#batchFab').val('');
+                $('#batchCutting').val('');
+                $('#batchBundleStart').val(1);
+                $('#batchSerialStart').val(1);
+            });
+            // ==========================================
+            // 搜尋派工單
+            // ==========================================
+            $('#btnFindJob').on('click', function () {
+                const keyword = $('#createJobno').val().trim();
+                if (!keyword) {
+                    alert('請輸入派工單號');
+                    return;
+                }
+                $.getJSON(URLS.jobs, {keyword}, function (res) {
+                    const select = $('#jobSelect');
+                    select.empty();
+                    select.append(
+                        '<option value="">SELECT WD</option>'
+                    );
+                    res.rows.forEach(row => {
+                        select.append(
+                            $('<option>')
+                                .val(row.work_order_no)
+                                .text(row.work_order_no)
+                        );
+                    });
+                    select.show();
+                    if (!res.rows.length) {
+                        alert('找不到派工單');
+                    }
+                }).fail(showError);
+            });
+            $('#jobSelect').on('change', function () {
+                $('#createJobno').val($(this).val());
+            });
+            // ==========================================
+            // 載入 work_order
+            // ==========================================
+            $('#btnLoadWorkOrder').on('click', function () {
+                const jobno = $('#createJobno').val().trim();
+                if (!$('#createDept').val()) {
+                    alert('請先選擇部門');
+                    return;
+                }
+                if (!jobno) {
+                    alert('SELECT WD');
+                    return;
+                }
+                $.getJSON(
+                    URLS.workOrder,
+                    {jobno: jobno},
+                    function (res) {
+                        workOrderRows = res.rows;
+                        renderWorkOrderRows();
+                    }
+                ).fail(showError);
+            });
+            function renderWorkOrderRows() {
+                const tbody = $('#workOrderTable tbody');
+                tbody.empty();
+                workOrderRows.forEach((row, index) => {
+                    tbody.append(`
+ <tr data-index="${index}">
+            <td style="width:40px; min-width:40px; max-width:40px;
+                       padding:4px; text-align:center;">
+                <input type="checkbox"
+                       class="form-check-input row-check">
+            </td>
+
+                    <td>${escapeHtml(row.style_text)}</td>
+                    <td>${escapeHtml(row.mpo_text)}</td>
+                    <td>${escapeHtml(row.col_text)}</td>
+                    <td>${escapeHtml(row.size_text)}</td>
+                    <td>${escapeHtml(row.group_text)}</td>
+
+                    <td class="text-end">
+                        ${numberFormatter(row.planqty_int)}
+                    </td>
+
+                    <td>
+                        <input type="number"
+                               class="form-control form-control-sm input-qty"
+                               min="0"
+                                value="0">
+                               {#value="${Number(row.planqty_int || 0)}">#}
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-part">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-fab">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-cutting">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-bundle">
+                    </td>
+
+                    <td>
+                        <input class="form-control form-control-sm input-bundlesn">
+                    </td>
+
+                    <td>
+                        <input type="number"
+                               class="form-control form-control-sm input-start"
+                               min="0"
+                               value="0">
+                    </td>
+
+                    <td>
+                        <input type="number"
+                               class="form-control form-control-sm input-end"
+                               min="0"
+                               value="0">
+                    </td>
+                </tr>
+            `);
+                });
+                $('#workOrderCount').text(workOrderRows.length);
+                $('#checkAll').prop('checked', false);
+                updateSummary();
+            }
+            // ==========================================
+            // 全選 / 數量統計
+            // ==========================================
+            // 批量新增：進入數量 INPUT 時，自動全選
+$('#workOrderTable').on('focus', 'input[type="number"]', function () {
+    this.select();
+});
+            $('#checkAll').on('change', function () {
+                $('.row-check').prop(
+                    'checked',
+                    $(this).prop('checked')
+                );
+                updateSummary();
+            });
+            $(document).on(
+                'change input',
+                '#workOrderTable .row-check, #workOrderTable .input-qty',
+                updateSummary
+            );
+            function updateSummary() {
+                let count = 0;
+                let qty = 0;
+                $('#workOrderTable tbody tr').each(function () {
+                    const tr = $(this);
+                    if (tr.find('.row-check').prop('checked')) {
+                        count++;
+                        qty += Number(
+                            tr.find('.input-qty').val() || 0
+                        );
+                    }
+                });
+                $('#selectedCount').text(count);
+                $('#selectedQty').text(qty.toLocaleString());
+            }
+            // ==========================================
+            // 批量設定：只處理勾選的明細
+            // ==========================================
+            $('#btnApplyBatch').on('click', function () {
+                const part = $('#batchPart').val().trim();
+                const fab = $('#batchFab').val().trim();
+                const cutting = $('#batchCutting').val().trim();
+                let bundleNo = Number(
+                    $('#batchBundleStart').val()
+                );
+                let serialNo = Number(
+                    $('#batchSerialStart').val()
+                );
+                if (!Number.isSafeInteger(bundleNo) || bundleNo < 1 ||
+                    !Number.isSafeInteger(serialNo) || serialNo < 1) {
+                    alert('起始扎號及起始序號必須是正整數');
+                    return;
+                }
+                const selectedRows = $(
+                    '#workOrderTable tbody tr'
+                ).filter(function () {
+                    return $(this).find('.row-check').prop('checked');
+                });
+                if (!selectedRows.length) {
+                    alert('請先勾選需要處理的明細');
+                    return;
+                }
+                // 先檢查全部數量，避免只更新一部分
+                let valid = true;
+                selectedRows.each(function () {
+                    const qty = Number(
+                        $(this).find('.input-qty').val()
+                    );
+                    if (!Number.isSafeInteger(qty) || qty <= 0) {
+                        valid = false;
+                        return false;
+                    }
+                });
+                if (!valid) {
+                    alert('所有勾選明細的數量必須是正整數');
+                    return;
+                }
+                // 批量產生
+                selectedRows.each(function () {
+                    const tr = $(this);
+                    const qty = Number(
+                        tr.find('.input-qty').val()
+                    );
+                    const start = serialNo;
+                    const end = serialNo + qty - 1;
+                    // 保留 3 位扎號：001、002、003
+                    const bundleText = String(bundleNo).padStart(3, '0');
+                    tr.find('.input-part').val(part);
+                    tr.find('.input-fab').val(fab);
+                    tr.find('.input-cutting').val(cutting);
+                    tr.find('.input-bundle').val(bundleText);
+                    tr.find('.input-bundlesn').val(bundleText);
+                    tr.find('.input-start').val(start);
+                    tr.find('.input-end').val(end);
+                    bundleNo++;
+                    serialNo = end + 1;
+                });
+                updateSummary();
+            });
+            // ==========================================
+            // 批量儲存
+            // ==========================================
+            $('#btnSaveCreate').on('click', function () {
+                const dept = $('#createDept').val();
+                const jobno = $('#createJobno').val().trim();
+                if (!dept || !jobno) {
+                    alert('SELECT DEPT & WD');
+                    return;
+                }
+                const items = [];
+                $('#workOrderTable tbody tr').each(function () {
+                    const tr = $(this);
+                    if (!tr.find('.row-check').prop('checked')) {
+                        return;
+                    }
+                    const index = Number(tr.attr('data-index'));
+                    const row = workOrderRows[index];
+// QTY 為 0 或空值，不上傳
+                    const qty = Number(tr.find('.input-qty').val()) || 0;
+                    if (qty <= 0) {
+                        return; // 跳過目前這一行
+                    }
+                    items.push({
+                        {#work_order_id: row.id,#}
+                        jobno_text: jobno,
+                        mpo_text: row.mpo_text,
+                        col_text: row.col_text,
+                        size_text: row.size_text,
+                        {#qty_int: tr.find('.input-qty').val(),#}
+                        qty_int: qty,
+                        part_text: tr.find('.input-part').val(),
+                        fab_text: tr.find('.input-fab').val(),
+                        cuttingno_text: tr.find('.input-cutting').val(),
+                        bundleno_text: tr.find('.input-bundle').val(),
+                        bundlesn_text: tr.find('.input-bundlesn').val(),
+                        bundlesnstart_int: tr.find('.input-start').val(),
+                        bundlesnend_int: tr.find('.input-end').val()
+                    });
+                });
+                if (!items.length) {
+                    alert('請至少選擇一筆 QTY 大於 0 的明細');
+                    return;
+                }
+                if (!confirm(`確定新增 ${items.length} 筆記錄？`)) {
+                    return;
+                }
+                const btn = $(this);
+                btn.prop('disabled', true);
+                postJSON(URLS.create, {
+                    barcodeDept: dept,
+                    jobno_text: jobno,
+                    items: items
+                }).done(function (res) {
+                    alert(res.message);
+                    $('#table').bootstrapTable('refresh');
+                    bootstrap.Tab.getOrCreateInstance(document.getElementById('home-tab')).show();
+                }).fail(showError)
+                    .always(function () {
+                        btn.prop('disabled', false);
+                    });
+            });
+            // ==========================================
+            // 編輯
+            // ==========================================
+            window.openEdit = function (row) {
+                $('#editId').val(row.id);
+                $('#editDept')
+                    .empty()
+                    .append(new Option(row.barcodeDept || '', row.barcodeDept || '', true, true));
+                $('#editJobno').val(row.jobno_text);
+                $('#editStyle').val(row.style_text);
+                $('#editMpo').val(row.mpo_text);
+                $('#editCol').val(row.col_text);
+                $('#editSize').val(row.size_text);
+                $('#editQty').val(row.qty_int);
+                $('#editPart').val(row.part_text);
+                $('#editFab').val(row.fab_text);
+                $('#editCutting').val(row.cuttingno_text);
+                $('#editBundle').val(row.bundleno_text);
+                $('#editBundleSn').val(row.bundlesn_text);
+                $('#editStart').val(row.bundlesnstart_int);
+                $('#editEnd').val(row.bundlesnend_int);
+                editModal.show();
+            };
+            $('#btnSaveEdit').on('click', function () {
+                const id = $('#editId').val();
+                const data = {
+                    barcodeDept: $('#editDept').val(),
+                    qty_int: $('#editQty').val(),
+                    part_text: $('#editPart').val(),
+                    fab_text: $('#editFab').val(),
+                    cuttingno_text: $('#editCutting').val(),
+                    bundleno_text: $('#editBundle').val(),
+                    bundlesn_text: $('#editBundleSn').val(),
+                    bundlesnstart_int: $('#editStart').val(),
+                    bundlesnend_int: $('#editEnd').val()
+                };
+                const btn = $(this);
+                btn.prop('disabled', true);
+                postJSON(
+                    URLS.updateBase.replace(/0\/$/, `${id}/`),
+                    data
+                ).done(function (res) {
+                    alert(res.message);
+                    editModal.hide();
+                    $('#table').bootstrapTable('refresh');
+                }).fail(showError)
+                    .always(function () {
+                        btn.prop('disabled', false);
+                    });
+            });
+            // ==========================================
+            // 刪除
+            // ==========================================
+            window.deleteRecord = function (row) {
+                if (!confirm(
+                    `確定刪除？\n` +
+                    `派工單：${row.jobno_text}\n` +
+                    `STYLE：${row.style_text}\n` +
+                    `色組：${row.col_text}\n` +
+                    `SIZE：${row.size_text}`
+                )) {
+                    return;
+                }
+                ;
+                postJSON(
+                    URLS.deleteBase.replace(/0\/$/, `${row.id}/`),
+                    {}
+                ).done(function (res) {
+                    alert(res.message);
+                    $('#table').bootstrapTable('refresh');
+                }).fail(showError);
+            }
+        });
+    </script>
+{% endblock content %}

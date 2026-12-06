@@ -1,0 +1,51 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+
+    <div>
+
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+
+        <form  method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="COPY">
+        </form>
+    </div>
+        <p class="h6">以下款式將COPY 至新的季度</p>
+        <div class="mx-auto col-lg-12">
+            <table
+                    data-toggle="table"
+                    id="table"
+                    data-filter-control="true"
+                    data-show-columns="true"
+                    data-search="true"
+                    data-search-align="left"
+                    data-show-export="true"
+                    data-pagination="true"
+                    data-page-size="30"
+                    data-page-list="[50, 100, all]"
+                    class="table table-sm table-striped">
+                <thead>
+                <tr>
+                    {% for data in df %}
+                        <th data-field="{{ data }}">{{ data }}</th>
+                    {% endfor %}
+                <tr>
+
+                </thead>
+                <tbody>
+                {% for _, record in df.iterrows %}
+                    <tr>
+                        {% for value in record %}
+                            <td class="fs-6 text-end">{{ value }}</td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+
+
+{% endblock %}

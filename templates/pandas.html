@@ -1,0 +1,108 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<div id='toolbar' class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    {% for code,name in factory_list %}
+        <a
+        class="btn btn-sm
+        {% if code == 'ALL' %}
+            btn-primary
+        {% elif code == 'PKI' %}
+            btn-dark
+        {% elif code == 'A' %}
+            btn-success
+        {% elif code == 'B' %}
+            btn-warning
+        {% elif code == 'C' %}
+            btn-danger
+        {% elif code == 'LNN_A' %}
+            btn-secondary
+        {% else %}
+            btn-outline-secondary
+        {% endif %}
+
+        {% if fac == code %}
+            border border-3 border-light
+        {% endif %}
+        "
+        href="{% url 'pkiapp:check_planprog' mon=code  fac=code  %}">
+            {{ name }}
+        </a>
+    {% endfor %}
+
+
+</div>
+    <div class="mx-auto col-lg-12">
+        <table
+                data-toggle="table"
+                id="table"
+                contenteditable="true"
+                data-toolbar="#toolbar"
+                data-filter-control="true"
+                data-export-types='["excel"]'
+                data-show-export="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                {% for data in df %}
+                    <th data-field="{{ data }}" data-filter-control="input">{{ data }}</th>
+                {% endfor %}
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for _, record in df.iterrows %}
+                <tr>
+                    {% for value in record %}
+                        <td class="fs-6 text-end">{{ value }}</td>
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            $(function () {
+                $('#table').bootstrapTable()
+
+            })
+
+        </script>
+
+    </div>
+    <div class="mx-auto col-lg-12 ">
+        <h5>明細</h5>
+    </div>
+    <div class="mx-auto col-lg-12 ">
+        <table
+                data-toggle="table"
+                id="table1"
+                data-filter-control="true"
+                data-show-export="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                {% for data in df_detail %}
+                    <th data-field="{{ data }}" data-filter-control="input">{{ data }}</th>
+                {% endfor %}
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for _, record in df_detail.iterrows %}
+                <tr>
+                    {% for value in record %}
+                        <td class="fs-6 text-end">{{ value }}</td>
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            $(function () {
+                $('#table1').bootstrapTable()
+            })
+        </script>
+    </div>
+
+{% endblock %}

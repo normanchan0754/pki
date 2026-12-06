@@ -1,0 +1,45 @@
+
+start date:5/5
+end date:5/14
+daily demand:200
+ie:70
+early day:2
+
+2XL,180x13mm,400 pcs,piority=0
+XL,180x13mm,400 pcs,piority=1
+L,170x13mm,300 pcs,piority=2
+M,170x13mm,400 pcs,piority=3
+
+
+沒有EARLY DAY的計劃
+5/5: 2XL,180x13mm,200
+5/6:2XL,180x13mm,200
+5/7:XL,180x13mm,200
+5/8:XL,180x13mm,200
+5/9:L,170x13mm,200
+5/10:L,170x13mm,100
+5/10:M,170x13mm,100
+5/12:M,170x13mm,200
+5/13:M,170x13mm,100
+
+有EARLY DAY=2的計劃
+5/2-5/5: 2XL,180x13mm,200 (跳過周日和假期）
+5/3 - 5/6:2XL,180x13mm,200 (跳過周日和假期）
+5/5 - 5/7:XL,180x13mm,200
+5/6 - 5/8:XL,180x13mm,200
+5/7 - 5/9:L,170x13mm,200
+5/8 - 5/10:L,170x13mm,100
+5/8 - 5/10:M,170x13mm,100
+5/9 - 5/12:M,170x13mm,200(跳過周日和假期）
+5/10 - 5/13:M,170x13mm,100(跳過周日和假期）
+
+
+
+
+1.增加 EARLYDAY_INT 約束：每一個SIZE確保任務在於 START DATE - EARLYDAY_INT，END DATE之間執行。
+2.增加Target Date，即原從START DATE，按DAILY QTY應該執行的日期（沒有EARLY DAY的目標日期）
+3.每個SIZE要連續
+4.要減少換模，增加換模字段
+5.確保 machine_availability 和查詢日期為工作日
+6.分配數量要充足
+7.繞過 parse_date 的影響

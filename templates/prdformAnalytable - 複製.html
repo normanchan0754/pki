@@ -1,0 +1,167 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <td>
+        <select name="halfyear" id="chooiseHY">
+            {% for k,v in halfyear %}
+                <option value='{{ v }}'>{{ k }}</option>
+            {% endfor %}
+        </select>
+    </td>
+    <td>月份
+    </td>
+    <td>
+        <div class="form-check form-check-inline">
+            <input checked class="form-check-input" type="radio" name="inlineRadioOptions" id="inlineRadio1" value="h">
+            <label class="form-check-label" for="inlineRadio1">橫排</label>
+        </div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="inlineRadioOptions" id="inlineRadio2" value="v">
+            <label class="form-check-label" for="inlineRadio2">直排</label>
+        </div>
+    </td>
+    {% for k,v in jsonlist.items %}
+        <td>
+            <button class="" href="#"
+                    onclick="changejson('{{ v }}')">{{ k }}</button>
+        </td>
+    {% endfor %}
+
+
+
+    <div class="mx-auto col-lg-12 table-responsive text-nowrap">
+        <ul class="list-unstyled">
+            <div class="row">
+                <table id="tablepolist"
+                       data-toolbar="#toolbar"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       class="table table-sm w-auto table-striped"
+{#                       data-show-footer="true"#}
+                        {#                       table-striped #}
+                       data-filter-control="true"
+                       data-show-search-clear-button="true"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+
+            </div>
+
+        </ul>
+    </div>
+
+    <script>
+    // 自定义排序方法，排序名称，排序方法（升序/降序），数据列表
+    function customSort(sortName, sortOrder, data) {
+        console.log(sortName, sortOrder, data)
+        data.sort(function (a, b) {
+            let aa = a[sortName].toString().replace(/[^\d]/g, ''); // 非数字替换成空字符串
+            let bb = b[sortName].toString().replace(/[^\d]/g, '');
+            if (sortOrder == 'desc') {
+                return aa - bb;
+            } else {
+                return bb - aa;
+            }
+        })
+
+    }
+        function isNumber(num) {
+            return /^[0-9]+.?[0-9]*$/.test(num)
+        }
+
+        function moneyDelete(num) {
+            if (num && num != undefined && num != null) {
+                let _num = num;
+                _num = _num.toString();
+                _num = _num.replace(/,/gi, '');
+                return _num
+            } else {
+                return num
+            }
+        }
+
+        function totalPriceFormatter(data) {
+            var field = this.field
+            return data.map(function (row) {
+                console.log(row)
+                return +row[field]
+            }).reduce(function (sum, i) {
+                return sum + i
+            }, 0)
+        }
+
+        function totalSort(a, b, rowA, rowB) {
+            a.replace(/[^\d]/g, ''); // 非数字替换成空字符串
+            b.replace(/[^\d]/g, '');
+            if (isNumber(a)) {
+                if (a > b) return 1;
+                if (a < b) return -1;
+
+                return 0;
+            }
+        }
+
+    </script>
+    <script type="text/javascript">
+        function changejson(data) {
+            {#choise = document.getElementById("ehalfyear");#}
+            var e = document.getElementById("chooiseHY");
+            var halfyear = e.value
+            var myRadio = $("input[name=inlineRadioOptions]");
+            var checkedValue = myRadio.filter(":checked").val();
+            myurl = "{% url 'pkiapp:json_analysis' halfyear=123 jsonstr=456 vorh=789 %}".replace(/123/, halfyear).replace(/456/, data).replace(/789/, checkedValue);
+
+            $("#tablepolist").bootstrapTable('destroy')
+
+            $("#tablepolist").bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+
+                        success: function (data) {
+                            var columns = JSON.stringify(data[0]);
+                            var columnsArray = [];
+                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                var property = (Object.keys(data[0]))[i];//id   username
+                                columnsArray.push({
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm",
+                                    "sortable": "true",
+                                    {#"sorter":totalSort,#}
+                                    "filterControl": "input",
+                                    {#"footerFormatter":totalPriceFormatter,#}
+                                });
+                            }
+                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                {#pagination: true,#}
+                                exportTypes: ['excel']
+                            })
+
+
+                        }
+                    })
+                }
+
+            });
+
+
+        }
+    </script>
+
+
+{% endblock %}
+
+
+
+
+
+
+

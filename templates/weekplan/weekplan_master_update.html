@@ -1,0 +1,399 @@
+{#artifact_id (143c0f8d-0aa4-4c80-9e54-2f1a0c888f3d).#}
+{% extends "baseWP.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+
+        label {
+            display: inline-block;
+            width: 100px;
+        }
+
+        .daily-label {
+            font-size: 10px !important;
+            margin: 0 !important;
+            width: 50px !important;
+            text-align: left !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .daily-inputs input[type="text"] {
+            width: 40px !important; /* Ensure specificity */
+        }
+
+        .daily-input-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            margin: 1px !important;
+            padding: 1px !important;
+        }
+
+        .daily-input-wrapper label {
+            font-size: 12px;
+            margin-bottom: 2px;
+        }
+
+        input, select {
+            padding: 5px;
+            width: 200px;
+            box-sizing: border-box;
+        }
+
+        .error {
+            color: red;
+        }
+
+        small {
+            color: #555;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[readonly] {
+            background-color: #f0f0f0;
+        }
+
+        .po-details-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .submit-button {
+            padding: 5px 10px;
+            font-size: 14px;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .table-responsive {
+            margin-bottom: 15px;
+        }
+
+        .table input[type="text"] {
+            width: 50px !important;
+            padding: 1px !important;
+            box-sizing: border-box;
+            border: none !important;
+            background-color: transparent !important;
+        {#background-color: inherit !important#}
+        }
+    </style>
+    <title>{{ action }} 派工單 PC</title>
+    <h1>{{ action }} 派工單 PC</h1>
+    <form method="post" id="po-master-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.work_order_no.id_for_label }}">WORKORDER:</label>
+            <input type="text"
+                   name="{{ form.work_order_no.name }}"
+                   id="{{ form.work_order_no.id_for_label }}"
+                   value="{{ form.work_order_no.value|default_if_none:'' }}"
+                   readonly>
+            {% if form.work_order_no.errors %}
+                <span class="error">{{ form.work_order_no.errors }}</span>
+            {% endif %}
+
+            <label for="{{ form.group_text.id_for_label }}">Plan Group:</label>
+            {{ form.group_text }}
+            {% if form.group_text.errors %}
+                <span class="error">{{ form.group_text.errors }}</span>
+            {% endif %}
+            <label for="{{ form.ogroup_text.id_for_label }}">Group:</label>
+            {{ form.ogroup_text }}
+            {% if form.ogroup_text.errors %}
+                <span class="error">{{ form.ogroup_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.poqty_int.id_for_label }}">Plan QTY:</label>
+            {{ form.poqty_int }}
+            {% if form.poqty_int.errors %}
+                <span class="error">{{ form.poqty_int.errors }}</span>
+            {% endif %}
+            <label for="{{ form.opoqty_int.id_for_label }}">PO QTY:</label>
+            {{ form.opoqty_int }}
+            {% if form.opoqty_int.errors %}
+                <span class="error">{{ form.opoqty_int.errors }}</span>
+            {% endif %}
+
+            <label for="{{ form.start_date.id_for_label }}">Start Date:</label>
+            {{ form.start_date }}
+            {#            <small>(e.g., 2025-06-16)</small>#}
+            {% if form.start_date.errors %}
+                <span class="error">{{ form.start_date.errors }}</span>
+            {% endif %}
+
+            <label style="display: none;" for="{{ form.daily_int.id_for_label }}">Daily QTY:</label>
+            <span style="display: none;"> {{ form.daily_int }}</span>
+            {% if form.daily_int.errors %}
+                <span class="error">{{ form.daily_int.errors }}</span>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label>Daily Target:</label>
+            <div class="daily-inputs" style="display: flex; flex-wrap: wrap; gap: 2px;">
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d1_int.id_for_label }}" class="daily-label">D1</label>
+                    {{ form.d1_int }}
+                    {% if form.d1_int.errors %}
+                        <span class="error">{{ form.d1_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper" style="display: flex; flex-direction: column;">
+                    <label for="{{ form.d2_int.id_for_label }}" class="daily-label">D2</label>
+                    {{ form.d2_int }}
+                    {% if form.d2_int.errors %}
+                        <span class="error">{{ form.d2_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d3_int.id_for_label }}" class="daily-label">D3</label>
+                    {{ form.d3_int }}
+                    {% if form.d3_int.errors %}
+                        <span class="error">{{ form.d3_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d4_int.id_for_label }}" class="daily-label">D4</label>
+                    {{ form.d4_int }}
+                    {% if form.d4_int.errors %}
+                        <span class="error">{{ form.d4_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d5_int.id_for_label }}" class="daily-label">D5</label>
+                    {{ form.d5_int }}
+                    {% if form.d5_int.errors %}
+                        <span class="error">{{ form.d5_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d6_int.id_for_label }}" class="daily-label">D6</label>
+                    {{ form.d6_int }}
+                    {% if form.d6_int.errors %}
+                        <span class="error">{{ form.d6_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d7_int.id_for_label }}" class="daily-label">D7</label>
+                    {{ form.d7_int }}
+                    {% if form.d7_int.errors %}
+                        <span class="error">{{ form.d7_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d8_int.id_for_label }}" class="daily-label">D8</label>
+                    {{ form.d8_int }}
+                    {% if form.d8_int.errors %}
+                        <span class="error">{{ form.d8_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d9_int.id_for_label }}" class="daily-label">D9</label>
+                    {{ form.d9_int }}
+                    {% if form.d9_int.errors %}
+                        <span class="error">{{ form.d9_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d10_int.id_for_label }}" class="daily-label">D10</label>
+                    {{ form.d10_int }}
+                    {% if form.d10_int.errors %}
+                        <span class="error">{{ form.d10_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d11_int.id_for_label }}" class="daily-label">D11</label>
+                    {{ form.d11_int }}
+                    {% if form.d11_int.errors %}
+                        <span class="error">{{ form.d11_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d12_int.id_for_label }}" class="daily-label">D12</label>
+                    {{ form.d12_int }}
+                    {% if form.d12_int.errors %}
+                        <span class="error">{{ form.d12_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d13_int.id_for_label }}" class="daily-label">D13</label>
+                    {{ form.d13_int }}
+                    {% if form.d13_int.errors %}
+                        <span class="error">{{ form.d13_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d14_int.id_for_label }}" class="daily-label">D14</label>
+                    {{ form.d14_int }}
+                    {% if form.d14_int.errors %}
+                        <span class="error">{{ form.d14_int.errors }}</span>
+                    {% endif %}
+                </div>
+                <div class="daily-input-wrapper">
+                    <label for="{{ form.d15_int.id_for_label }}" class="daily-label">D15</label>
+                    {{ form.d15_int }}
+                    {% if form.d15_int.errors %}
+                        <span class="error">{{ form.d15_int.errors }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="form-group" style="display: flex;gap: 20px">
+            <h5>COLOR</h5>
+            <div id="sortable-colors"
+                 style="margin-top: 10px; display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px;">
+
+                {% for col in form.colorlist_text.value|default:"010;JK3"|split:";" %}
+                    {% if col %}
+                        <div class="sortable-col"
+                             style="padding: 5px; border: 1px solid #ccc; background: #7fa1fd; cursor: move;">{{ col }}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% if form.colorlist_text.errors %}
+                {{ form.colorlist_text.errors }}
+            {% endif %}
+            <input type="hidden" id="{{ form.colorlist_text.id_for_label }}" name="{{ form.colorlist_text.name }}"
+                   value="{{ form.colorlist_text.value|default:'010;JK3' }}">
+
+            {#            <label for="{{ form.sizelist_text.id_for_label }}">Size List:</label>#}
+            {#            {{ form.sizelist_text }}#}
+            {% comment %}   改變了SIZELIST 豎改正                  <div id="sortable-sizes" style="margin-top: 10px;">{% endcomment %}
+            <h5>SIZE</h5>
+            <div id="sortable-sizes"
+                 style="margin-top: 10px; display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px;">
+
+                {% for size in form.sizelist_text.value|default:"A;B;C"|split:";" %}
+                    {% if size %}
+                        <div class="sortable-size"
+                             style="padding: 5px; border: 1px solid #ccc; background: #7fa1fd; cursor: move;">{{ size }}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% if form.sizelist_text.errors %}
+                {{ form.sizelist_text.errors }}
+            {% endif %}
+            <input type="hidden" id="{{ form.sizelist_text.id_for_label }}" name="{{ form.sizelist_text.name }}"
+                   value="{{ form.sizelist_text.value|default:'A;B;C' }}">
+        </div>
+        <div class="po-details-header" style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+            <h2 style="margin: 0;">明細 COL & SIZE </h2>
+            <button type="submit" class="submit-button">{{ action }}</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered table-hover table-sm">
+                <thead class="thead-light">
+                <tr>
+                    <th scope="col">Priority</th>
+                    <th scope="col">COL</th>
+                    <th scope="col">SIZE</th>
+                    <th scope="col">Quantity</th>
+                    <th scope="col">oQuantity</th>
+                    <th scope="col">Errors</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{ formset.management_form }}
+                {% for detail_form in formset %}
+                    <tr>
+                        <td>{{ detail_form.id }}{{ detail_form.priority_int }}</td>
+                        <td>{{ detail_form.col_text }}</td>
+                        <td>{{ detail_form.size_text }}</td>
+                        <td>{{ detail_form.qty_int }}</td>
+                        <td>{{ detail_form.oqty_int }}</td>
+                        <td>
+                            {% if detail_form.errors %}
+                                <span class="error">{{ detail_form.errors }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+
+    </form>
+    <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
+    <script src="{% static 'js/jquery-ui.min.js' %}"></script>
+    <script>
+        $(document).ready(function () {
+            // Initialize sortable
+            axis: "x", // Restrict dragging to horizontal axis
+                $("#sortable-sizes").sortable({
+                    update: function (event, ui) {
+                        // Update the hidden sizelist_text input with the new order
+                        var sizes = $("#sortable-sizes .sortable-size").map(function () {
+                            return $(this).text();
+                        }).get().join(";");
+                        $("#{{ form.sizelist_text.id_for_label }}").val(sizes);
+                    }
+                });
+            $("#sortable-colors").sortable({
+                update: function (event, ui) {
+                    // Update the hidden colorlist_text input with the new order
+                    var cols = $("#sortable-colors .sortable-col").map(function () {
+                        return $(this).text();
+                    }).get().join(";");
+                    $("#{{ form.colorlist_text.id_for_label }}").val(cols);
+                }
+            });
+        });
+    </script>
+
+    <script>
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: false,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#po-master-form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+
+        function updateButtonStates() {
+            const rows = document.querySelectorAll('.detail-row');
+            rows.forEach((row, index) => {
+                const upBtn = row.querySelector('.move-up');
+                const downBtn = row.querySelector('.move-down');
+                upBtn.disabled = index === 0;
+                downBtn.disabled = index === rows.length - 1;
+            });
+        }
+
+        {% comment %}        updateButtonStates();{% endcomment %}
+    </script>
+{% endblock content %}

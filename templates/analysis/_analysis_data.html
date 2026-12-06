@@ -1,0 +1,119 @@
+{% load core_tags_filters %}
+{% for key, value in data.items %}
+
+    {% if value.items %}
+
+        <div class="col-12">
+
+            <div class="analysis-group">
+
+                <div class="analysis-group-title">
+                    {{ key|title }}
+                </div>
+
+                <div class="row g-2">
+                    {% include "analysis/_analysis_data.html" with data=value %}
+                </div>
+
+            </div>
+
+        </div>
+
+    {% elif value|length and value.0.items %}
+
+        <div class="col-12">
+
+            <div class="analysis-group">
+
+                <div class="analysis-group-title">
+                    {{ key|title }}
+                </div>
+
+                <div class="row g-2">
+
+                    {% for item in value %}
+
+                        <div class="col-12">
+
+                            <div class="analysis-list-item">
+
+                                <div class="analysis-list-index">
+                                    {{ forloop.counter }}
+                                </div>
+
+                                <div class="row g-2 flex-grow-1">
+                                    {% include "analysis/_analysis_data.html" with data=item %}
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    {% else %}
+
+        <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+
+            <div class="analysis-result-card">
+
+                <div class="analysis-result-label">
+                    {{ key|title }}
+                </div>
+
+                <div class="analysis-result-value">
+
+                    {% if key|lower == "risk" %}
+
+                        <span class="badge
+                            {% if value == 'HIGH' %}
+                                text-bg-danger
+                            {% elif value == 'MEDIUM' %}
+                                text-bg-warning
+                            {% else %}
+                                text-bg-success
+                            {% endif %}">
+                            {{ value }}
+                        </span>
+
+                    {% elif key|lower == "status" %}
+
+                        <span class="badge text-bg-success">
+                            {{ value }}
+                        </span>
+
+                    {% elif value == True %}
+
+                        <span class="badge text-bg-success">
+                            YES
+                        </span>
+
+                    {% elif value == False %}
+
+                        <span class="badge text-bg-secondary">
+                            NO
+                        </span>
+
+                    {% else %}
+
+                        {{ value|analysis_percent:key }}
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+{% endfor %}
+
+

@@ -1,0 +1,929 @@
+{% extends "basePRD26.html" %}
+
+{% block content %}
+
+<style>
+    .analysis-page {
+        background: #f6f7f9;
+        min-height: calc(100vh - 60px);
+    }
+
+    .analysis-header {
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .analysis-title {
+        font-weight: 700;
+        letter-spacing: -0.3px;
+    }
+
+    .summary-card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        transition: all .15s ease;
+    }
+
+    .summary-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 18px rgba(0, 0, 0, .06);
+    }
+
+    .summary-number {
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .summary-label {
+        font-size: 12px;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+    }
+
+    .analysis-sidebar {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .analysis-sidebar-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        padding: 16px 18px 10px;
+    }
+
+    .category-link {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 18px;
+        color: #374151;
+        text-decoration: none;
+        font-size: 14px;
+        border-left: 3px solid transparent;
+    }
+
+    .category-link:hover {
+        background: #f8fafc;
+        color: #111827;
+    }
+
+    .category-link.active {
+        background: #f1f5f9;
+        color: #111827;
+        font-weight: 600;
+        border-left-color: #374151;
+    }
+
+    .analysis-card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        transition: all .15s ease;
+    }
+
+    .analysis-card:hover {
+        border-color: #d1d5db;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, .06);
+    }
+
+    .risk-line {
+        width: 4px;
+        border-radius: 4px;
+        align-self: stretch;
+        margin-right: 14px;
+    }
+
+    .risk-high {
+        background: #dc3545;
+    }
+
+    .risk-medium {
+        background: #f59e0b;
+    }
+
+    .risk-low {
+        background: #9ca3af;
+    }
+
+    .risk-info {
+        background: #6b7280;
+    }
+
+    .risk-icon {
+        font-size: 14px;
+    }
+
+    .analysis-title-text {
+        font-size: 16px;
+        font-weight: 650;
+        color: #111827;
+    }
+
+    .analysis-message {
+        color: #374151;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .analysis-meta {
+        font-size: 12px;
+        color: #9ca3af;
+    }
+
+    .score-box {
+        min-width: 58px;
+        text-align: center;
+    }
+
+    .score-number {
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .score-label {
+        font-size: 9px;
+        color: #9ca3af;
+        letter-spacing: 1px;
+    }
+
+    .filter-bar {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 10px;
+    }
+
+    .filter-btn {
+        border-radius: 7px !important;
+        font-size: 13px;
+        padding: 5px 12px;
+    }
+
+    .detail-label {
+        font-size: 11px;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: .6px;
+        margin-bottom: 3px;
+    }
+
+    .detail-value {
+        font-weight: 600;
+        color: #374151;
+    }
+
+    .detail-section {
+        background: #f8fafc;
+        border-radius: 8px;
+        padding: 14px;
+    }
+
+    .empty-result {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 60px 20px;
+    }
+
+    @media (max-width: 767px) {
+        .analysis-sidebar {
+            margin-bottom: 15px;
+        }
+
+        .score-box {
+            min-width: 45px;
+        }
+    }
+
+.analysis-group {
+    width: 100%;
+}
+
+.analysis-group-title {
+    font-size: .82rem;
+    font-weight: 600;
+    color: #495057;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border-left: 3px solid #6c757d;
+    background: #f8f9fa;
+    border-radius: 4px;
+    text-transform: capitalize;
+}
+
+.analysis-result-card {
+    height: 100%;
+    padding: 9px 10px;
+    border: 1px solid #e9ecef;
+    border-radius: 7px;
+    background: #fff;
+}
+
+.analysis-result-label {
+    font-size: .72rem;
+    color: #6c757d;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.analysis-result-value {
+    font-size: .92rem;
+    font-weight: 600;
+    color: #212529;
+    word-break: break-word;
+}
+
+.analysis-group {
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.analysis-group-title {
+    font-size: .82rem;
+    font-weight: 600;
+    color: #495057;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    border-left: 3px solid #6c757d;
+    background: #f8f9fa;
+    border-radius: 4px;
+}
+
+.analysis-list-item {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid #e9ecef;
+    border-radius: 7px;
+    background: #fff;
+}
+
+.analysis-list-index {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f1f3f5;
+    color: #6c757d;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+
+</style>
+
+
+<div class="analysis-page">
+
+    <!-- Header -->
+    <div class="analysis-header">
+<div class="container-fluid px-3 px-lg-4">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <div>
+                    <div class="analysis-title fs-4">
+                        智能分析中心
+                    </div>
+
+                    <div class="text-muted small mt-1">
+                        AI Analysis · {{ today|date:"Y-m-d" }}
+                    </div>
+                </div>
+
+                <div class="text-end">
+
+                    <div class="fw-semibold">
+                        {{ total_count }}
+                    </div>
+
+                    <div class="text-muted small">
+                        今日分析
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+
+    <div class="container-fluid py-4">
+
+        <!-- Summary -->
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-6 col-xl-3">
+
+                <div class="summary-card p-3">
+
+                    <div class="summary-label">
+                        Total
+                    </div>
+
+                    <div class="summary-number mt-2">
+                        {{ total_count }}
+                    </div>
+
+                    <div class="small text-muted mt-2">
+                        今日全部分析
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-6 col-xl-3">
+
+                <div class="summary-card p-3">
+
+                    <div class="summary-label">
+                        High Risk
+                    </div>
+
+                    <div class="summary-number text-danger mt-2">
+                        {{ high_count }}
+                    </div>
+
+                    <div class="small text-muted mt-2">
+                        需要優先處理
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-6 col-xl-3">
+
+                <div class="summary-card p-3">
+
+                    <div class="summary-label">
+                        Medium
+                    </div>
+
+                    <div class="summary-number text-warning mt-2">
+                        {{ medium_count }}
+                    </div>
+
+                    <div class="small text-muted mt-2">
+                        建議持續追蹤
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-6 col-xl-3">
+
+                <div class="summary-card p-3">
+
+                    <div class="summary-label">
+                        Low
+                    </div>
+
+                    <div class="summary-number text-secondary mt-2">
+                        {{ low_count }}
+                    </div>
+
+                    <div class="small text-muted mt-2">
+                        一般提醒
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="row g-4">
+
+            <!-- Sidebar -->
+
+            <div class="col-xl-2 col-lg-3">
+
+                <div class="analysis-sidebar">
+
+                    <div class="analysis-sidebar-title">
+                        分析分類
+                    </div>
+
+
+                    <a href="?category=ALL&level={{ level }}"
+                       class="category-link {% if category == 'ALL' %}active{% endif %}">
+
+                        <span>
+                            全部
+                        </span>
+
+                        <span class="badge bg-light text-dark">
+                            {{ total_count }}
+                        </span>
+
+                    </a>
+                    <a href="?category=UNPLAN&level={{ level }}"
+                       class="category-link {% if category == 'UNPLAN' %}active{% endif %}">
+
+                        <span>
+                            未排訂單
+                        </span>
+
+                    </a>
+
+                    <a href="?category=DELIVERY&level={{ level }}"
+                       class="category-link {% if category == 'DELIVERY' %}active{% endif %}">
+
+                        <span>
+                            貨期
+                        </span>
+
+                    </a>
+
+
+                    <a href="?category=PRODUCTION&level={{ level }}"
+                       class="category-link {% if category == 'PRODUCTION' %}active{% endif %}">
+
+                        <span>
+                            生產
+                        </span>
+
+                    </a>
+
+
+                    <a href="?category=EFFICIENCY&level={{ level }}"
+                       class="category-link {% if category == 'EFFICIENCY' %}active{% endif %}">
+
+                        <span>
+                            效率
+                        </span>
+
+                    </a>
+
+
+                    <a href="?category=MATERIAL&level={{ level }}"
+                       class="category-link {% if category == 'MATERIAL' %}active{% endif %}">
+
+                        <span>
+                            物料
+                        </span>
+
+                    </a>
+
+
+                    <a href="?category=PO&level={{ level }}"
+                       class="category-link {% if category == 'PO' %}active{% endif %}">
+
+                        <span>
+                            PO
+                        </span>
+
+                    </a>
+
+                </div>
+
+            </div>
+
+
+            <!-- Main -->
+
+            <div class="col-xl-10 col-lg-9">
+
+                <!-- Filter -->
+
+                <div class="filter-bar mb-3">
+
+                    <div class="d-flex flex-wrap gap-2">
+
+                        <a href="?category={{ category }}&level=ALL"
+                           class="btn filter-btn
+                           {% if level == 'ALL' %}
+                               btn-dark
+                           {% else %}
+                               btn-outline-secondary
+                           {% endif %}">
+                            全部
+                        </a>
+
+
+                        <a href="?category={{ category }}&level=HIGH"
+                           class="btn filter-btn
+                           {% if level == 'HIGH' %}
+                               btn-danger
+                           {% else %}
+                               btn-outline-danger
+                           {% endif %}">
+                            高風險
+                        </a>
+
+
+                        <a href="?category={{ category }}&level=MEDIUM"
+                           class="btn filter-btn
+                           {% if level == 'MEDIUM' %}
+                               btn-warning
+                           {% else %}
+                               btn-outline-warning
+                           {% endif %}">
+                            中風險
+                        </a>
+
+
+                        <a href="?category={{ category }}&level=LOW"
+                           class="btn filter-btn
+                           {% if level == 'LOW' %}
+                               btn-secondary
+                           {% else %}
+                               btn-outline-secondary
+                           {% endif %}">
+                            低風險
+                        </a>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Results -->
+
+                {% for result in results %}
+
+                <div class="analysis-card mb-3">
+
+                    <div class="card-body p-3">
+
+                        <div class="d-flex">
+
+                            <!-- Risk line -->
+
+                            <div class="risk-line
+                                {% if result.level == 'HIGH' %}
+                                    risk-high
+                                {% elif result.level == 'MEDIUM' %}
+                                    risk-medium
+                                {% elif result.level == 'LOW' %}
+                                    risk-low
+                                {% else %}
+                                    risk-info
+                                {% endif %}">
+                            </div>
+
+
+                            <div class="flex-grow-1">
+
+                                <!-- Header -->
+
+                                <div class="d-flex justify-content-between">
+
+                                    <div>
+
+                                        <div class="analysis-title-text">
+
+                                            {% if result.level == 'HIGH' %}
+                                                <span class="risk-icon text-danger">●</span>
+                                            {% elif result.level == 'MEDIUM' %}
+                                                <span class="risk-icon text-warning">●</span>
+                                            {% elif result.level == 'LOW' %}
+                                                <span class="risk-icon text-secondary">●</span>
+                                            {% else %}
+                                                <span class="risk-icon text-secondary">●</span>
+                                            {% endif %}
+
+                                            <span class="ms-1">
+                                                {{ result.title }}
+                                            </span>
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <div class="score-box">
+
+                                        <div class="score-number">
+                                            {{ result.score }}
+                                        </div>
+
+                                        <div class="score-label">
+                                            SCORE
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+
+                                <!-- Message -->
+
+                                <div class="analysis-message mt-2">
+                                    {{ result.message }}
+                                </div>
+
+
+                                <!-- Reason -->
+
+                                {% if result.reason %}
+
+                                <div class="small mt-2">
+
+                                    <span class="text-muted">
+                                        原因：
+                                    </span>
+
+                                    {{ result.reason }}
+
+                                </div>
+
+                                {% endif %}
+
+
+                                <!-- Bottom -->
+
+                                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+
+                                    <div class="analysis-meta">
+
+                                        {% if result.factory %}
+                                            <span class="me-3">
+                                                {{ result.factory }}
+                                            </span>
+                                        {% endif %}
+
+                                        {% if result.style %}
+                                            <span class="me-3">
+                                                {{ result.style }}
+                                            </span>
+                                        {% endif %}
+
+                                        {% if result.buy %}
+                                            <span>
+                                                {{ result.buy }}
+                                            </span>
+                                        {% endif %}
+
+                                    </div>
+
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-dark"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#analysisModal{{ result.id }}">
+
+                                        查看詳情
+
+                                        <span class="ms-1">
+                                            →
+                                        </span>
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Modal -->
+
+                <div class="modal fade"
+                     id="analysisModal{{ result.id }}"
+                     tabindex="-1">
+
+                    <div class="modal-dialog modal-lg modal-dialog-centered">
+
+                        <div class="modal-content border-0 shadow">
+
+                            <div class="modal-header">
+
+                                <div>
+
+                                    <div class="small text-muted mb-1">
+                                        {{ result.category }}
+                                    </div>
+
+                                    <h5 class="modal-title fw-bold">
+                                        {{ result.title }}
+                                    </h5>
+
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="btn-close"
+                                    data-bs-dismiss="modal">
+                                </button>
+
+                            </div>
+
+
+                            <div class="modal-body p-4">
+
+                                <!-- Conclusion -->
+
+                                <div class="mb-4">
+
+                                    <div class="detail-label">
+                                        分析結論
+                                    </div>
+
+                                    <div class="fs-5 fw-semibold">
+                                        {{ result.message }}
+                                    </div>
+
+                                </div>
+
+
+                                <!-- Reason -->
+
+                                {% if result.reason %}
+
+                                <div class="detail-section mb-3">
+
+                                    <div class="detail-label">
+                                        原因
+                                    </div>
+
+                                    <div>
+                                        {{ result.reason }}
+                                    </div>
+
+                                </div>
+
+                                {% endif %}
+
+
+                                <!-- Suggestion -->
+
+                                {% if result.suggestion %}
+
+                                <div class="detail-section mb-4">
+
+                                    <div class="detail-label">
+                                        建議
+                                    </div>
+
+                                    <div class="fw-semibold">
+                                        {{ result.suggestion }}
+                                    </div>
+
+                                </div>
+
+                                {% endif %}
+
+
+                                <!-- Meta -->
+
+                                <div class="row g-3">
+
+                                    <div class="col-md-4">
+
+                                        <div class="detail-label">
+                                            Factory
+                                        </div>
+
+                                        <div class="detail-value">
+                                            {{ result.factory|default:"-" }}
+                                        </div>
+
+                                    </div>
+
+
+                                    <div class="col-md-4">
+
+                                        <div class="detail-label">
+                                            Style
+                                        </div>
+
+                                        <div class="detail-value">
+                                            {{ result.style|default:"-" }}
+                                        </div>
+
+                                    </div>
+
+
+                                    <div class="col-md-4">
+
+                                        <div class="detail-label">
+                                            BUY
+                                        </div>
+
+                                        <div class="detail-value">
+                                            {{ result.buy|default:"-" }}
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+
+                                <!-- Data -->
+
+                                {% if result.data %}
+
+<!-- Smart Analysis Result -->
+
+
+<div class="mt-4">
+
+    <div class="detail-label mb-2 d-flex align-items-center">
+        <i class="bi bi-bar-chart-line me-2"></i>
+        Analysis Result
+    </div>
+
+    <div class="detail-section">
+
+        {% if result.data %}
+
+            <div class="row g-2">
+
+                {% include "analysis/_analysis_data.html" with data=result.data %}
+
+            </div>
+
+        {% else %}
+
+            <div class="text-muted text-center py-4">
+                <i class="bi bi-info-circle me-1"></i>
+                No analysis data available.
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+
+
+
+
+
+                                {% endif %}
+
+                            </div>
+
+
+                            <div class="modal-footer">
+
+                                <button
+                                    type="button"
+                                    class="btn btn-dark"
+                                    data-bs-dismiss="modal">
+                                    關閉
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {% empty %}
+
+                <div class="empty-result text-center">
+
+                    <div class="fs-4 mb-2">
+                        沒有分析結果
+                    </div>
+
+                    <div class="text-muted">
+                        今天沒有符合目前篩選條件的分析。
+                    </div>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

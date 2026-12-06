@@ -1,0 +1,379 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load pki_tag %}
+
+{% block content %}
+<script src="https://unpkg.com/@popperjs/core@2"></script>
+
+<style>
+    :root {
+        --primary: #0d6efd;
+        --success: #198754;
+        --light: #f8f9fa;
+        --dark: #212529;
+        --gray: #6c757d;
+    }
+    body { background-color: #f5f7fa; font-family: 'Segoe UI', sans-serif; }
+
+    .page-title {
+        background: linear-gradient(135deg, var(--primary), #0b5ed7);
+        color: white;
+        padding: 15px 25px;
+        border-radius: 12px;
+        font-size: 1.4rem;
+        font-weight: 600;
+        margin-bottom: 25px;
+        text-align: center;
+    }
+
+    .info-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        overflow: hidden;
+        margin-bottom: 20px;
+    }
+    .card-header-custom {
+        background: linear-gradient(135deg, #495057, #343a40);
+        color: white;
+        padding: 12px 20px;
+        font-weight: 600;
+        font-size: 1.1rem;
+    }
+
+    .table-sm th, .table-sm td {
+        font-size: 0.9rem;
+        padding: 8px 12px;
+    }
+    .table th {
+        background-color: #f1f3f5;
+        font-weight: 600;
+    }
+    .text-end { text-align: right; }
+
+    .style-img-detail {
+        width: 100%;
+        height: 220px;
+        object-fit: cover;
+        border-radius: 8px;
+        cursor: zoom-in;
+        transition: transform 0.3s;
+    }
+    .style-img-detail:hover {
+        transform: scale(1.05);
+    }
+
+    .video-item {
+        display: block;
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        text-decoration: none;
+        color: #333;
+        font-weight: 500;
+        transition: background 0.2s;
+    }
+    .video-item:hover {
+        background: #e9ecef;
+        text-decoration: none;
+        color: var(--primary);
+    }
+
+    .footer-total {
+        background: #e7f3ff;
+        font-weight: bold;
+        color: #0d6efd;
+    }
+
+    @media (max-width: 768px) {
+        .row-cols-md-2 > .col { flex: 0 0 100%; }
+    }
+</style>
+
+<!-- 圖片放大 Modal -->
+<div class="modal fade" id="imageModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content bg-transparent border-0">
+            <div class="text-end p-3">
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <img id="modalImage" src="" class="img-fluid rounded shadow" style="max-height: 90vh;">
+        </div>
+    </div>
+</div>
+
+<div class="container py-4">
+
+    <!-- 頁面標題 -->
+    <div class="page-title">
+        PO LIST DETAIL - {{ style.0.style_text|default:"未知款號" }} ({{ style.0.sea_text|default:"" }})
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 g-4">
+
+        <!-- 左側：主要資料區 -->
+        <div class="col col-md-8">
+
+            <!-- PO LIST 總表 -->
+            <div class="info-card">
+                <div class="card-header-custom">PO LIST 總覽</div>
+                <div class="card-body p-3">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>SEASON</th>
+                                    <th>BUY</th>
+                                    <th>BULK</th>
+                                    <th class="text-end">FOB</th>
+                                    <th class="text-end">SL</th>
+                                    <th class="text-end">PRICE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tr in base %}
+                                <tr>
+                                    <td><strong>{{ tr.sea_text }}</strong></td>
+                                    <td>{{ tr.buy_text }}</td>
+                                    <td>{{ tr.bulk_text }}</td>
+                                    <td class="text-end">{{ tr.FOB|floatformat:"0g" }}</td>
+                                    <td class="text-end">{{ tr.QTY|floatformat:"0g" }}</td>
+                                    <td class="text-end">{{ tr.price|floatformat:"0g" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot class="footer-total">
+                                <tr>
+                                    <td colspan="3"><strong>總計</strong></td>
+                                    <td class="text-end"><strong>{{ total_fob|default:"0"|floatformat:"0g" }}</strong></td>
+                                    <td class="text-end"><strong>{{ total_qty|default:"0"|floatformat:"0g" }}</strong></td>
+                                    <td class="text-end"><strong>{{ avg_price|default:"0"|floatformat:"0g" }}</strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 貨期表 -->
+            <div class="info-card">
+                <div class="card-header-custom">
+                    貨期明細
+                    {% if request.user|has_group:"DK_ADMIN" %}
+                    <a href="{% url 'admin:pki_po_outsourcing_changelist' %}" target="_blank" class="float-end text-white small">
+                        <i class="fas fa-external-link-alt"></i> 管理
+                    </a>
+                    {% endif %}
+                </div>
+                <div class="card-body p-3">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    {% if request.user|has_group:"DK_ADMIN" %}<th></th>{% endif %}
+                                    <th>BUY</th>
+                                    <th>SEASON</th>
+                                    <th>STYLE</th>
+                                    <th>FAC</th>
+                                    <th>MPO</th>
+                                    <th>CRD</th>
+                                    <th class="text-end">SL</th>
+                                    <th>布到廠期</th>
+                                    <th>上線</th>
+                                    <th>班</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tr in pocrd_qs %}
+                                <tr>
+                                    {% if request.user|has_group:"DK_ADMIN" %}
+                                    <td>
+                                        <a href="javascript:void(0)" class="text-success" title="外發回廠"
+                                           onclick="addOutsourcing('{{ tr.buy_text }}','{{ tr.style_text }}','{{ tr.mpo_text }}',{{ tr.QTY }},'{{ tr.crd_date }}','{{ tr.planfty_text }}','{{ tr.FMaterial_date }}')">
+                                            <i class="fas fa-truck"></i>
+                                        </a>
+                                    </td>
+                                    {% endif %}
+                                    <td>{{ tr.buy_text }}</td>
+                                    <td>{{ tr.sea_text }}</td>
+                                    <td>{{ tr.style_text }}</td>
+                                    <td>{{ tr.planfty_text }}</td>
+                                    <td>{{ tr.mpo_text }}</td>
+                                    <td>{{ tr.crd_date|date:"m/d/y" }}</td>
+                                    <td class="text-end">{{ tr.QTY|floatformat:"0g" }}</td>
+                                    <td>{{ tr.FMaterial_date|date:"m/d/y" }}</td>
+                                    <td>{{ tr.prod_date }}</td>
+                                    <td>{{ tr.group_text }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 同類款 -->
+            <div class="info-card">
+                <div class="card-header-custom">同類款參考</div>
+                <div class="card-body p-3">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>SIM</th>
+                                    <th>SEASON</th>
+                                    <th>XUONG</th>
+                                    <th>STYLE</th>
+                                    <th>IE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tr in simstyle %}
+                                <tr>
+                                    <td>{{ tr.Similar_text }}</td>
+                                    <td>{{ tr.season_text_id }}</td>
+                                    <td>{{ tr.factoryname_text_id }}</td>
+                                    <td><a href="{% url 'pkiapp:polist_style_detail' tr.style_text tr.season_text_id %}" class="text-primary">{{ tr.style_text }}</a></td>
+                                    <td>{{ tr.IE }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 右側：圖片 + 生產數據 -->
+        <div class="col col-md-4">
+
+            <!-- 圖片與視頻 -->
+            <div class="info-card">
+                <div class="card-header-custom">款式圖片與視頻</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            {% for tr in style %}
+                            <div class="mb-3 text-center">
+                                <small class="text-muted d-block mb-1">
+                                    <a href="{% url 'admin:pki_style_fty_change' tr.id %}" target="_blank">{{ tr.style_text }}</a>
+                                </small>
+                                <img src="/media/{{ tr.photo }}" class="style-img-detail"
+                                     data-bs-toggle="modal" data-bs-target="#imageModal"
+                                     onclick="document.getElementById('modalImage').src=this.src"
+                                     alt="{{ tr.style_text }}">
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-6">
+                            <strong class="d-block mb-2">相關視頻</strong>
+                            {% for tr in video_list %}
+                            <a href="{% url 'pkiapp:video_detail' tr.id %}" class="video-item">
+                                {{ tr.title }}
+                            </a>
+                            {% empty %}
+                            <small class="text-muted">暫無視頻</small>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 生產數據匯總 -->
+            <div class="info-card">
+                <div class="card-header-custom">生產數據匯總</div>
+                <div class="card-body p-3">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>FTY</th>
+                                    <th>CHUYEN</th>
+                                    <th class="text-end">SL</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tr in historyTTL %}
+                                <tr>
+                                    <td>{{ tr.fty_text }}</td>
+                                    <td>{{ tr.group_text }}</td>
+                                    <td class="text-end">{{ tr.QTY|floatformat:"0g" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 生產數據明細 -->
+            <div class="info-card">
+                <div class="card-header-custom">生產數據明細</div>
+                <div class="card-body p-3">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>STYLE</th>
+                                    <th>FTY</th>
+                                    <th>CHUYEN</th>
+                                    <th>DATE</th>
+                                    <th class="text-end">SL</th>
+                                    <th>MPO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tr in history %}
+                                <tr>
+                                    <td>{{ tr.style_text }}</td>
+                                    <td>{{ tr.fty_text }}</td>
+                                    <td>{{ tr.group_text }}</td>
+                                    <td>{{ tr.prod_date }}</td>
+                                    <td class="text-end">{{ tr.QTY|floatformat:"0g" }}</td>
+                                    <td>{{ tr.mpo_text }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    // 圖片放大
+    document.getElementById('imageModal').addEventListener('show.bs.modal', function (event) {
+        const img = event.relatedTarget;
+        document.getElementById('modalImage').src = img.src;
+    });
+
+    // 外發回廠功能（保留原邏輯）
+    function addOutsourcing(buy, style, mpo, qty, crd, fty, fmaterial) {
+        $.ajax({
+            url: '{% url "pkiapp:addoutsourcing" %}',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                buy_text: buy,
+                style_text: style,
+                mpo_text: mpo,
+                poqty_int: qty,
+                pocrd_date: crd,
+                ftyname_text: fty,
+                FMaterial_date: fmaterial
+            }),
+            success: function(response) {
+                alert("外發回廠添加成功：" + response.item_id);
+            },
+            error: function() {
+                alert("外發回廠添加失敗");
+            }
+        });
+    }
+</script>
+{% endblock %}

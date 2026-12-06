@@ -1,0 +1,197 @@
+優化建議
+以下是針對上述問題的具體優化建議，按優先級排序，並提供程式碼修改：
+
+1. 增強負載均衡，確保 M3 參與分配
+問題：M3 未分配任務，M2 負載過高。
+改進：
+在選擇 available_universal 時，結合 machine_load_balancer 和 hours_available，優先選擇負載低且有足夠可用時間的機器。
+若首次機器（model_first_machine）負載過高，動態轉移到其他通用機器（例如 M3）。
+程式碼修改：
+修改 machines_to_use 的選擇邏輯，考慮 hours_available：
+python
+
+复制
+if universal_machines:
+    universal_machine_cycle = cycle(universal_machines)
+    available_universal = sorted(
+        universal_machines,
+        key=lambda m: (
+            machine_load_balancer.get(m, 0),  # 負載優先
+            -machine_occupied_hours_df[
+                (machine_occupied_hours_df['Machine'] == m) &
+                (machine_occupied_hours_df['Date'] == current_date)
+            ]['Hours'].iloc[0] if (
+                (machine_occupied_hours_df['Machine'] == m) &
+                (machine_occupied_hours_df['Date'] == current_date)
+            ).any() else 0  # 可用時間倒序
+        )
+    )
+    machines_to_use.append(available_universal[0])
+    universal_machines.remove(available_universal[0])
+    machines_to_use.extend(universal_machines)
+2. 最小化模具更換次數
+問題：M2 存在換模，增加停機時間。
+改進：
+在分配時，優先選擇當前模具與目標 MODEL 相同的機器，即使負載稍高。
+若無相同模具機器，選擇負載最低的通用機器（例如 M3）。
+程式碼修改：
+在 machines_to_use 中添加模具一致性優先級：
+python
+
+复制
+machines_to_use.extend(sorted(
+    dedicated_machines,
+    key=lambda m: (
+        0 if machine_current_model[m] == model else 1,  # 模具一致優先
+        machine_load_balancer.get(m, 0)  # 負載次之
+    )
+))
+if universal_machines:
+    available_universal = sorted(
+        universal_machines,
+        key=lambda m: (
+            0 if machine_current_model[m] == model else 1,
+            machine_load_balancer.get(m, 0),
+            -machine_occupied_hours_df[
+                (machine_occupied_hours_df['Machine'] == m) &
+                (machine_occupied_hours_df['Date'] == current_date)
+            ]['Hours'].iloc[0] if (
+                (machine_occupied_hours_df['Machine'] == m) &
+                (machine_occupied_hours_df['Date'] == current_date)
+            ).any() else 0
+        )
+    )
+3. 修正 M1 分配錯誤
+問題：M1 未優先 180x13mm，可能因 Config.machines_data 或邏輯問題。
+改進：
+在分配前檢查 dedicated_machines 是否正確匹配 MODEL。
+若 dedicated_machines 為空，記錄警告並嘗試通用機器。
+程式碼修改：
+在 get_available_machines 中添加日誌：
+python
+
+复制
+def get_available_machines(model, machines_data):
+    dedicated_machines = []
+    universal_machines = []
+    for _, row in machines_data.iterrows():
+        machine = row['Machine']
+        supported_models = row['MODEL']
+        if not supported_models:
+            universal_machines.append(machine)
+        elif model in supported_models:
+            dedicated_machines.append(machine)
+    if not dedicated_machines and not universal_machines:
+        print(f"警告：MODEL {model} 無可用機器，檢查 machines_data 配置。")
+    return dedicated_machines, universal_machines
+4. 縮短工期，解決延遲
+問題：任務延遲至 2025/06/07，超 DUE DATE。
+改進：
+在分配時，優先選擇可提前完成任務的機器（考慮 hours_available 和 DAILY_HOURS）。
+若 machine_qty <= 0，嘗試下一台可用機器。
+程式碼修改：
+在分配迴圈中添加重新分配邏輯：
+python
+
+复制
+if machine_qty <= 0:
+    print(f"機器 {machine} 在 {current_date} 產能不足（machine_qty={machine_qty}），嘗試其他機器。")
+    continue
+5. 修復重複的 subtasks.append
+問題：schedule_tasks 中 subtasks.append 重複，導致潛在的 QTY 錯誤（例如 QTY=62 pcs）。
+改進：
+移除重複的 subtasks.append 塊，確保每台機器分配一次任務。
+程式碼修改：
+刪除重複的 subtasks.append 及其相關邏輯（從第 258 行開始的第二個塊）：
+python
+
+复制
+# 移除以下重複塊
+cumulative_qty[pk] += machine_qty
+days_needed = int(np.ceil(cumulative_qty[pk] / daily_demand))
+target_date = Config.po_data.loc[pk, 'START DATE'] + timedelta(days=days_needed)
+machine_hours = (machine_qty * takt) / 3600
+if mold_change:
+    machine_hours += Config.MOLD_CHANGE_HOURS
+subtasks.append({
+    'PK': task_pk,
+    'parent_id': pk,
+    'podetail_id': podetail_id,
+    'GROUP': group,
+    'STYLE': style,
+    'SIZE': size,
+    'QTY': machine_qty,
+    'Date': current_date,
+    'Assigned Machines': [machine],
+    'Task ID': task_id,
+    'DUE DATE': due_date,
+    'Hours Used': machine_hours,
+    'TAKT': takt,
+    'MODEL': model,
+    'Target Date': target_date
+})
+machine_load[machine] = machine_load.get(machine, 0) + machine_qty
+machine_current_model[machine] = model
+mask = (machine_occupied_hours_df['Machine'] == machine) & (
+            machine_occupied_hours_df['Date'] == current_date)
+machine_occupied_hours_df.loc[mask, 'Hours'] += min(machine_hours,
+                                                    Config.DAILY_HOURS - occupied_hours)
+print(
+    f"分配任務：{task_id} 到 {machine} 在 {current_date}，MODEL: {model}，SIZE: {size}，QTY: {machine_qty}")
+remaining_qty_for_day -= machine_qty
+remaining_qty_needed -= machine_qty
+if remaining_qty_for_day <= 0:
+    break
+6. 提升程式碼效率
+問題：machine_occupied_hours_df 的初始化和更新可能導致記憶體開銷。
+改進：
+使用稀疏資料結構或按需初始化 machine_occupied_hours_df。
+減少日誌輸出，僅記錄關鍵信息。
+程式碼修改：
+簡化 machine_occupied_hours_df 初始化：
+python
+
+复制
+workdays = pd.date_range(start=min_date, end=max_date, freq='D')
+workdays = [d for d in workdays if is_workday(d, Config.HOLIDAYS)]
+machine_occupied_hours_df = pd.DataFrame({
+    'Machine': [m for m in all_machines for _ in workdays],
+    'Date': workdays * len(all_machines),
+    'Hours': 0.0
+})
+machine_occupied_hours_df['Date'] = pd.to_datetime(machine_occupied_hours_df['Date'])
+7. 增加異常處理
+問題：machine_qty <= 0 未重新分配，QTY 總和可能不一致。
+改進：
+若 machine_qty <= 0，嘗試其他機器。
+在 schedule_tasks 結束時驗證 QTY 總和。
+程式碼修改：
+添加 QTY 驗證：
+python
+
+复制
+subtasks_df = pd.DataFrame(subtasks)
+if subtasks_df.empty:
+    print("錯誤：無法生成子任務。")
+    return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+
+# 驗證 QTY 總和
+for pk in Config.po_data.index:
+    expected_qty = Config.task_data[Config.task_data['parent_id'] == pk]['QTY'].sum()
+    actual_qty = subtasks_df[subtasks_df['parent_id'] == pk]['QTY'].sum()
+    if expected_qty != actual_qty:
+        print(f"錯誤：PK {pk} 的總分配量 {actual_qty} pcs 不等於預期 {expected_qty} pcs。")
+8. 支援機器維護或故障
+問題：未考慮機器不可用日期。
+改進：
+在 Config.machines_data 中添加 unavailable_dates 欄位，排除維護日期。
+程式碼修改：
+修改 Config.machines_data 和分配邏輯：
+python
+
+复制
+Config.machines_data['unavailable_dates'] = Config.machines_data.get('unavailable_dates', []).fillna('').apply(lambda x: x.split(',') if x else [])
+# 在分配前檢查
+if current_date.strftime('%Y-%m-%d') in Config.machines_data[Config.machines_data['Machine'] == machine]['unavailable_dates'].iloc[0]:
+    print(f"機器 {machine} 在 {current_date} 不可用，跳過。")
+    continue

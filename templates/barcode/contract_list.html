@@ -1,0 +1,144 @@
+{% extends "basePRD.html" %}
+{% block content %}
+    <div class="container-fluid mt-4">
+        <!-- 查詢條件區 -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fa fa-search me-2"></i>Contract Management Query</h5>
+                <div class="header-actions">
+                    <a href='{% url 'pkiapp:contract_create' %}' class="text-white text-decoration-none">
+                        <i class="fa fa-plus-circle me-1 text-warning"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="GET" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">START DATE</label>
+                        <input type="date" name="start_date" class="form-control" value="{{ start_date }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">END DATE</label>
+                        <input type="date" name="end_date" class="form-control" value="{{ end_date }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">COMPANY</label>
+                        <select name="selected_company" class="form-select">
+                            <option value="">SELECT ALL...</option>
+                            {% for co in company_list %}
+                                <option value="{{ co.company }}"
+                                        {% if selected_company == co.company %}selected{% endif %}>
+                                    {{ co.company }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            <i class="fa fa-search me-1"></i> QUERY CONTRACTS
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 合同清單區 -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 text-dark">Existing Contracts</h5>
+                <span class="badge bg-secondary">Total: {{ contracts|length }} Records</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped align-middle mb-0">
+                        <thead class="table-secondary">
+                        <tr>
+                            <th>DATE</th>
+                            <th>CONTRACT NO</th>
+                            <th>COMPANY</th>
+                            <th>Zero price</th>
+                            <th class="text-center">STATUS</th>
+                            <th class="text-center">ACTIONS</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for contract in contracts %}
+                            <tr>
+                                <td>{{ contract.create_date|date:"Y-m-d" }}</td>
+                                <td class="fw-bold">{{ contract.contract_no }}</td>
+                                <td>{{ contract.company }}</td>
+                                <td>{{ contract.zero_price_count }}</td>
+                                <td class="text-center">
+                                    {% if contract.is_finished %}
+                                        <span class="badge bg-success">CLOSED</span>
+                                    {% else %}
+                                        <span class="badge bg-primary">ACTIVE</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if not contract.is_finished %}
+                                        <!-- 修改按鈕 -->
+                                        <a href="{% url 'pkiapp:contract_edit' contract.id %}"
+                                           class="btn btn-sm btn-outline-primary me-1">
+                                            <i class="fa fa-edit"></i> EDIT
+                                        </a>
+
+                                        <!-- 新增：快速結案按鈕 -->
+                                        <button type="button" class="btn btn-sm btn-outline-success me-1"
+                                                onclick="quickManage('{{ contract.id }}', 'close', '{{ contract.contract_no }}')" hidden>
+                                            <i class="fa fa-check-circle"></i> CLOSE
+                                        </button>
+
+                                        <!-- 作廢按鈕 -->
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                onclick="quickManage('{{ contract.id }}', 'cancel', '{{ contract.contract_no }}')" hidden>
+                                            <i class="fa fa-trash"></i> VOID
+                                        </button>
+                                    {% else %}
+                                        <span class="text-muted small"><i class="fa fa-lock"></i> No Actions</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-muted">
+                                    <i class="fa fa-info-circle me-1"></i> No contracts found within this criteria.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function quickManage(id, action, no) {
+            let msg = action === 'close' ? `確定要將合同 【${no}】 結案嗎？` : `確定要作廢合同 【${no}】 嗎？`;
+            if (!confirm(msg)) return;
+
+            // 根據 action 決定調用哪個 URL
+            // 注意：close 邏輯我們可以直接重用 contract_edit 的 POST 接口
+            let url = action === 'close'
+                ? "{% url 'pkiapp:contract_edit' contract_id=0 %}".replace('0', id)
+                : "{% url 'pkiapp:contract_delete' contract_id=0 %}".replace('0', id);
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                },
+                // 如果是結案，傳送 action: 'close' 給後端
+                body: action === 'close' ? JSON.stringify({action: 'close'}) : null
+            })
+                .then(res => res.json())
+                .then(data => {
+                    alert(data.msg);
+                    if (data.status === 'success') location.reload();
+                })
+                .catch(err => console.error('Error:', err));
+        }
+    </script>
+{% endblock %}

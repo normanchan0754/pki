@@ -1,0 +1,205 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load core_tags_filters %}
+
+<div>
+    {% block content %}
+        <head>
+            <meta charset="UTF-8">
+            <title>Production Line Table Heatmap from JSONArray</title>
+            <!-- 載入 Google Charts 庫 -->
+            {#            <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>#}
+            <script type="text/javascript">
+                google.charts.load('current', {'packages': ['table']});
+                google.charts.setOnLoadCallback(fetchAndDraw);
+
+                // 從後端獲取 JSON 數組並繪製圖表
+                function fetchAndDraw() {
+                    fetch('{{ dataurl }}') // 替換為你的 API URL
+                        .then(response => response.json())
+                        .then(jsonArray => {
+                            drawTable(jsonArray);
+                        })
+                        .catch(error => {
+                            console.error('Error fetching data:', error);
+                            // 使用測試數據模擬
+                            var testData = [
+                                {
+                                    "#group_text": "A01",
+                                    "#prod_date": "2025-02-22",
+                                    "#IE_rate": "0.54",
+                                    "#working_day_idx": "14.00"
+                                },
+                                {
+                                    "#group_text": "A01",
+                                    "#prod_date": "2025-02-06",
+                                    "#IE_rate": "0.29",
+                                    "#working_day_idx": "0.00"
+                                },
+                                {
+                                    "#group_text": "A01",
+                                    "#prod_date": "2025-02-07",
+                                    "#IE_rate": "0.40",
+                                    "#working_day_idx": "1.00"
+                                }
+                                // 你可以補充完整測試數據
+                            ];
+                            drawTable(testData);
+                        });
+                }
+
+                // 繪製表格熱圖
+                function drawTable(jsonArray) {
+                    // 提取所有日期並排序
+                    var dates = [...new Set(jsonArray.map(item => item["#prod_date"]))].sort();
+                    var numDays = dates.length;
+                    // 格式化日期為 mm/dd
+                    var dateLabels = dates.map(date => {
+                        var d = new Date(date);
+                        var month = String(d.getMonth() + 1).padStart(2, '0'); // 月份從 0 開始，需 +1
+                        var day = String(d.getDate()).padStart(2, '0');
+                        return `${month}/${day}`;
+                    });
+                    // 按 #group_text 和 #ftystyle_text 組合分組數據
+                    var groupedData = {};
+                    jsonArray.forEach(item => {
+                        var line = item["#group_text"];
+                        var style = (item["#Similar_text"] || "").slice(-6).padStart(6, "#");
+                        {#var wkie = item["#WKIE"];#}
+                        {#var key = `${line}-${style}`.substr(0, 12); // 例如 "A01-03BH"#}
+                        // 生成帶顏色的 HTML 標籤
+                        var key = `<span style="font-family: monospace">${line}(<span style="color: darkblue">${style.substr(0, 12)})`;
+                        var date = item["#prod_date"];
+                        var value = parseFloat(item["#IE_rate"]) || null; // 轉為數字
+                        if (!groupedData[key]) {
+                            groupedData[key] = {};
+                        }
+                        groupedData[key][date] = value;
+                        {#groupedData[key][date] = value !== null ? value * 100 : null;#}
+                    });
+
+                    // 準備 Google Charts 數據表
+                    var data = new google.visualization.DataTable();
+                    data.addColumn('string', 'Line-Style'); // 第一列是生產線和款式組合
+                    for (var i = 0; i < numDays; i++) {
+                        data.addColumn('number', dateLabels[i]); // 使用 mm/dd 格式的日期作為標題
+                    }
+
+                    // 填充數據行
+                    var lines = Object.keys(groupedData).sort();
+                    var rows = lines.map(line => {
+                        var row = [line];
+                        dates.forEach(date => {
+                            row.push(groupedData[line][date] !== undefined ? groupedData[line][date] : null);
+                        });
+                        return row;
+                    });
+                    data.addRows(rows);
+                    // 格式化為百分比顯示
+                    var percentFormatter = new google.visualization.NumberFormat({pattern: '#.##%'}); // 保留兩位小數並加 %
+                    for (var i = 1; i < data.getNumberOfColumns(); i++) {
+                        percentFormatter.format(data, i);
+                    }
+                    // 自定義顏色格式化函數（紅 -> 白 -> 藍）
+                    var formatter = new google.visualization.ColorFormat();
+                    formatter.addGradientRange(0, 0.50, 'black', '#F8696B', '#FFFFFF'); // 紅到白
+                    formatter.addGradientRange(0.50, 1.00, 'black', '#FFFFFF', '#78C47D'); // 白到藍
+                    formatter.addGradientRange(1.00, 1.30, 'black', '#78C47D', '#0AEB08'); // 白到藍
+                    formatter.addRange(null, null, 'background-color: #D3D3D3', ''); // 缺失值為灰色
+                    for (var i = 1; i < data.getNumberOfColumns(); i++) {
+                        formatter.format(data, i);
+                    }
+
+                    // 圖表選項
+                    var options = {
+                        title: 'Production Line Heatmap',
+                        width: 1200,
+                        height: 600,
+                        allowHtml: true,
+                        cssClassNames: {
+                            tableCell: 'cell-style',
+                            headerCell: 'header-cell',
+                            tableRow: 'row-style'
+                        }
+                    };
+
+                    // 創建並繪製表格
+                    var table = new google.visualization.Table(document.getElementById('table_div'));
+                    table.draw(data, options);
+                }
+            </script>
+            <style>
+                .cell-style {
+                    text-align: left;
+                    padding: 5px 0; /* 垂直 padding 保留，水平設為 0 */
+                    border: none; /* 無邊框 */
+                    margin: 0; /* 移除外邊距 */
+                    width: 80px; /* 固定寬度，確保格子緊貼 */
+                    white-space: nowrap
+                }
+
+                .header-cell {
+                    text-align: left;
+                    padding: 5px 0;
+                    border: none;
+                    background-color: #f0f0f0;
+                    font-weight: bold;
+                    margin: 0;
+                    width: 80px; /* 標頭列稍寬 */
+                    white-space: nowrap
+                }
+
+                .row-style {
+                    margin: 0; /* 移除行間距 */
+                    padding: 0;
+                }
+
+                /* 移除表格本身的間距 */
+                #table_div table {
+                    border-collapse: collapse;
+                    border-spacing: 0;
+                }
+            </style>
+        </head>
+        <body>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+
+            {% for code,name in factory_list %}
+                <a
+                        class="btn btn-sm
+        {% if code == 'ALL' %}
+            btn-primary
+        {% elif code == 'PKI' %}
+            btn-dark
+        {% elif code == 'A' %}
+            btn-success
+        {% elif code == 'B' %}
+            btn-warning
+        {% elif code == 'C' %}
+            btn-danger
+        {% elif code == 'LNN_A' %}
+            btn-secondary
+        {% else %}
+            btn-outline-secondary
+        {% endif %}
+
+        {% if fac == code %}
+            border border-3 border-light
+        {% endif %}
+        "
+                        href="{% url 'pkiapp:cmtheatmap' code %}">
+                    {{ name }}
+                </a>
+            {% endfor %}
+
+
+        </div>
+        <!-- 圖表容器 -->
+        <div id="table_div"></div>
+        </body>
+
+    {% endblock %}
+
+
+</div>
+

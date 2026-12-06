@@ -1,0 +1,209 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <h1>PO Master List {{ type_text }} 从周计划加入</h1>
+    <div class="accordion-body mx-auto col-lg-12">
+        <div id="toolbar" class="toolbar">
+            <a href="{% url 'pkiapp:mcpo_master_create' typetext='MAY TUI' %}" class="btn btn-primary">New PO</a>
+            <button id="sendbackend" class="btn btn-primary" disabled>
+                <i class="fa fa-send"></i> 發送
+            </button>
+        </div>
+        <div>
+            {% if po_masters %}
+                <table
+                        id="table"
+                        data-toggle="table"
+                        data-toolbar="#toolbar"   {% comment %}记得要加#号{% endcomment %}
+                        data-detail-formatter="detailFormatter"
+                        data-show-refresh="true"
+                        data-show-toggle="true"
+                        data-show-fullscreen="true"
+                        data-show-columns="true"
+                        data-show-columns-toggle-all="true"
+                        data-show-export="true"
+                        data-click-to-select="true"
+                        data-show-pagination-switch="true"
+                        data-pagination="true"
+                        data-side-pagination="client"
+                        data-id-field="pk"
+                        data-page-list="[10, 25, 50, 100, all]"
+                        data-search="true"
+                        {#                        data-checkbox="true"#}
+                        class="table table-sm table-striped">
+                    <thead>
+                    <tr>
+                        <th data-checkbox="true">SELECT</th>
+                        <th data-field="type_text">MACHINE</th>
+                        <th data-field="group">Group</th>
+                        <th data-field="style">Style</th>
+                        <th data-field="start_date">Start Date</th>
+                        <th data-field="end_date">End Date</th>
+                        <th data-field="earlyday_int">Early Days</th>
+                        <th data-field="po_quantity" class="text-end">PO Quantity</th>
+                        <th data-field="daily_demand">Daily Demand</th>
+                        <th data-field="ie_seconds">IE Seconds</th>
+                        <th data-field="pk">PK</th>
+                        <th data-field="action" data-formatter="actionFormatter">ACTION</th>
+                    </tr>
+                    </thead>
+                    {% comment %}                    <tbody>
+                    {% for po in po_masters %}
+                        <tr data-id="{{ po.pk }}">
+                            <th class="fs-6"></th> <!-- 複選框由Bootstrap Table自動生成 -->
+                            <th>{{ po.type_text }}</th>
+                            <th>{{ po.group_text.name }}</th>
+                            <th>{{ po.style_text.style_text }}</th>
+                            <th>{{ po.start_date }}</th>
+                            <th>{{ po.end_date }}</th>
+                            <th>{{ po.earlyday_int }}</th>
+                            <th>{{ po.poqty_int }}</th>
+                            <th>{{ po.daily_int }}</th>
+                            <th>{{ po.ie_int }}</th>
+                            <th>{{ po.pk }}</th>
+
+                            {#                            <th>#}
+                            {#                                <a href="{% url 'pkiapp:mcpo_master_update' po.pk %}" class="text-primary">Edit</a>#}
+                            {#                                <a href="{% url 'pkiapp:mcpo_master_update' po.pk %}" class="text-danger">Delete</a>#}
+                            {#                            </th>#}
+                        </tr>
+                    {% endfor %}
+                    </tbody>{% endcomment %}
+                </table>
+            {% else %}
+                <p>No PO Master records found.</p>
+            {% endif %}
+        </div>
+
+        <!-- Bootstrap 模態框 -->
+        <div class="modal fade" id="resultModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">處理結果</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="resultMessage"></div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">確定</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var deleteMasterUrl = "{% url 'pkiapp:mcpo_master_delete' 999 %}".replace('999', '{id}');
+        const $table = $('#table');
+        const $sendbackend = $('#sendbackend');   //print button
+        const typetext = '{{ type_text }}';
+        let selections = [];
+        $(document).ready(function () {
+            // 載入A表數據
+            $.ajax({
+                url: '{% url "pkiapp:json_mcmaster" 0 %}',
+                method: 'GET',
+                success: function (data) {
+                    $('#table').bootstrapTable('load', data);
+                },
+                error: function (xhr, status, error) {
+                    alert('無法載入主表數據: ' + error);
+                }
+            });
+            // 刪除按鈕事件
+            $(document).on('click', '.delete-btn', function () {
+                var masterId = $(this).data('id');
+                if (confirm('確定要刪除此主表記錄及其所有從表數據？')) {
+                    $.ajax({
+                        url: deleteMasterUrl.replace('{id}', masterId),
+                        method: 'POST',
+                        success: function (response) {
+                            alert(response.message);
+                            $('#table').bootstrapTable('refresh');
+                            location.reload();
+                        },
+                        error: function (xhr, status, error) {
+                            alert('刪除失敗: ' + error);
+                        }
+                    });
+                }
+            });
+
+            function getIdSelections() {
+                return $.map($table.bootstrapTable('getSelections'), function (row) {
+                    console.log(row['pk'])
+                    return parseInt(row['pk'])
+                })
+            }
+
+            function initTable() {
+                $table.bootstrapTable('destroy').bootstrapTable({
+                    height: 550,
+                    locale: $('#locale').val()
+                })
+                $table.on('check.bs.table uncheck.bs.table ' +
+                    'check-all.bs.table uncheck-all.bs.table',
+                    function () {
+                        $sendbackend.prop('disabled', !$table.bootstrapTable('getSelections').length)
+                        selections = getIdSelections()
+                        console.log(selections)
+                    })
+                $sendbackend.click(function () {
+                    const selectedData = $table.bootstrapTable('getSelections'); // 获取选中的完整数据
+                    if (selectedData && selectedData.length > 0) {
+                        const idsToDelete = $.map(selectedData, function (row) {
+                            return row['pk']; // 提取选中行的 #id
+                        });
+                        console.log('idsToDelete', idsToDelete)
+                        $.ajax({
+                            url: "{% url 'pkiapp:send_mcpo_masters' %}",
+                            type: 'POST',
+                            {#contentType: 'application/json',  // 发送 JSON 数据,這個重要，不要亂加#}
+                            {#contentType: 'application/json',  // 改為 x-www-form-urlencoded#}
+                            {#contentType: 'application/x-www-form-urlencoded',#}
+                            headers: {
+                                "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                            },
+                            data: {
+                                ids: JSON.stringify(idsToDelete),
+                                typetext: typetext
+                                {#csrfmiddlewaretoken: '{{ csrf_token }}'#}
+                            },
+                            success: function (response) {
+                                console.log('数据发送成功:', response.message);
+                                alert('数据发送成功' + response.message);
+                                // 更新表格状态
+                                $table.bootstrapTable('remove', {
+                                    field: 'pk',
+                                    values: idsToDelete
+                                });
+                                $sendbackend.prop('disabled', true);
+                            },
+                            error: function (xhr, status, error) {
+                                console.error('数据发送失败:', error, xhr);
+                                alert('数据发送失败，请检查控制台错误信息。' + xhr.responseJSON.message);
+                            }
+                        });
+                    } else {
+                        alert('请先在表格中选择需要发送的数据。');
+                    }
+                });
+            }
+
+            $(function () {
+                initTable()
+                $('#locale').change(initTable)
+            })
+        })
+
+        // 格式化操作列
+        function actionFormatter(value, row) {
+            return [
+                '<a class="btn btn-primary btn-sm" href="/pkiapp/MC/mcpo_master/update/' + row.pk + '/" class="text-primary">Edit</a>', // 第二個按鈕
+                '<button class="btn btn-danger btn-sm delete-btn" data-id="' + row.pk + '">Delete</button>',
+            ].join('&nbsp;'); // 使用 &nbsp; 在兩個按鈕之間加入一個空格，讓它們不會緊貼在一起
+        }
+
+    </script>
+{% endblock content %}

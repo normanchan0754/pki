@@ -1,0 +1,201 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: inline-block;
+            width: 150px;
+        }
+
+        input, select {
+            padding: 5px;
+            width: 100px;
+            box-sizing: border-box;
+        }
+
+        .detail-section {
+            margin-top: 20px;
+            border-top: 1px solid #ccc;
+            padding-top: 10px;
+        }
+
+        .detail-row {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .error {
+            color: red;
+        }
+
+        small {
+            color: #555;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[readonly] {
+            background-color: #f0f0f0;
+        }
+
+        .move-btn {
+            padding: 5px;
+            margin: 0 5px;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .move-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .table input[type="text"] {
+            width: 100px !important;
+            padding: 1px !important;
+            box-sizing: border-box;
+            border: none !important;
+            background-color: transparent !important;
+        {#background-color: inherit !important#}
+        }
+    </style>
+    <title>{{ action }} PO Master</title>
+    <h1>{{ action }} PO Master</h1>
+    <form method="post" id="po-master-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.type_text.id_for_label }}">MACHINE:</label>
+            {{ form.type_text }}
+            {% if form.type_text.errors %}
+                <span class="error">{{ form.type_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.mcpo_master.id_for_label }}">ID:</label>
+            {{ form.mcpo_master }}
+            {% if form.mcpo_master.errors %}
+                <span class="error">{{ form.mcpo_master.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.earlyday_int.id_for_label }}">提前生產天數:</label>
+            {{ form.earlyday_int }}
+            <small>可以提前生產的天數</small>
+            {% if form.earlyday_int.errors %}
+                <span class="error">{{ form.earlyday_int.errors }}</span>
+            {% endif %}
+        </div>
+
+
+        <div class="form-group">
+            <label for="{{ form.ie_int.id_for_label }}">IE Seconds:</label>
+            {{ form.ie_int }}
+            {% if form.ie_int.errors %}
+                <span class="error">{{ form.ie_int.errors }}</span>
+            {% endif %}
+        </div>
+
+        <div class="po-details-header" style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+            <h2 style="margin: 0;">明細 COL & SIZE </h2>
+            <button type="submit" class="submit-button">{{ action }}</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered table-hover table-sm">
+                <thead class="thead-light">
+                <tr>
+                    <th scope="col">Priority</th>
+                    <th scope="col">COL</th>
+                    <th scope="col">SIZE</th>
+                    <th scope="col">MODEL</th>
+                    <th scope="col">Quantity</th>
+{#                    <th scope="col">oQuantity</th>#}
+                    <th scope="col">Errors</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{ formset.management_form }}
+                {% for detail_form in formset %}
+                    <tr>
+                        <td>{{ detail_form.id }}{{ detail_form.priority_int }}</td>
+                        <td>{{ detail_form.col_text }}</td>
+                        <td>{{ detail_form.size_text }}</td>
+                        <td>{{ detail_form.model_text }}</td>
+                        <td>{{ detail_form.qty_int }}</td>
+{#                        <td>{{ detail_form.oqty_int }}</td>#}
+                        <td>
+                            {% if detail_form.errors %}
+                                <span class="error">{{ detail_form.errors }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% comment %}       <div class="detail-section">
+            <h2>PO Details</h2>
+            {{ formset.management_form }}
+            {% for detail_form in formset %}
+                <div class="detail-row" data-detail-id="{{ detail_form.instance.id }}">
+                    {{ detail_form.id }}
+                    <label for="{{ detail_form.size_text.id_for_label }}">Size:</label>
+                    {{ detail_form.size_text }}
+                    <label for="{{ detail_form.model_text.id_for_label }}">Model:</label>
+                    {{ detail_form.model_text }}
+                    {{ detail_form.model_text_hidden }}
+                    <label for="{{ detail_form.qty_int.id_for_label }}">Quantity:</label>
+                    {{ detail_form.qty_int }}
+                    {{ detail_form.priority_int }}
+                    {% if detail_form.errors %}
+                        <span class="error">{{ detail_form.errors }}</span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        <button type="submit">{{ action }}</button>{% endcomment %}
+    </form>
+
+    <script>
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: false,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#po-master-form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+
+
+    </script>
+{% endblock content %}

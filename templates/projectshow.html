@@ -1,0 +1,452 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% block content %}
+<style>
+    /* 查詢條件 */
+    #myform .form-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #6c757d;
+        margin-bottom: 4px;
+    }
+
+    #myform .form-control,
+    #myform .form-select {
+        font-size: 12px;
+        min-height: 31px;
+        padding: 4px 8px;
+    }
+
+    #myform .btn {
+        font-size: 12px;
+        min-height: 31px;
+    }
+
+    /* GRID 外層 */
+    .table-scroll-x {
+        overflow-x: auto;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+    }
+
+    /* GRID */
+    #bootstrap-table {
+        table-layout: auto !important;
+        min-width: max-content;
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    #bootstrap-table th,
+    #bootstrap-table td {
+        font-size: 12px;
+        padding: 4px 8px;
+        vertical-align: middle !important;
+        text-align: center;
+        white-space: nowrap !important;
+    }
+
+    #bootstrap-table thead th {
+        background: #f1f4f8 !important;
+        font-weight: 600;
+        height: auto !important;
+    }
+
+    #bootstrap-table .th-inner {
+        font-size: 12px;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+    }
+
+    /* Kanban Modal */
+    #kanbanModal .modal-title {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    #kanbanModal .modal-body {
+        font-size: 12px;
+    }
+
+    #kanbanModal .form-label {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+
+    #kanbanModal .form-control,
+    #kanbanModal .form-select {
+        font-size: 12px;
+        min-height: 31px;
+    }
+
+    #kanbanModal .btn {
+        font-size: 12px;
+    }
+
+
+    /* COLUMN TITLE 自動換行 */
+#bootstrap-table thead th,
+#bootstrap-table thead th .th-inner {
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    line-height: 1.25;
+}
+
+/* 資料列維持單行 */
+#bootstrap-table tbody td {
+    white-space: nowrap !important;
+}
+</style>
+
+    <div class="container-fluid mt-4">
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-light fw-bold text-secondary">
+                <i class="fas fa-filter me-2"></i>查詢條件
+            </div>
+            <div class="card-body">
+                <form method="post" id="myform" class="row g-3 align-items-end">
+                    {% csrf_token %}
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold text-muted">Catalog</label>
+                        {{ form.catalog }}
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold text-muted">Buy</label>
+                        {{ form.buy }}
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold text-muted">FCT (Ftytext)</label>
+                        {{ form.fct }}
+                    </div>
+                    {% comment %}                    <div class="col-md-2">
+                        <label class="form-label small fw-bold text-muted">CRD 截止日期</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-calendar-alt text-secondary"></i></span>
+                            {{ form.crd }}
+                        </div>
+                    </div>{% endcomment %}
+                    <div class="col-auto">
+<button type="submit" class="btn btn-primary btn-sm px-3">
+                            <i class="fas fa-search me-1"></i> OK
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body table-responsive table-scroll-x">
+                <div id="toolbar" class="d-flex gap-2 mb-2">
+                    <button id="save" class="btn btn-success btn-sm"><i class="fas fa-save me-1"></i> SAVE</button>
+                    <button id="btnExcel"
+                            class="btn btn-success btn-sm">
+                        <i class="fas fa-file-excel"></i>
+                        EXCEL
+                    </button>
+                </div>
+
+<table id="bootstrap-table"
+       class="table table-bordered table-sm table-hover"
+                       data-toolbar="#toolbar"
+                       data-search="true"
+                       data-show-toggle="true"
+                        {#                       data-show-export="true"#}
+                       data-show-columns="true"
+{#                       data-height="600"  data-show-toggle="true"#}
+                        {#                       data-export-types='["excel"]'#}
+                       data-show-columns-toggle-all="true"
+                       data-pagination="true"
+{% comment %}                       #data-side-pagination="server"{% endcomment %}
+                       data-page-size="15"
+                       data-page-list="[15, 30, 50, 100]"
+                       data-text-wrap="true">
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="kanbanModal" tabindex="-1" aria-labelledby="kanbanModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="kanbanModalLabel">
+                        <i class="fas fa-calendar-alt me-2"></i>批量編輯看板進度日期
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                </div>
+                <div class="modal-body bg-light">
+                    <form id="modal-kanban-form" class="row g-3">
+                        <input type="hidden" id="modal-row-index">
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary px-4" id="btn-save-modal">暫存更新至表格</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var $table = $('#bootstrap-table');
+        $(document).ready(function () {
+            {#const storageKey = 'myTable_columns_v1';#}
+            const catalog = $('#id_catalog').val() || 'default';
+            const storageKey = `myTable_columns_${catalog}_v1`;
+            var rawColumns = JSON.parse('{{ columnarray|safe }}');
+            var dataUrl = "{{ dataurl }}";
+
+
+            // 1. 動態映射後端配置，生成 Bootstrap Table 的 columns 陣列
+            const colWidthMap = {
+                buy: 80,
+                fct: 150,
+                crd: 120,
+            };
+
+
+            var tableColumns = rawColumns.map(col => {
+                var bootstrapCol = {
+                    field: col.field,
+                    title: col.title,
+                    sortable: true,
+                    align: 'center',
+                    valign: 'middle',
+                    width: 40
+                };
+                if (col.width) {
+                    bootstrapCol.width = col.width;
+                } else {
+                    bootstrapCol.width = 180;   // 默认宽度
+                }
+                {#bootstrapCol.width = 400;#}
+                {% comment %}                if (colWidthMap[col.field]) {
+                                    bootstrapCol.width = colWidthMap[col.field];
+                                }
+
+
+                                if (col.formatter === "tickCross") {
+                                    bootstrapCol.checkbox = true;
+                                    bootstrapCol.width = 20;
+                                    delete bootstrapCol.field;
+                                    return bootstrapCol;
+                                }{% endcomment %}
+
+                if (col.editor === "dateEditor") {
+                    bootstrapCol.formatter = function (value, row, index) {
+                        var dateVal = value ? value : '';
+                        return `<input type="text" class="form-control form-control-sm editable-date w-100" data-field="${col.field}" data-index="${index}" value="${dateVal}">`;
+                    };
+                } else {
+                    bootstrapCol.class = "base-column-clickable";
+                }
+
+                return bootstrapCol;
+            });
+
+            // 2. 監聽初始化事件：從 localStorage 恢復列的顯示/隱藏狀態
+            // 使用 .one() 確保此恢復邏輯「只在網頁剛打開、第一次渲染表頭時」執行一次，絕對不干擾後續的手動勾選
+            $table.one('post-header.bs.table', function () {
+                const saved = localStorage.getItem(storageKey);
+                if (!saved) return;
+
+                try {
+                    const visibleFields = JSON.parse(saved);
+                    const allCols = $table.bootstrapTable('getOptions').columns[0] || [];
+
+                    allCols.forEach(col => {
+                        const field = col.field;
+                        if (!field) return; // 跳過複選框等沒有 field 的列
+
+                        const shouldShow = visibleFields.includes(field);
+                        const isVisible = $table.bootstrapTable('getVisibleColumns').some(c => c.field === field);
+
+                        if (shouldShow && !isVisible) {
+                            $table.bootstrapTable('showColumn', field);
+                        } else if (!shouldShow && isVisible) {
+                            $table.bootstrapTable('hideColumn', field);
+                        }
+                    });
+                } catch (e) {
+                    console.error("恢復列狀態失敗:", e);
+                }
+            });
+
+            // 3. 正式初始化 Bootstrap Table
+            $table.bootstrapTable({
+                url: dataUrl,
+                method: 'get',
+                columns: tableColumns,
+
+                // 將查詢條件加入 queryParams，當分頁或重新整理時會自動帶上
+                queryParams: function (params) {
+                    return {
+                        limit: params.limit,
+                        offset: params.offset,
+                        search: params.search,
+                        catalog: $('#id_catalog').val() || '',
+                        buy: $('#id_buy').val() || '',
+                        fct: $('#id_fct').val() || '',
+                        crd: $('#id_crd').val() || ''
+                    };
+                },
+
+                // 內置匯出組件配置
+                exportOptions: {
+                    fileName: 'project_kanban_export',
+                    worksheetName: 'Kanban Data',
+                    onCellHtmlData: function (cell, row, col, htmlData) {
+                        var $input = $(cell).find('input.editable-date');
+                        if ($input.length > 0) {
+                            return $input.val();
+                        }
+                        return htmlData;
+                    }
+                },
+
+                // 每次渲染完成（包含翻頁、手動顯示隱藏列），重新綁定日期選擇器
+                onPostBody: function () {
+                    initTableDatePicker();
+                    $table.bootstrapTable('resetView');
+                },
+
+                // 點擊單元格事件（彈出 Modal）
+                onClickCell: function (field, value, row, $element) {
+                    var clickedColumn = rawColumns.find(c => c.field === field);
+
+                    if (!clickedColumn || clickedColumn.editor === "dateEditor" || field === "used_bool") {
+                        return;
+                    }
+
+                    var rowIndex = $element.closest('tr').data('index');
+                    var $form = $('#modal-kanban-form').empty();
+                    $form.append(`<input type="hidden" id="modal-row-index" value="${rowIndex}">`);
+
+                    var firstBaseField = rawColumns[1] ? rawColumns[1].field : '';
+                    var rowName = row[firstBaseField] || '';
+                    $('#kanbanModalLabel').html(`<i class="fas fa-calendar-alt me-2"></i>批量編輯進度日期 <small class="text-warning">(${rowName})</small>`);
+
+                    rawColumns.forEach(col => {
+                        if (col.editor === "dateEditor") {
+                            var currentVal = row[col.field] || '';
+                            var formGroup = `
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label fw-bold text-dark">${col.title}</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-calendar-alt text-secondary"></i></span>
+                                <input type="text" class="form-control modal-datepicker" name="${col.field}" value="${currentVal}" placeholder="請選擇日期">
+                            </div>
+                        </div>`;
+                            $form.append(formGroup);
+                        }
+                    });
+
+                    $('.modal-datepicker').flatpickr({dateFormat: "Y-m-d", allowInput: true});
+                    $('#kanbanModal').modal('show');
+                }
+            });
+
+            // 4. 監聽列切換事件（當用戶在 data-show-columns 菜單勾選/取消時觸發）
+            $table.on('column-switch.bs.table', function (e, field, checked) {
+                const cols = $table.bootstrapTable('getVisibleColumns');
+                const visibleFields = cols.map(c => c.field).filter(f => f); // 過濾掉 undefined
+                localStorage.setItem(storageKey, JSON.stringify(visibleFields));
+            });
+
+            // 函數：初始化主表格中的行內日期輸入框
+            function initTableDatePicker() {
+                $('.editable-date').flatpickr({
+                    dateFormat: "Y-m-d",
+                    allowInput: true,
+                    onClose: function (selectedDates, dateStr, instance) {
+                        var $input = $(instance.element);
+                        var index = parseInt($input.data('index'));
+                        var field = $input.data('field');
+
+                        var tableData = $table.bootstrapTable('getData');
+                        if (tableData[index]) {
+                            tableData[index][field] = dateStr;
+                        }
+                    }
+                });
+            }
+
+            // Modal 暫存回寫主表格
+            $('#btn-save-modal').click(function () {
+                var index = parseInt($('#modal-row-index').val());
+                var formData = $('#modal-kanban-form').serializeArray();
+                var tableData = $table.bootstrapTable('getData');
+
+                formData.forEach(item => {
+                    if (tableData[index]) {
+                        tableData[index][item.name] = item.value;
+                    }
+                    $(`.editable-date[data-index="${index}"][data-field="${item.name}"]`).val(item.value);
+                });
+
+                $('#kanbanModal').modal('hide');
+            });
+
+            // 大儲存按鈕：上傳完整 JSON 數據
+            $("#save").click(function () {
+                var tableData = $table.bootstrapTable('getData');
+
+                $.ajax({
+                    type: "post",
+                    url: "{% url 'pkiapp:json_projectsave' %}",
+                    data: {
+                        'dataType': 'json',
+                        'json': JSON.stringify(tableData),
+                        'csrfmiddlewaretoken': '{{ csrf_token }}',
+                    },
+                    success: function () {
+                        alert("儲存成功！");
+                    },
+                    error: function () {
+                        alert("儲存失敗。");
+                    }
+                });
+            });
+        });
+        $("#btnExcel").click(function () {
+            let tableData = $table.bootstrapTable('getData');
+            let visibleCols = $table.bootstrapTable('getVisibleColumns')
+                .filter(c => c.field)
+                .map(c => ({field: c.field, title: c.title}));
+
+            let exportData = tableData.map(row => {
+                let obj = {};
+                visibleCols.forEach(c => obj[c.field] = row[c.field]);
+                return obj;
+            });
+
+            $.ajax({
+                type: "POST",
+                url: "{% url 'pkiapp:export_project_excel' %}",
+                data: {
+                    json: JSON.stringify(exportData),
+                    columns: JSON.stringify(visibleCols),
+                    csrfmiddlewaretoken: '{{ csrf_token }}'
+                },
+                xhrFields: {responseType: 'blob'},
+                success: function (data) {
+                    let a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob([data]));
+                    a.download = 'project.xlsx';
+                    a.click();
+                }
+            });
+        });
+    </script>
+ {% endblock %}

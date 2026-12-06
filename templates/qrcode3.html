@@ -1,0 +1,438 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>成品出庫單掃描</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://unpkg.com/jsqr/dist/jsQR.js"></script>
+    <style>
+        #video {
+            width: 200px;
+            height: auto;
+            object-fit: contain; /* 保持比例，居中顯示 */
+        }
+
+        #displayCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200px;
+            height: auto;
+            cursor: pointer;
+            {#border: 2px dashed red;#}
+        }
+
+        .video-container {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 200px;
+            height: auto;
+            overflow: hidden;
+            margin: 0 auto; /* 確保容器本身居中 */
+        }
+
+        tr.clickable:hover {
+            background-color: #f5f5f5;
+            cursor: pointer;
+        }
+
+        #toggleLight {
+            padding: 2px 8px;
+            font-size: 1rem;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+<div class="container my-4">
+    <p id="qrCount" class="text-center mb-4">已掃描 QR 碼數量: 0</p>
+    <div class="text-center mb-4">
+        <button id="toggleLight" class="btn btn-secondary mx-1" disabled title="切換閃光燈">
+            <i class="bi bi-lightning"></i>
+        </button>
+        <button id="toggleButton" class="btn btn-primary mx-1">開始</button>
+        <button id="resetButton" class="btn btn-warning mx-1">重置</button>
+        <button id="sendToBackend" class="btn btn-success mx-1">傳送</button>
+        <button id="saveToFile" class="btn btn-info mx-1">文件</button>
+    </div>
+    <div class="row justify-content-center">
+        <div class="video-container">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="displayCanvas"></canvas>
+        </div>
+    </div>
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <table class="table table-bordered text-center mt-4">
+                <thead>
+                <tr>
+                    <th scope="col">序號</th>
+                    <th scope="col">STYLE</th>
+                    <th scope="col">MPO</th>
+                    <th scope="col">SIZE</th>
+                    <th scope="col">QTY</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="qrTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <audio id="scanSound" preload="auto">
+        <source src="{% static 'audio/BEEP.wav' %}" type="audio/mpeg">
+        您的瀏覽器不支持音頻播放。
+    </audio>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const video = document.getElementById('video');
+    const displayCanvas = document.getElementById('displayCanvas');
+    const ctx = displayCanvas.getContext('2d', { willReadFrequently: true });
+    const qrTableBody = document.getElementById('qrTableBody');
+    const qrCount = document.getElementById('qrCount');
+    const toggleButton = document.getElementById('toggleButton');
+    const sendButton = document.getElementById('sendToBackend');
+    const resetButton = document.getElementById('resetButton');
+    const saveToFileButton = document.getElementById('saveToFile');
+    const toggleLightButton = document.getElementById('toggleLight');
+    const scanSound = document.getElementById('scanSound');
+    let qrCodes = [];
+    let stream = null;
+    let scanning = false;
+    let lightOn = false;
+    let zoomLevel = 1;
+    let lastScanTime = 0;
+    const scanInterval = 500;
+
+    sendButton.disabled = true;
+    saveToFileButton.disabled = true;
+
+    function toggleCamera() {
+        if (!scanning) {
+            startCamera();
+        } else {
+            stopCamera();
+        }
+    }
+
+    function startCamera() {
+        console.log("開始啟動攝像頭...");
+        scanning = true;
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+        video.srcObject = null;
+        console.log(video.videoWidth, video.videoHeight)
+        navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}})
+            .then(mediaStream => {
+                console.log("攝像頭流獲取成功");
+                stream = mediaStream;
+                video.srcObject = stream;
+
+                video.play()
+                    .then(() => {
+                        console.log("視頻播放成功，開始掃描");
+                        scanning = true;
+                        toggleButton.textContent = '停止';
+                        toggleButton.classList.remove('btn-primary');
+                        toggleButton.classList.add('btn-danger');
+                        toggleLightButton.style.display = 'inline-block';
+                        toggleLightButton.disabled = false;
+                        sendButton.disabled = true;
+                        saveToFileButton.disabled = true;
+                        // 設置canvas尺寸與video顯示尺寸一致
+                        const videoAspect = video.videoHeight / video.videoWidth;
+                        displayCanvas.width = 200; // 固定寬度
+                        displayCanvas.height = 200 * videoAspect; // 根據視頻比例計算高度
+                        displayCanvas.style.height = `${displayCanvas.height}px`;
+                        displayCanvas.style.display = 'block';
+                        requestAnimationFrame(scanFrame);
+                    })
+                    .catch(err => console.error("播放失敗: ", err));
+            })
+            .catch(err => {
+                console.error("攝像頭訪問失敗: ", err);
+                alert("無法訪問攝像頭: " + err);
+            });
+    }
+
+    function stopCamera() {
+        console.log("停止攝像頭...");
+        scanning = false;
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+        video.srcObject = null;
+        displayCanvas.style.display = 'none';
+        toggleButton.textContent = '開始';
+        toggleButton.classList.remove('btn-danger');
+        toggleButton.classList.add('btn-primary');
+        toggleLightButton.style.display = 'none';
+        toggleLightButton.disabled = true;
+        lightOn = false;
+        toggleLightButton.querySelector('i').classList.remove('bi-lightning-fill');
+        toggleLightButton.querySelector('i').classList.add('bi-lightning');
+        sendButton.disabled = false;
+        saveToFileButton.disabled = false;
+        zoomLevel = 1;
+        video.style.transform = 'scale(1)';
+        video.style.transformOrigin = 'center center';
+    }
+
+    function scanFrame(timestamp) {
+        if (!scanning || !video.videoWidth) {
+            if (scanning) requestAnimationFrame(scanFrame);
+            return;
+        }
+
+        // 清空畫布
+        ctx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
+
+        // 根據zoomLevel計算來源區域
+        let srcWidth, srcHeight, srcX, srcY;
+        if (zoomLevel === 1) {
+            srcWidth = video.videoWidth;
+            srcHeight = video.videoHeight;
+            srcX = 0;
+            srcY = 0;
+        } else {
+            srcWidth = video.videoWidth / zoomLevel;
+            srcHeight = video.videoHeight / zoomLevel;
+            srcX = (video.videoWidth - srcWidth) / 2;
+            srcY = (video.videoHeight - srcHeight) / 2;
+
+            // 調整來源區域以匹配canvas比例
+            const canvasAspect = displayCanvas.height / displayCanvas.width;
+            const cropAspect = srcHeight / srcWidth;
+            if (canvasAspect > cropAspect) {
+                srcHeight = srcWidth * canvasAspect;
+                srcY = (video.videoHeight - srcHeight) / 2;
+            } else {
+                srcWidth = srcHeight / canvasAspect;
+                srcX = (video.videoWidth - srcWidth) / 2;
+            }
+        }
+
+        // 繪製到canvas（僅用於掃描）
+        ctx.drawImage(
+            video,
+            srcX, srcY, srcWidth, srcHeight,
+            0, 0, displayCanvas.width, displayCanvas.height
+        );
+
+        // 控制掃描頻率
+        if (timestamp - lastScanTime >= scanInterval) {
+            const imageData = ctx.getImageData(0, 0, displayCanvas.width, displayCanvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+            if (code) {
+                const qrData = code.data;
+                if (qrData.includes('#') && !qrCodes.includes(qrData)) {
+                    playScanSound();
+                    qrCodes.push(qrData);
+                    updateTable();
+                }
+            }
+            lastScanTime = timestamp;
+        }
+
+        requestAnimationFrame(scanFrame);
+    }
+
+    displayCanvas.addEventListener('click', () => {
+        if (!scanning) return;
+        if (zoomLevel === 1) {
+            zoomLevel = 2;
+            console.log("從中心放大到2倍");
+            video.style.transform = 'scale(2)';
+            video.style.transformOrigin = 'center center';
+        } else if (zoomLevel === 2) {
+            zoomLevel = 3;
+            console.log("從中心放大到3倍");
+            video.style.transform = 'scale(3)';
+            video.style.transformOrigin = 'center center';
+        } else {
+            zoomLevel = 1;
+            console.log("恢復1倍");
+            video.style.transform = 'scale(1)';
+            video.style.transformOrigin = 'center center';
+        }
+    });
+
+    function playScanSound() {
+        scanSound.currentTime = 0;
+        scanSound.play().catch(err => console.error("音效播放失敗: ", err));
+    }
+
+    function resetScan() {
+        stopCamera();
+        qrCodes = [];
+        updateTable();
+    }
+
+    function saveToFile() {
+        if (qrCodes.length === 0) {
+            alert('錯誤: 沒有掃描到任何 QR 碼可儲存');
+            return;
+        }
+
+        let csvContent = '序號,STYLE,MPO,PO,CPO,COL,SIZE,QTY,DEST,PO QTY,CT.,CT TTL,PL\n';
+        qrCodes.forEach((qr, index) => {
+            const parts = qr.replace(/\//g, '#').split('#');
+            const row = [
+                index + 1,
+                `"${parts[1] || ''}"`,
+                `"${parts[2] || ''}"`,
+                `"${parts[3] || ''}"`,
+                `"${parts[4] || ''}"`,
+                `"${parts[5] || ''}"`,
+                `"${parts[6] || ''}"`,
+                `"${parts[7] || ''}"`,
+                `"${parts[8] || ''}"`,
+                `"${parts[10] || ''}"`,
+                `"${parts[11] || ''}"`,
+                `"${parts[12] || ''}"`,
+                `"${parts[13] || ''}"`
+            ].join(',');
+            csvContent += row + '\n';
+        });
+
+        const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        const now = new Date();
+        const timestamp = now.toISOString().replace(/T/, '_').replace(/:/g, '-').split('.')[0];
+        link.download = `QR_Scan_Results_${timestamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    toggleButton.addEventListener('click', toggleCamera);
+    resetButton.addEventListener('click', resetScan);
+    saveToFileButton.addEventListener('click', saveToFile);
+    toggleLightButton.addEventListener('click', toggleLight);
+
+    function updateTable() {
+        qrTableBody.innerHTML = '';
+        qrCodes.forEach((qr, index) => {
+            const row = document.createElement('tr');
+            row.classList.add('clickable');
+            const tempparts = qr.replace(/\//g, '#');
+            const parts = tempparts.startsWith('#') ? tempparts.substring(1).split('#') : tempparts.split('#');
+
+            row.innerHTML = `
+                <td>${index + 1}</td>
+                <td>${parts[0] || ''}</td>
+                <td>${parts[1] || ''}</td>
+                <td>${parts[4] || ''}</td>
+                <td>${parts[5] || ''}</td>
+                <td><button class="btn btn-sm btn-danger" onclick="deleteRow(${index}); event.stopPropagation();">刪除</button></td>
+            `;
+            row.addEventListener('click', () => {
+                const confirmed = confirm(`完整 QR Code: ${qr}`);
+                if (confirmed) {
+                    stopCamera();
+                    startCamera();
+                }
+            });
+            qrTableBody.appendChild(row);
+        });
+        qrCount.textContent = '已掃描 QR 碼數量: ' + qrCodes.length;
+        sendButton.disabled = qrCodes.length === 0 || scanning;
+        saveToFileButton.disabled = qrCodes.length === 0 || scanning;
+    }
+
+    function deleteRow(index) {
+        qrCodes.splice(index, 1);
+        updateTable();
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function toggleLight() {
+        if (!stream) return;
+
+        const track = stream.getVideoTracks()[0];
+        const capabilities = track.getCapabilities();
+
+        if (!capabilities.torch) {
+            alert("此設備不支持閃光燈功能");
+            return;
+        }
+
+        lightOn = !lightOn;
+        track.applyConstraints({advanced: [{torch: lightOn}]})
+            .then(() => {
+                const icon = toggleLightButton.querySelector('i');
+                if (lightOn) {
+                    icon.classList.remove('bi-lightning');
+                    icon.classList.add('bi-lightning-fill');
+                } else {
+                    icon.classList.remove('bi-lightning-fill');
+                    icon.classList.add('bi-lightning');
+                }
+                console.log("閃光燈狀態:", lightOn ? "開" : "關");
+            })
+            .catch(err => {
+                console.error("切換閃光燈失敗:", err);
+                alert("無法控制閃光燈: " + err);
+            });
+    }
+
+    sendButton.addEventListener('click', function () {
+        if (qrCodes.length === 0) {
+            alert('錯誤: 沒有掃描到任何 QR 碼');
+            return;
+        }
+
+        const deviceName = navigator.userAgent || '未知設備';
+        const formData = new FormData();
+        const sessionKey = "{{ session_key }}";
+        formData.append('qr_codes', JSON.stringify(qrCodes));
+        formData.append('device_name', deviceName);
+        formData.append('session_key', sessionKey );
+
+        fetch('{% url "pkiapp:scanqrcoderesult" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            credentials: 'include'
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP 錯誤: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                alert(data.status === '成功' ? '後端驗證成功: ' + data.message : '後端錯誤: ' + data.message);
+            })
+            .catch(err => alert('傳送失敗: ' + err));
+    });
+</script>
+</body>
+</html>

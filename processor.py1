@@ -1,0 +1,56 @@
+import json
+import logging
+from pki.models import MQTT_Log
+from pki.mqtt_monitor import log as monitor_log
+
+logger = logging.getLogger(__name__)
+
+
+def process_message(topic, payload, qos, retain):
+    save_log(topic, payload, qos, retain)
+
+    monitor_log(topic, payload)
+
+    if topic.startswith("factory/status"):
+        process_status(topic, payload)
+
+    elif topic.startswith("factory/output"):
+        process_output(topic, payload)
+
+    elif topic.startswith("factory/alarm"):
+        process_alarm(topic, payload)
+
+    else:
+        logger.info(f"Unknown Topic : {topic}")
+
+
+def save_log(topic, payload, qos, retain):
+    try:
+        try:
+            json_data = json.loads(payload)
+        except Exception:
+            json_data = None
+
+        obj = MQTT_Log.objects.create(
+            topic=topic,
+            payload=payload,
+            json_data=json_data,
+            qos=qos,
+            retain=retain
+        )
+
+        print("保存成功:", obj.id)
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print("保存失败:", e)
+
+def process_status(topic, payload):
+    pass
+
+def process_output(topic, payload):
+    pass
+
+def process_alarm(topic, payload):
+    pass

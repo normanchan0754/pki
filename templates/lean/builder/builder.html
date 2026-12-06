@@ -1,0 +1,107 @@
+{#{% extends 'basePRD26.html' %}#}
+{% load static %}
+
+{#{% block content %}#}
+<body>
+<link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'css/lean/builder/builder.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'css/drawflow.min.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'css/lean/builder/relationships.css' %}">
+
+<script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+<script src="{% static 'js/drawflow.min.js' %}"></script>
+
+<div class="container-fluid">
+    <div id="topSummaryBar"
+         class="row g-1 align-items-stretch">
+        <div class="row g-1">
+            <div class="col-12">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body py-1">
+                        {% include "lean/builder/_header.html" %}
+                    </div>
+
+                    {% include "lean/builder/_top_summary.html" %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-1 mt-2">
+        {% include "lean/builder/_op_pool.html" %}
+        {% include "lean/builder/_workspace.html" %}
+    </div>
+</div>
+
+{% include "lean/builder/_save_as_modal.html" %}
+{% include "lean/builder/_machine_picker_modal.html" %}
+{% include "lean/builder/_relationships_modal.html" %}
+{% include "lean/builder/_relationships_preview_modal.html" %}
+
+{{ groups_data|json_script:"saved-groups" }}
+{{ machine_models_data|json_script:"machine-models" }}
+
+<script>
+    window.BUILDER_BOOTSTRAP = {
+        layoutId: {{ layout.id }},
+
+        urls: {
+            createWorkstation:
+                "{% url 'pkiapp:create_workstation' %}",
+
+            releaseLayout:
+                "{% url 'pkiapp:release_layout' layout.id %}",
+
+            saveLayout:
+                "{% url 'pkiapp:save_layout' %}",
+
+            saveAsLayout:
+                "{% url 'pkiapp:save_as_layout' %}",
+
+            exportBalanceExcel:
+                "{% url 'pkiapp:export_balance_excel' %}",
+
+            saveRelationships:
+                "{% url 'pkiapp:save_layout_relationship' %}",
+
+            loadRelationships:
+                "{% url 'pkiapp:load_layout_relationship' %}",
+
+            relationshipsProcessList:
+                "{% url 'pkiapp:layout_relationship_process_json' %}",
+
+            layoutList:
+                "{% url 'pkiapp:layout_list' %}"
+        },
+
+        savedGroups:
+            JSON.parse(
+                document.getElementById(
+                    'saved-groups'
+                ).textContent
+            ),
+
+        machineModels:
+            JSON.parse(
+                document.getElementById(
+                    'machine-models'
+                ).textContent
+            )
+    };
+</script>
+
+<script src="{% static 'js/lean/builder/config.js' %}"></script>
+<script src="{% static 'js/lean/builder/core.js' %}"></script>
+<script src="{% static 'js/lean/builder/summary.js' %}"></script>
+<script src="{% static 'js/lean/builder/machine_group.js' %}"></script>
+<script src="{% static 'js/lean/builder/workstation.js' %}"></script>
+<script src="{% static 'js/lean/builder/save.js' %}"></script>
+<script src="{% static 'js/lean/builder/relationships.js' %}"></script>
+<script src="{% static 'js/lean/builder/init.js' %}"></script>
+
+
+</body>
+{#{% endblock %}#}

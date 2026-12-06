@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+{% extends 'basePRD.html' %}
+{% load static %}
+{% block content %}
+    <title>UPLOAD IE FILE</title>
+
+
+    <body class="bg-light">
+    <div class="container mt-5" style="max-width: 600px;">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">IMPORT IE (Style_FOBIE)</h5>
+            </div>
+            <div class="card-body">
+
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show"
+                             role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <form method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    {#                    <div class="mb-3">#}
+                    {#                        <label for="style_text" class="form-label fw-bold">1. INPUT STYLE NO：</label>#}
+                    {#                        <input type="text" class="form-control" id="style_text" name="style_text"#}
+                    {#                               placeholder="Example：NF0A874R" required>#}
+                    {#                    </div>#}
+                    <div class="mb-3" style="position: relative;">
+                        <label for="style_text" class="form-label fw-bold">1. INPUT STYLE NO：</label>
+                        <input type="text" class="form-control" id="style_text" name="style_text"
+                               placeholder="輸入關鍵字自動匹配款號..." autocomplete="off" required>
+
+                        <div id="autocomplete-list" class="list-group"
+                             style="position: absolute; width: 100%; z-index: 1000; display: none; box-shadow: 0px 4px 6px rgba(0,0,0,0.1);"></div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="excel_file" class="form-label fw-bold">2. UPLOAD IE FILE：</label>
+                        <input class="form-control" type="file" id="excel_file" name="excel_file" accept=".xlsx, .xls"
+                               required>
+                        <div class="form-text">FILE MUSE INCLUDE：「工區」、「標准秒數」</div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success">UPDATE DATABASE</button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const input = document.getElementById('style_text');
+            const listContainer = document.getElementById('autocomplete-list');
+
+            input.addEventListener('input', function () {
+                const query = this.value.trim();
+
+                if (query.length < 1) { // 當輸入至少 1 個字元時才發送請求
+                    listContainer.style.display = 'none';
+                    return;
+                }
+
+                // 發送非同步請求到後端 API
+                // 這裡的網址對應 urls.py 設定的路徑
+                {#fetch(`/prd/tools/style-autocomplete/?term=${encodeURIComponent(query)}`)#}
+                fetch("{% url 'pkiapp:style_autocomplete' %}?term=" + encodeURIComponent(query))
+                    .then(response => response.json())
+                    .then(data => {
+                        listContainer.innerHTML = ''; // 清空舊資料
+
+                        if (data.length > 0) {
+                            data.forEach(style => {
+                                // 建立下拉選單的選項
+                                const item = document.createElement('a');
+                                item.href = '#';
+                                item.className = 'list-group-item list-group-item-action py-2';
+                                item.textContent = style;
+
+                                // 點擊選項時，填入輸入框並隱藏選單
+                                item.addEventListener('click', function (e) {
+                                    e.preventDefault();
+                                    input.value = style;
+                                    listContainer.style.display = 'none';
+                                });
+
+                                listContainer.appendChild(item);
+                            });
+                            listContainer.style.display = 'block';
+                        } else {
+                            listContainer.style.display = 'none';
+                        }
+                    })
+                    .catch(err => console.error('Autocomplete error:', err));
+            });
+
+            // 點擊畫面其他地方時，自動收起下拉選單
+            document.addEventListener('click', function (e) {
+                if (e.target !== input) {
+                    listContainer.style.display = 'none';
+                }
+            });
+        });
+    </script>
+{% endblock %}

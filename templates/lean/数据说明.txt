@@ -1,0 +1,60 @@
+第一行：OperationGroup 名称   ⚙Machine Code               machine_group_IE
+第二行：machine_group_name	workstation_name
+
+| 字段                 | 来源                                    |
+| ------------------ | ------------------------------------- |
+| OperationGroup 名称  | `group_name`                          |
+| Workstation        | `workstation_name`                    |
+| Section            | `section`                             |
+| Total IE           | `total_ie`                            |
+| Machine Code       | `machine_groups[].machine`            |
+| Machine Group Name | `machine_groups[].machine_group_name` |
+| OP Code            | `operations[].op_code`                |
+| OP Name            | `operations[].op_name`                |
+| IE                 | `operations[].ie_time`                |
+| Sort               | `operations[].sort_no`                |
+
+
+Workstation
+    ├── group_name
+    ├── total_ie
+    ├── machine_groups[]
+    │      ├── machine
+    │      ├── machine_group_name
+    │      └── machine_group_ie
+    └── operations[]
+
+{
+    group_id: 2355,
+    group_name: "NORMAN",
+    section: "CHINH",
+    workstation_id: 2380,
+    workstation_name: "WS01",
+    total_ie: 490,
+
+    machine_groups: [
+        {
+            machine: "1K",
+            machine_group_name: "tra co",
+            machine_group_ie: 162      // ← 新增
+        },
+        {
+            machine: "VS3",
+            machine_group_name: "tra nep",
+            machine_group_ie: 328      // ← 新增
+        }
+    ],
+
+    operations: [
+        {
+            detail_id: 3182,
+            op_id: 3596,
+            op_code: "T3",
+            op_name: "TRA LAI /3402 .DIỄU LAI /3403",
+            ie_time: 162,
+            machine_type: "1K",
+            machine_model_id: 530,
+            sort_no: 1
+        }
+    ]
+}

@@ -1,0 +1,16 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <h1>Delete PO Master</h1>
+    <p class="warning">Are you sure you want to delete the PO Master for Group "{{ po_master.group_text.name }}" starting on {{ po_master.start_date }}?</p>
+    <p>This action cannot be undone and will delete all associated PO Details.</p>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="buttons">
+            <button type="submit" class="delete-btn">Delete</button>
+            <a href="{% url 'pkiapp:po_master_list' typetext='MAY TUI' %}" class="cancel-btn">Cancel</a>
+        </div>
+    </form>
+{% endblock content %}

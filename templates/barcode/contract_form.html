@@ -1,0 +1,442 @@
+{% extends "basePRD.html" %}
+{% load static %}
+
+{% block content %}
+    <div>
+        <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4 sticky-top">
+            <div class="container-fluid">
+            <span class="navbar-brand fw-bold text-primary">
+                <i class="fa fa-edit me-2"></i>CONTRACT CREATER
+            </span>
+                <div class="d-flex align-items-center">
+                    <div class="me-4 text-center">
+                        <div class="small text-muted">SELECTED MPOs</div>
+                        <div id="selected_count" class="h5 mb-0 fw-bold">0</div>
+                    </div>
+                    <div class="me-4 text-center">
+                        <div class="small text-muted">TOTAL QTY</div>
+                        <div id="total_qty_display" class="h5 mb-0 fw-bold text-success">0</div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="history.back()">
+                        <i class="fa fa-arrow-left me-1"></i> BACK
+                    </button>
+                </div>
+            </div>
+        </nav>
+    </div>
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0">Confirm</h6>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">CONTRACT NO</label>
+                    <!-- 編輯模式下，合同號通常不允許修改[cite: 1] -->
+                    <input type="text" id="contract_no"
+                           value="{{ contract.contract_no|default:'' }}"
+                            {% if contract.contract_no %} class="form-control bg-light" readonly {% endif %}>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Contract Party (合約方)</label>
+                    <select id="contract_company" class="form-select border-primary">
+                        <option value="">-- SELECT COMPANY --</option>
+                        {% for co in company_list %}
+                            <option value="{{ co.company }}"
+                                    {% if contract.company == co.company %}selected{% endif %}>
+                                {{ co.company }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <div class="d-flex align-items-end">
+                        <button type="button" onclick="submitContract()"
+                                class="btn btn-danger btn-lg w-100 shadow">
+                            <i class="fa fa-save me-1"></i> GENERATE CONTRACT
+                        </button>
+                    </div>
+                    <div class="card-footer bg-white text-muted small">
+                        <i class="fa fa-exclamation-triangle me-1"></i>
+                        Warning: Ensure all quantities and prices are correct before generating the contract.
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-9">
+            {% comment %}            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fa fa-search me-2"></i>Search & Filter
+                </h5>
+            </div>{% endcomment %}
+            <div class="card-body">
+
+                <form id="searchForm" method="GET" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">BUY TEXT (Required)</label>
+                        <input type="text" name="buy_text" class="form-control"
+                               value="{{ buy_query|default:'' }}" placeholder="Enter BUY TEXT..." required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">STYLE (Optional)</label>
+                        <input type="text" name="style_text" class="form-control"
+                               value="{{ style_query|default:'' }}" placeholder="Filter by Style No...">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            <i class="fa fa-filter me-1"></i> QUERY DATA
+                        </button>
+                    </div>
+                </form>
+
+                <div id="customToolbar">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <!-- 批量按鈕 -->
+                        {% comment %}                        <button class="btn btn-outline-secondary btn-sm" onclick="toggleInvert()">
+                            <i class="fa fa-retweet me-1"></i>Invert
+                        </button>{% endcomment %}
+                    <button class="btn btn-outline-success btn-sm" onclick="batchSetPrice()">
+                        <i class="fa fa-dollar-sign me-1"></i> Batch Price
+                    </button>
+
+                        <!-- 匯出 / 匯入 -->
+                        <button type="button" class="btn btn-outline-success btn-sm" onclick="exportSelectedToExcel()">
+                            <i class="fa fa-download me-1"></i>EXPORT
+                        </button>
+
+                        <button type="button" class="btn btn-success btn-sm"
+                                onclick="document.getElementById('excel_upload').click()">
+                            <i class="fa fa-upload me-1"></i>IMPORT
+                        </button>
+                        <input type="file" id="excel_upload" hidden accept=".xlsx,.xls,.csv" onchange="uploadExcel(this)">
+                    </div>
+                </div>
+
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height: 520px; overflow-y: auto;">
+                        <table class="table table-hover table-striped table-bordered align-middle mb-0"
+                               id="detailTable"
+                               data-toolbar="#customToolbar"
+                               data-toggle="table"
+                               data-search="true"
+                               data-search-on-enter-key="true"
+                               data-search-highlight="true"
+                               data-pagination="true"
+                               data-page-size="20"
+                               data-page-list="[10, 20, 50, 100, All]"
+                               data-striped="true"
+                               #data-show-export="true"
+                               data-side-pagination="client"
+                               data-virtual-scroll="true"
+                                {#                                   #以保證所有 input 都在 DOM 中，方便 manageContract 一次性收集數據。#}
+                                {#數據收集：如果啟用分頁，document.querySelectorAll('.qty-input') 可能只能抓到當前頁面的數據。#}
+                               data-sticky-header="true">
+                            <thead class="table-dark sticky-top">
+                            <tr>
+                                <th style="width: 50px;" class="text-center">
+                                    <input type="checkbox" class="form-check-input" id="selectAll"
+                                           onclick="toggleAll(this)">
+                                </th>
+                                <th>STYLE</th>
+                                <th>MPO</th>
+                                <th>BUY</th>
+                                <th>PART</th>
+{#                                <th>FAB</th>#}
+{#                                <th>THREAD</th>#}
+{#                                <th>LABEL</th>#}
+                                <th class="text-end" style="width: 160px;">PO QTY</th>
+                                <th class="text-end" style="width: 160px;">UNIT PRICE</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for item in pending_list %}
+                                <tr>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input row-checkbox"
+                                               data-mpo="{{ item.mpo_text }}"
+                                               data-buy="{{ item.buy_text }}"
+                                               data-part="{{ item.part_text }}"
+                                               data-fab="{{ item.fab_text }}"
+                                               data-thread="{{ item.thread_text }}"
+                                               data-label="{{ item.label_text }}"
+                                               data-style="{{ item.ftystyle_text }}"
+                                               onchange="updateSummary()">
+                                    </td>
+                                    <td class="fw-bold text-dark">{{ item.ftystyle_text }}</td>
+                                    <td class="text-primary fw-bold">{{ item.mpo_text }}</td>
+                                    <td class="small text-muted">{{ item.buy_text }}</td>
+                                    <td class="small text-muted">{{ item.part_text }}</td>
+{#                                    <td class="small text-muted">{{ item.fab_text }}</td>#}
+{#                                    <td class="small text-muted">{{ item.thread_text }}</td>#}
+{#                                    <td class="small text-muted">{{ item.label_text }}</td>#}
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm text-end qty-input"
+                                               data-mpo="{{ item.mpo_text }}"
+                                               value="{{ item.total_qty|default:0 }}"
+                                               oninput="updateSummary()">
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               class="form-control form-control-sm text-end price-input"
+                                               data-mpo="{{ item.mpo_text }}"
+                                               value="0.00" step="0.01">
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+
+        <script>
+            // 1. 全選/全不選功能[cite: 1]
+            function toggleAll(source) {
+                const checkboxes = document.querySelectorAll('.row-checkbox');
+                checkboxes.forEach(cb => cb.checked = source.checked);
+                updateSummary();
+            }
+
+            // 2. 反選功能
+            function toggleInvert() {
+                const checkboxes = document.querySelectorAll('.row-checkbox');
+                checkboxes.forEach(cb => cb.checked = !cb.checked);
+                updateSummary();
+
+                // 同步全選框狀態
+                const total = checkboxes.length;
+                const checked = document.querySelectorAll('.row-checkbox:checked').length;
+                document.getElementById('selectAll').checked = (total === checked && total > 0);
+            }
+
+            // 3. 批量設置單價
+            function batchSetPrice() {
+                const selected = document.querySelectorAll('.row-checkbox:checked');
+                if (selected.length === 0) {
+                    alert("Please select items first!");
+                    return;
+                }
+                const price = prompt(`Set unit price for ${selected.length} selected items:`);
+                if (price !== null && !isNaN(price)) {
+                    selected.forEach(cb => {
+                        const mpo = cb.dataset.mpo;
+                        document.querySelector(`.price-input[data-mpo="${mpo}"]`).value = price;
+                    });
+                }
+            }
+
+            // 4. 動態彙總計算 (MPO 數量 & PO QTY 總和)
+            function updateSummary() {
+                const selectedCheckboxes = document.querySelectorAll('.row-checkbox:checked');
+                let totalCount = selectedCheckboxes.length;
+                let totalQty = 0;
+
+                selectedCheckboxes.forEach(cb => {
+                    const mpo = cb.dataset.mpo;
+                    const qtyInput = document.querySelector(`.qty-input[data-mpo="${mpo}"]`);
+                    const val = parseInt(qtyInput.value) || 0;
+                    totalQty += val;
+                });
+
+                // 更新顯示[cite: 1]
+                document.getElementById('selected_count').innerText = `${totalCount}`;
+                document.getElementById('total_qty_display').innerText = `${totalQty.toLocaleString()}`;
+            }
+
+            function submitContract() {
+                const contractNo = document.getElementById('contract_no').value.trim();
+                const company = document.getElementById('contract_company').value;
+                const selected = document.querySelectorAll('.row-checkbox:checked');
+
+                if (!contractNo || !company || selected.length === 0) {
+                    alert("Please complete all required fields and select items.");
+                    return;
+                }
+                {% comment %}            if (!contractNo) {
+                                // 使用與 MonthlySettlement 相似的警告風格[cite: 1]
+                                alert("請輸入合同編號！");
+                                return;
+                            }{% endcomment %}
+                const details = Array.from(selected).map(cb => {
+                    const mpo = cb.dataset.mpo;
+                    return {
+                        mpo: mpo,
+                        buy: cb.dataset.buy,
+                        part: cb.dataset.part,
+                        fab: cb.dataset.fab,
+                        thread: cb.dataset.thread,
+                        label: cb.dataset.label,
+                        style: cb.dataset.style,
+                        qty: document.querySelector(`.qty-input[data-mpo="${mpo}"]`).value,
+                        price: document.querySelector(`.price-input[data-mpo="${mpo}"]`).value
+                    };
+                });
+
+                if (!confirm(`Confirm creating contract ${contractNo}?`)) return;
+
+                // 發送 Ajax 請求
+                fetch("{% url 'pkiapp:save_contract' %}", {  // 請更換成你實際的 URL Name
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}' // 必須包含 CSRF Token
+                    },
+                    body: JSON.stringify({
+                        contractNo: contractNo,
+                        company: company,
+                        details: details
+                    })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'success') {
+                            alert(data.msg);
+                            window.location.reload(); // 成功後刷新頁面
+                        } else {
+                            alert("Error: " + data.msg);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert("An error occurred during submission.");
+                    });
+            }
+
+            function exportData() {
+                // 獲取當前網址的查詢參數 (buy_text, style_text)
+                const urlParams = new URLSearchParams(window.location.search);
+                const exportUrl = "{% url 'pkiapp:export_contract_detail_to_excel' %}?" + urlParams.toString();
+                alert(exportUrl)
+                // 直接導向該 URL 觸發下載
+                window.location.href = exportUrl;
+            }
+
+            function exportSelectedToExcel() {
+                const selectedRows = [];
+                // 只抓取目前畫面上被勾選的行
+                const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
+
+                if (checkedBoxes.length === 0) {
+                    alert("請先勾選要導出的資料！");
+                    return;
+                }
+
+                checkedBoxes.forEach(cb => {
+                    const row = cb.closest('tr');
+                    const mpo = cb.getAttribute('data-mpo');
+                    const style = cb.getAttribute('data-style');
+                    const buy = cb.getAttribute('data-buy');
+                    const part = cb.getAttribute('data-part');
+                    {#const fab = cb.getAttribute('data-fab');#}
+                    {#const thread = cb.getAttribute('data-thread');#}
+                    {#const label = cb.getAttribute('data-label');#}
+                    // 抓取 input 內可能被修改過的最新數值
+                    const qtyInput = row.querySelector('.qty-input');
+                    const priceInput = row.querySelector('.price-input');
+                    const qty = qtyInput ? qtyInput.value : 0;
+                    const price = priceInput ? priceInput.value : 0;
+
+                    selectedRows.push({
+                        'STYLE': style,
+                        'BUY': buy,
+                        'PART': part,
+                        {#'FAB': fab,#}
+                        {#'THREAD': thread,#}
+                        {#'LABEL': label,#}
+                        'MPO': mpo,
+                        'QTY': qty,
+                        'PRICE': price
+                    });
+                });
+
+                // 生成 CSV (加入 BOM \uFEFF 以支援 Excel 開啟中文不亂碼)
+                let csvContent = "\uFEFFSTYLE,BUY,MPO,PART,QTY,PRICE\n";
+                selectedRows.forEach(r => {
+                    csvContent += `"${r.STYLE}","${r.BUY}","${r.MPO}","${r.PART}",${r.QTY},${r.PRICE}\n`;
+                });
+
+                const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
+                const link = document.createElement("a");
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", "selected_contract_details.csv");
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            function uploadExcel(input) {
+                if (!input.files.length) return;
+
+                let formData = new FormData();
+                formData.append('excel_file', input.files[0]);
+                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+                // 顯示 Loading 狀態
+                const $btn = $(input).prev();
+                $btn.html('<i class="fa fa-spinner fa-spin"></i> 處理中...').prop('disabled', true);
+
+                fetch("{% url 'pkiapp:ajax_import_contract_details' %}", {
+                    method: 'POST',
+                    body: formData
+                })
+                    .then(response => response.json())
+                    .then(res => {
+                        if (res.status === 'success') {
+                            // 如果有部分錯誤（例如重覆開單），先提醒
+                            if (res.errors.length > 0) {
+                                alert("部分項目跳過：\n" + res.errors.join('\n'));
+                            }
+
+                            // 渲染表格內容
+                            renderTable(res.data);
+                        } else {
+                            alert("導入失敗：" + res.msg);
+                        }
+                    })
+                    .finally(() => {
+                        $btn.html('<i class="fa fa-file-excel me-1"></i> IMPORT').prop('disabled', false);
+                        input.value = ''; // 清除 input 方便下次選擇
+                    });
+            }
+
+            function renderTable(data) {
+                const tbody = document.querySelector('#detailTable tbody');
+                // 如果是導入，可以選擇清空舊查詢結果或是追加
+                tbody.innerHTML = '';
+
+                data.forEach(item => {
+                    const row = `
+            <tr>
+                <td class="text-center">
+                    <input type="checkbox" class="form-check-input row-checkbox" checked
+                           data-mpo="${item.mpo}"
+                           data-buy="${item.buy}"
+                           data-part="${item.part}"
+                           data-style="${item.style}">
+                </td>
+                <td class="fw-bold text-dark">${item.style}</td>
+                <td class="text-primary fw-bold">${item.mpo}</td>
+                <td class="small">${item.buy}</td>
+                <td class="small">${item.part}</td>
+                <td>
+                    <input type="number" class="form-control form-control-sm text-end qty-input"
+                           data-mpo="${item.mpo}" value="${item.qty}" oninput="updateSummary()">
+                </td>
+                <td>
+                    <input type="number" class="form-control form-control-sm text-end price-input"
+                           data-mpo="${item.mpo}" value="${item.price}" step="0.0001">
+                </td>
+            </tr>
+        `;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+
+                updateSummary(); // 更新導航欄的彙總數量
+            }
+        </script>
+{% endblock %}

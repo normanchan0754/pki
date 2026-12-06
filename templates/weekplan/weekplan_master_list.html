@@ -1,0 +1,206 @@
+{% extends "baseWP.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <h1>派工單 PC </h1>
+    <div class="accordion-body mx-auto col-lg-12">
+        <div id="toolbar" class="toolbar">
+            <a href="{% url 'pkiapp:weekplan_master_create' %}" class="btn btn-primary">New PO</a>
+            <button id="pc2plan" class="btn btn-primary" disabled>
+                <i class="fa fa-send"></i> SEND
+            </button>
+        </div>
+        <div>
+            <table
+                    id="table"
+                    data-toggle="table"
+                    data-toolbar="#toolbar"   {% comment %}记得要加#号{% endcomment %}
+                    data-detail-formatter="detailFormatter"
+                    data-show-refresh="true"
+                    data-show-toggle="true"
+                    data-show-fullscreen="true"
+                    data-show-columns="true"
+                    data-show-columns-toggle-all="true"
+                    data-show-export="true"
+                    data-click-to-select="true"
+                    data-show-pagination-switch="true"
+                    data-pagination="true"
+                    data-side-pagination="client"
+                    data-id-field="id"
+                    data-page-list="[10, 25, 50, 100, all]"
+                    data-search="true"
+                    {#                        data-checkbox="true"#}
+                    class="table table-sm table-striped">
+                <thead>
+                <tr>
+                    <th data-checkbox="true">SELECT</th>
+                    <th data-field="id">ID</th>
+                    <th data-field="dept_text">FTY</th>
+                    <th data-field="work_order_no">WD</th>
+                    <th data-field="style_text">Style</th>
+                    <th data-field="start_date">START DATE</th>
+                    <th data-field="opoqty_int" class="text-end">TTL QTY</th>
+                    <th data-field="poqty_int" class="text-end">PLAN QTY</th>
+                    <th data-field="colorlist">COL</th>
+                    <th data-field="sizelist">Size</th>
+
+                    <th data-field="action" data-formatter="actionFormatter">ACTION</th>
+                    {# Keep this in thead #}
+                </tr>
+                </thead>
+                {# 移除 tbody 內容，讓 Bootstrap Table 自己填充 #}
+                {% comment %}                    <tbody>
+                    {% for po in weekplan_masters %}
+                        <tr data-id="{{ po.pk }}">
+                            <th class="fs-6"></th> <!-- 複選框由Bootstrap Table自動生成 -->
+                            <th>{{ po.work_order_no }}</th>
+                            <th>{{ po.group_text }}</th>
+                            <th>{{ po.ogroup_text }}</th>
+                            <th>{{ po.start_date }}</th>
+                            <th>{{ po.poqty_int }}</th>
+                            <th>{{ po.opoqty_int }}</th>
+                            <th>{{ po.daily_int }}</th>
+                            <th>{{ po.pk }}</th>
+                                                        <th>
+                                <a href="{% url 'pkiapp:weekplan_master_update' po.pk %}" class="text-primary">Edit</a>
+                                <a href="{% url 'pkiapp:delete_pc' po.pk %}" class="text-danger">Delete</a>
+                                {#                                <a href="{% url 'pkiapp:weeklyplan_preview' po.pk %}" class="text-primary">Preview</a>#}
+                            </th>
+                        </tr>
+                    {% endfor %}
+                    </tbody>{% endcomment %}
+            </table>
+
+        </div>
+
+        <!-- Bootstrap 模態框 -->
+        <div class="modal fade" id="resultModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">處理結果</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="resultMessage"></div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">確定</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var deleteMasterUrl = "{% url 'pkiapp:delete_pc' 999 %}".replace('999', '{id}');
+        const $table = $('#table')
+        const $pc2plan = $('#pc2plan')    //print button
+        let selections = []
+        $(document).ready(function () {
+            // 載入A表數據
+            $.ajax({
+                url: '{% url "pkiapp:json_pcmaster" 0 %}',
+                method: 'GET',
+                success: function (data) {
+                    $('#table').bootstrapTable('load', data);
+                },
+                error: function (xhr, status, error) {
+                    alert('無法載入主表數據: ' + error);
+                }
+            });
+            // 刪除按鈕事件
+            $(document).on('click', '.delete-btn', function () {
+                var masterId = $(this).data('id');
+                if (confirm('確定要刪除此主表記錄及其所有從表數據？')) {
+                    $.ajax({
+                        url: deleteMasterUrl.replace('{id}', masterId),
+                        method: 'POST',
+                        success: function (response) {
+                            alert(response.message);
+                            $('#table').bootstrapTable('refresh');
+                            location.reload();
+                        },
+                        error: function (xhr, status, error) {
+                            alert('刪除失敗: ' + error);
+                        }
+                    });
+                }
+            });
+
+
+            function getIdSelections() {
+                return $.map($table.bootstrapTable('getSelections'), function (row) {
+                    console.log(row['id'])
+                    return parseInt(row['id'])
+                })
+            }
+
+            function initTable() {
+                $table.bootstrapTable('destroy').bootstrapTable({
+                    height: 550,
+                    locale: $('#locale').val(),
+                    {#data: weekplan_masters_data // 将数据传递给 Bootstrap Table#}
+                })
+                $table.on('check.bs.table uncheck.bs.table ' +
+                    'check-all.bs.table uncheck-all.bs.table',
+                    function () {
+                        $pc2plan.prop('disabled', !$table.bootstrapTable('getSelections').length)
+                        selections = getIdSelections()
+                        console.log(selections)
+                    })
+                $pc2plan.click(function () {
+                    const selectedData = $table.bootstrapTable('getSelections'); // 获取选中的完整数据
+                    if (selectedData && selectedData.length > 0) {
+                        const ids_selected = $.map(selectedData, function (row) {
+                            return row['id']; // 提取选中行的 #id
+                        });
+                        console.log('ids_selected', ids_selected)
+                        $.ajax({
+                            url: "{% url "pkiapp:pc2plan" %}",
+                            type: 'POST',
+                            {#contentType: 'application/json',  // 发送 JSON 数据,這個重要，不要亂加#}
+                            //contentType: 'application/json',  // 改為 x-www-form-urlencoded
+                            {#contentType: 'application/x-www-form-urlencoded',#}
+                            {% comment %}                        headers: {
+                                                        "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                                                    },{% endcomment %}
+                            data: {
+                                ids: JSON.stringify(ids_selected),
+                                csrfmiddlewaretoken: '{{ csrf_token }}'
+                            },
+                            success: function (response) {
+                                console.log('数据发送成功:', response.message);
+                                alert('数据发送成功' + response.message);
+                                // 更新表格状态
+                                $table.bootstrapTable('remove', {
+                                    field: 'id',
+                                    values: ids_selected
+                                });
+                                $pc2plan.prop('disabled', true);
+                            },
+                            error: function (xhr, status, error) {
+                                console.error('数据发送失败:', error, xhr);
+                                alert('数据发送失败，请检查控制台错误信息。' + xhr.responseJSON.message);
+                            }
+                        });
+                    } else {
+                        alert('请先在表格中选择需要发送的数据。');
+                    }
+                });
+            }
+
+            $(function () {
+                initTable()
+                $('#locale').change(initTable)
+            })
+
+        })
+
+        // 格式化操作列
+        function actionFormatter(value, row) {
+            return [
+                '<a class="btn btn-primary btn-sm" href="/pkiapp/weekplan/weekplan_master/update/' + row.id + '/" class="text-primary">Edit</a>', // 第二個按鈕
+                '<button class="btn btn-danger btn-sm delete-btn" data-id="' + row.id + '">Delete</button>',
+            ].join('&nbsp;'); // 使用 &nbsp; 在兩個按鈕之間加入一個空格，讓它們不會緊貼在一起
+        }
+    </script>
+{% endblock content %}

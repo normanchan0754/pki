@@ -1,0 +1,819 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load core_tags_filters %}
+{% load pki_tag %}
+
+{% block content %}
+    <script src="https://unpkg.com/@popperjs/core@2"></script>
+    <style>
+        :root {
+            --primary: #0d6efd;
+            --success: #198754;
+        }
+
+        body {
+            background: #f5f7fa;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 4px;
+        {# 兩個按鍵間 #} margin-top: 4px;
+        }
+
+        .filter-col {
+            flex: 1;
+            min-width: 140px;
+        }
+
+        .filter-dropdown {
+            position: relative;
+        }
+
+        /* 關鍵：讓整個按鈕可點，箭頭永不擋事件 */
+        .filter-btn {
+            width: 100%;
+            background: white;
+            border: 1.5px solid #ced4da;
+            border-radius: 9px;
+            padding: 9px 40px 9px 14px !important; /* 右邊留空間給箭頭 */
+            font-size: 11.8px !important;
+            font-weight: 500;
+            color: #495057;
+            cursor: pointer;
+            transition: all .2s;
+            position: relative;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.4;
+        }
+
+        .filter-btn:hover {
+            border-color: #0d6efd;
+        }
+
+        .filter-btn.active {
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .25);
+        }
+
+        /* 獨立箭頭，永遠不擋點擊 */
+        .filter-btn::after {
+            content: "▽";
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 13px;
+            color: #666;
+            pointer-events: none !important;
+            user-select: none;
+        }
+
+        /* 已篩選高亮 */
+        .filter-btn.filtered {
+            background: linear-gradient(135deg, #0d6efd, #2563eb) !important;
+            color: white !important;
+            border-color: #0d6efd !important;
+            font-weight: 600 !important;
+            box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .3) !important;
+        }
+
+        .filter-btn.filtered::after {
+            color: white !important;
+        }
+
+        .dropdown-panel {
+            display: none;
+            position: absolute;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, .2);
+            min-width: 520px;
+            max-height: 460px;
+            overflow-y: auto;
+            padding: 16px;
+            z-index: 1070;
+            margin-top: 8px;
+        }
+
+        .dropdown-panel.show {
+            display: block;
+        }
+
+        .dropdown-grid {
+            display: grid;
+            grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+        }
+
+        .dropdown-item {
+            padding: 11px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            background: #f8f9fa;
+            text-align: center;
+            font-size: 14px;
+            transition: all .2s;
+        }
+
+        .dropdown-item:hover {
+            background: #0d6efd;
+            color: white;
+        }
+
+        .dropdown-item.selected {
+            background: #0d6efd !important;
+            color: white;
+            font-weight: 600;
+        }
+
+        .style-grid {
+            display: grid;
+            grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));
+            gap: 16px;
+            padding: 12px 0;
+        {# grid 間 #}
+        }
+
+        .style-card {
+            background: white;
+        {# white #} border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .1);
+            transition: .3s;
+        {#/* 1. 設置為 Flex 容器 */#}{#display: flex;#}{#/* 2. 讓子元素水平置中 */#}{#justify-content: center;#}{#/* 3. 讓子元素垂直置中 */#}{#align-items: center;#}
+        }
+
+        .style-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, .15);
+        }
+
+{% comment %}        .style-img {
+            width: 93%;
+            height: 180px;
+
+            /* 1. 添加圓角 (例如 8px) */
+            border-radius: 8px;
+
+            /* 2. 添加四邊邊距 (例如 5px) */
+            /* 這會讓圖片（包括其白色背景和陰影）與其父容器（style-card）的邊緣保持距離 */
+            margin: 8px;
+            /*height: 160px;*/
+            /* 核心修改：圖片會完整縮放以適應容器，但可能會留白 */
+            object-fit: contain;
+        {# width: 120px; #} /* ⬅️ 導致圖片被裁切以覆蓋整個空間 object-fit: cover;*/
+            cursor: zoom-in;
+            /* ========== 新增樣式 ========== */
+
+            /* 1. 添加背景色以填充空白區域 */
+            /* 推薦使用白色或淺灰色，例如 #f0f0f0 */
+            background-color: #6a6a6a;
+
+            /* 2. 添加陰影效果 */
+            /* 陰影參數：水平偏移 垂直偏移 模糊半徑 擴展半徑 顏色 */
+            /* 這裡使用一個柔和的內陰影，讓圖片看起來更像嵌入在卡片中 */
+        {#box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.1);#}
+
+            /* 如果你想在圖片周圍添加一個像外框的陰影，可以使用更標準的外陰影： */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+        }{% endcomment %}
+.style-img-wrap {
+    position: relative;
+    display: inline-block;
+    width: 93%;
+    margin: 8px;
+}
+
+.style-img {
+    width: 100%;
+    height: 180px;
+    border-radius: 8px;
+    object-fit: contain;
+    cursor: zoom-in;
+    background-color: #6a6a6a;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.image-icon {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    color: white;
+    border-radius: 50%;
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.image-icon-left {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    color: white;
+    border-radius: 50%;
+    font-size: 14px;
+    pointer-events: none;
+}
+
+        .style-info {
+            padding: 10px;
+            font-size: 13px;
+        }
+
+        .style-text {
+            font-weight: bold;
+            color: var(--primary);
+            font-size: 14px;
+        }
+
+        .style-sim-text {
+            font-weight: bold;
+            color: var(--success);
+            font-size: 14px;
+        }
+
+        .summary-bar {
+            background: #e7f3ff;
+            border-left: 5px solid var(--primary);
+            border-right: 5px solid var(--primary);
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            /* 讓這個 div 成為一個 Flex 容器 */
+        {#display: flex;#}
+
+            /* 垂直對齊：將 Flex 容器中的項目垂直置中 */
+        {#align-items: center;#}
+
+            /* 確保元素間有空間，例如把按鈕推到最右邊 */
+        {#justify-content: space-between;#}
+
+            /* 保持原有的邊距等樣式 */
+        {#margin-bottom: 4; /* 或根據您的需求 */#}
+
+        }
+
+    </style>
+
+    <!-- 圖片放大 Modal -->
+    <div class="modal fade" id="imageModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content bg-transparent border-0">
+                <div class="text-end p-3">
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <!-- 修改這一段（原本的 img）-->
+                <img id="modalImage"
+                     src=""
+                     class="rounded shadow"
+                     style="max-width: 90vw;
+            max-height: 90vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            background: #000;"
+                     onclick="this.style.transform = this.style.transform === 'scale(1.5)' ? 'scale(1)' : 'scale(1.5)'">
+            </div>
+        </div>
+    </div>
+
+    <div class="py-1">
+        <div class="card card-shadow mb-0">
+            <div class="card-body p-0">
+                <form method="get" class="d-flex">
+                    <input class="form-control form-control-sm shadow-sm" type="text" name="q"
+                           value="{{ request.GET.q }}" placeholder="輸入款號或關鍵字，如：33RG">
+                    <button class="btn btn-primary px-4 ms-2" type="submit">Search</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 篩選區 -->
+    <div class="card card-shadow mt-0 mb-1 pb-0 ">
+        <div class="card-body pt-0 pb-0 mt-0 mb-0 bg-dark bg-opacity-10">
+            <form method="get" id="filterForm">
+                <!-- 保留所有現有篩選條件 -->
+                {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                {% if request.GET.bulk_text %}
+                    <input type="hidden" name="bulk_text" value="{{ request.GET.bulk_text }}">{% endif %}
+                {% if request.GET.customer_text %}
+                    <input type="hidden" name="customer_text" value="{{ request.GET.customer_text }}">{% endif %}
+                {% if request.GET.sea_text %}
+                    <input type="hidden" name="sea_text" value="{{ request.GET.sea_text }}">{% endif %}
+                {% if request.GET.planfty_text %}
+                    <input type="hidden" name="planfty_text" value="{{ request.GET.planfty_text }}">{% endif %}
+                {% if request.GET.prodtype_text %}
+                    <input type="hidden" name="prodtype_text" value="{{ request.GET.prodtype_text }}">{% endif %}
+                {% if request.GET.buy_text %}
+                    <input type="hidden" name="buy_text" value="{{ request.GET.buy_text }}">{% endif %}
+                {% if request.GET.crdmon_text %}
+                    <input type="hidden" name="crdmon_text" value="{{ request.GET.crdmon_text }}">{% endif %}
+                {% if request.GET.orderfield %}
+                    <input type="hidden" name="orderfield" value="{{ request.GET.orderfield }}">{% endif %}
+                {% if request.GET.name %}<input type="hidden" name="name" value="{{ request.GET.name }}">{% endif %}
+                {% if request.GET.DELIVERY %}
+                    <input type="hidden" name="DELIVERY" value="{{ request.GET.DELIVERY }}">{% endif %}
+
+                <!-- 第一排 -->
+                <div class="filter-row">
+                    <!-- 訂單 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.bulk_text %}filtered{% endif %}"
+                                 id="btn-bulk">
+                                <i class="fas fa-clipboard-list me-2"></i>訂單：{{ request.GET.bulk_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-bulk">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-value="">全部訂單</div>
+                                    {% for pk, choice in filter.form.bulk_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.bulk_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 客戶 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.customer_text %}filtered{% endif %}"
+                                 id="btn-customer">
+                                <i class="fas fa-user-tie me-2"></i>客戶：{{ request.GET.customer_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-customer">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-value="">全部客戶</div>
+                                    {% for pk, choice in filter.form.customer_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.customer_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 季節 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.sea_text %}filtered{% endif %}" id="btn-sea">
+                                <i class="fas fa-leaf me-2"></i>季節：{{ request.GET.sea_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-sea">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-value="">全部季節</div>
+                                    {% for pk, choice in filter.form.sea_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.sea_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>{% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 工廠 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.planfty_text %}filtered{% endif %}"
+                                 id="btn-planfty">
+                                <i class="fa fa-industry me-2"></i>工廠：{{ request.GET.planfty_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-planfty">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-value="">全部工廠</div>
+                                    {% for pk, choice in filter.form.planfty_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.planfty_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>{% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 款式 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.prodtype_text %}filtered{% endif %}"
+                                 id="btn-prodtype">
+                                <i class="fa fa-tshirt me-2"></i>款式：{{ request.GET.prodtype_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-prodtype">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-value="">全部款式</div>
+                                    {% for pk, choice in filter.form.prodtype_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.prodtype_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>{% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BUY -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.buy_text %}filtered{% endif %}" id="btn-buy">
+                                <i class="fa fa-calendar-alt me-2"></i>BUY：{{ request.GET.buy_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-buy">
+                                <div class="dropdown-grid" style="grid-template-columns:repeat(6,1fr)!important;">
+                                    <div class="dropdown-item" data-value="">全部BUY</div>
+                                    {% for pk, choice in filter.form.buy_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.buy_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>{% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 訂單月 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn {% if request.GET.crdmon_text %}filtered{% endif %}" id="btn-crdmon">
+                                <i class="fa fa-anchor me-2"></i>訂單月：{{ request.GET.crdmon_text|default:"全部" }}
+                            </div>
+                            <div class="dropdown-panel" id="panel-crdmon">
+                                <div class="dropdown-grid" style="grid-template-columns:repeat(6,1fr)!important;">
+                                    <div class="dropdown-item" data-value="">全部月份</div>
+                                    {% for pk, choice in filter.form.crdmon_text.field.widget.choices %}
+                                        {% if pk %}
+                                            <div class="dropdown-item {% if request.GET.crdmon_text == pk|stringformat:"s" %}selected{% endif %}"
+                                                 data-value="{{ pk }}">{{ choice }}</div>{% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 第二排：排序、顯示、貨期 -->
+                <div class="filter-row mt-1">
+                    <!-- 排序 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn" id="btn-order">
+                                排序：<i class="fas fa-{% if request.GET.orderfield == '-QTY' %}sort-amount-down
+                                        {% elif request.GET.orderfield == '-series_text' %}layer-group
+                                        {% elif request.GET.orderfield == 'Similar_text' %}copy
+                                        {% else %}hashtag{% endif %} me-1"></i>
+                                {% if request.GET.orderfield == '-QTY' %}數量由多到少
+                                {% elif request.GET.orderfield == '-series_text' %}系列
+                                {% elif request.GET.orderfield == 'Similar_text' %}同款
+                                {% else %}款號{% endif %}
+                            </div>
+                            <div class="dropdown-panel" id="panel-order">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-param="orderfield" data-value="style_text"
+                                         data-icon="hashtag" data-text="款號">
+                                        <i class="fas fa-hashtag me-2"></i>款號
+                                    </div>
+                                    <div class="dropdown-item" data-param="orderfield" data-value="Similar_text"
+                                         data-icon="copy" data-text="同款">
+                                        <i class="fas fa-copy me-2"></i>同款
+                                    </div>
+                                    <div class="dropdown-item" data-param="orderfield" data-value="-series_text"
+                                         data-icon="layer-group" data-text="系列">
+                                        <i class="fas fa-layer-group me-2"></i>系列
+                                    </div>
+                                    <div class="dropdown-item" data-param="orderfield" data-value="-QTY"
+                                         data-icon="sort-amount-down" data-text="數量由多到少">
+                                        <i class="fas fa-sort-amount-down me-2"></i>數量由多到少
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 顯示方式 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn" id="btn-display">
+                                顯示：<i
+                                    class="fas fa-{% if request.GET.name == "photolarge" %}th-large{% else %}th{% endif %} me-1"></i>
+                                {% if request.GET.name == "photolarge" %}大圖模式{% else %}照相（小圖）{% endif %}
+                            </div>
+                            <div class="dropdown-panel" id="panel-display">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-param="name" data-value="photo" data-icon="th"
+                                         data-text="照相（小圖）">
+                                        <i class="fas fa-th me-2"></i>照相（小圖）
+                                    </div>
+                                    <div class="dropdown-item" data-param="name" data-value="photolarge"
+                                         data-icon="th-large" data-text="大圖模式">
+                                        <i class="fas fa-th-large me-2"></i>大圖模式
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 貨期 -->
+                    <div class="filter-col">
+                        <div class="filter-dropdown">
+                            <div class="filter-btn" id="btn-delivery">
+                                貨期：<i
+                                    class="fas fa-{% if request.GET.DELIVERY == "0" %}clock{% else %}boxes{% endif %} me-1"></i>
+                                {% if request.GET.DELIVERY == "0" %}未出貨{% else %}全部貨期{% endif %}
+                            </div>
+                            <div class="dropdown-panel" id="panel-delivery">
+                                <div class="dropdown-grid">
+                                    <div class="dropdown-item" data-param="DELIVERY" data-value="1" data-icon="boxes"
+                                         data-text="全部貨期">
+                                        <i class="fas fa-boxes me-2"></i>全部貨期
+                                    </div>
+                                    <div class="dropdown-item" data-param="DELIVERY" data-value="0" data-icon="clock"
+                                         data-text="未出貨">
+                                        <i class="fas fa-clock me-2 text-warning"></i>未出貨
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 清除全部 -->
+                    <div class="filter-col" style="min-width:auto; flex:0 0 auto;">
+                        <a href="{% url 'pkiapp:Style_polist_Search1208' 'style_text' %}"
+                           class="btn btn-danger d-flex align-items-center" style="height:38px; padding:0 18px;">
+                            <i class="fas fa-ban me-1"></i> 清除全部
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 統計 -->
+    <div class="summary-bar mt-0 mb-0">
+        本頁總計 FOB: <strong class="text-danger">{{ fobqty.TTLFOB|floatformat:"0g" }}</strong> HK$ ｜　
+        數量: <strong class="text-success">{{ fobqty.TTLQTY|floatformat:"0g" }}</strong> PCS　｜　
+        平均價: <strong class="text-primary">{{ fobqty.PRICE|floatformat:"0g" }}</strong> HK$ ｜
+        總計 FOB: <strong class="text-danger">{{ sum_result.total_fob|floatformat:"0g" }}</strong> HK$ ｜　
+        總計數量: <strong class="text-success">{{ sum_result.total_qty|floatformat:"0g" }}</strong> PCS　｜　
+
+        <a href="{% url 'pkiapp:cart' %}" class="float-end text-decoration-none">★
+        </a>
+
+    </div>
+
+    <!-- 款式列表 -->
+    <div class="style-grid">
+        {% for item in page_obj %}
+            <div class="style-card">
+{% if request.GET.name == 'photolarge' %}
+    <div class="style-img-wrap">
+        <img src="/media/{{ item.photolarge }}" class="style-img"
+             data-bs-toggle="modal" data-bs-target="#imageModal"
+             onclick="document.getElementById('modalImage').src=this.src">
+        <i class="bi bi-search image-icon"></i>
+    </div>
+{% else %}
+    <div class="style-img-wrap">
+        <img src="/media/{{ item.photo }}" class="style-img"
+             data-bs-toggle="modal" data-bs-target="#imageModal"
+             onclick="document.getElementById('modalImage').src=this.src">
+{#                <i class="bi bi-droplet-fill image-icon"></i>#}
+        {% if item.has_wash %}
+            <i class="fa fa-water image-icon"></i>
+        {% endif %}
+        {% if item.is_core %}
+{#            <i class="fa fa-water image-icon-left"></i>#}
+            <img src="/static/img/goretex.jpg" class="image-icon-left"
+                                             alt="">
+        {% endif %}
+    </div>
+{% endif %}
+
+                <div class="p-2 bg-light small">
+
+                    <a href="javascript:void(0)" class="text-primary me-2 text-decoration-none"
+                       onclick="getAjax('{% url 'pkiapp:addcart' item.styleid %}', '{{ item.style_text }}')">☆</a>
+                    {% if user.is_authenticated %}
+                        {% if request.user|has_group:"DK_ADMIN" %}
+                            <a href="{% url 'pkiapp:style_spec_play' item.style_text %}"
+                               class="fa fa-images text-info me-2"></a>
+                            <a href="{% url 'pkiapp:polist_style_spec' item.styleid %}"
+                               class="fas fa-pen text-warning me-2"></a>
+                        {% endif %}
+                        <a href="{% url 'admin:pki_style_fty_change' item.styleid %}" target="_blank"
+                           class="fa fa-pen-square text-primary"></a>
+                    {% endif %}
+
+                    <strong class="float-end text-primary mb-2"> {{ item.planfty_text }} 廠</strong>
+
+                </div>
+                <div class="style-info">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <a href="{% url 'pkiapp:polist_style_detail' item.style_text item.sea_text %}"
+                           class="style-text text-decoration-none">{{ item.style_text }}</a>
+                        <a href='{% url 'admin:pki_style_fty_changelist' %}?q={{ item.Similar_text }}'
+                           class="style-sim-text text-decoration-none"><i
+                                class="fas fa-copy me-1"></i>{{ item.Similar_text|default:"-" }}</a>
+
+                    </div>
+                    <div class="small text-muted">
+                        {{ item.sea_text }} | {{ item.styletype }} | {{ item.proctype_text }}
+                        <span class="float-end text-danger">{{ item.PRICE|floatformat:"0g" }} HK$</span>
+                    </div>
+                    <div class="small mt-1">
+                        <strong>{{ item.QTY|floatformat:"0g" }}</strong> pcs
+                        <span class="float-end text-danger">{{ item.FOB|floatformat:"0g" }} HK$</span>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- 分頁 -->
+    {% if is_paginated %}
+        <nav class="d-flex justify-content-center mt-5">
+            <ul class="pagination">
+                {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link"
+                                             href="?{% param_replace page=page_obj.previous_page_number %}"><<</a>
+                    </li>{% else %}
+                    <li class="page-item disabled"><span class="page-link"><<</span></li>{% endif %}
+                <li class="page-item {% if page_obj.number == 1 %}active{% endif %}"><a class="page-link"
+                                                                                        href="?{% param_replace page=1 %}">1</a>
+                </li>
+                {% if page_obj.number > 5 %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+                {% for i in page_obj.paginator.page_range %}
+                    {% if i >= page_obj.number|add:"-4" and i <= page_obj.number|add:"4" and i > 1 and i < page_obj.paginator.num_pages %}
+                        <li class="page-item {% if page_obj.number == i %}active{% endif %}"><a class="page-link"
+                                                                                                href="?{% param_replace page=i %}">{{ i }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.number < page_obj.paginator.num_pages|add:"-4" %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+                {% if page_obj.paginator.num_pages > 1 %}
+                    <li class="page-item {% if page_obj.number == page_obj.paginator.num_pages %}active{% endif %}">
+                        <a class="page-link"
+                           href="?{% param_replace page=page_obj.paginator.num_pages %}">{{ page_obj.paginator.num_pages }}</a>
+                    </li>
+                {% endif %}
+                {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link"
+                                             href="?{% param_replace page=page_obj.next_page_number %}">>></a>
+                    </li>{% else %}
+                    <li class="page-item disabled"><span class="page-link">>></span></li>{% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const filterForm = document.getElementById('filterForm');
+
+            function updateHidden(name, value) {
+                filterForm.querySelectorAll(`input[name="${name}"]`).forEach(el => el.remove());
+                if (value !== '' && value !== null) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    input.value = value;
+                    filterForm.appendChild(input);
+                }
+            }
+
+            // 一般篩選項目
+            document.querySelectorAll('.dropdown-item:not([data-param])').forEach(item => {
+                item.addEventListener('click', function () {
+                    const value = this.dataset.value || '';
+                    const text = this.textContent.trim();
+                    const panel = this.closest('.dropdown-panel');
+                    const btn = panel.previousElementSibling;
+                    const field = panel.id.replace('panel-', '') + '_text';
+
+                    const label = btn.textContent.split('：')[0] || btn.innerText.split('：')[0];
+                    const display = (value === '' || text.includes('全部')) ? '全部' : text;
+                    btn.innerHTML = `${label}：${display}`;
+
+                    btn.classList.toggle('filtered', value && !text.includes('全部'));
+                    updateHidden(field, value);
+                    panel.classList.remove('show');
+                    if (panel.popper) panel.popper.destroy();
+                    filterForm.submit();
+                });
+            });
+
+            // 排序、顯示、貨期（帶圖標）
+            document.querySelectorAll('.dropdown-item[data-param]').forEach(item => {
+                item.addEventListener('click', function () {
+                    const param = this.dataset.param;
+                    const value = this.dataset.value;
+                    const icon = this.dataset.icon;
+                    const text = this.dataset.text;
+                    const panel = this.closest('.dropdown-panel');
+                    const btn = panel.previousElementSibling;
+
+                    updateHidden(param, value);
+
+                    const label = btn.id === 'btn-order' ? '排序' : btn.id === 'btn-display' ? '顯示' : '貨期';
+                    btn.innerHTML = `${label}： <i class="fas fa-${icon} me-1"></i>${text}`;
+
+                    panel.classList.remove('show');
+                    if (panel.popper) panel.popper.destroy();
+                    filterForm.submit();
+                });
+            });
+
+            // 下拉選單開關（關鍵修復）
+            let popper = null;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const panel = btn.nextElementSibling;
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+
+                    // 關閉其他面板
+                    document.querySelectorAll('.dropdown-panel.show').forEach(p => {
+                        p.classList.remove('show');
+                        if (p.popper) p.popper.destroy();
+                    });
+                    document.querySelectorAll('.filter-btn.active').forEach(b => b.classList.remove('active'));
+
+                    if (panel.classList.contains('show')) {
+                        panel.classList.remove('show');
+                        if (popper) popper.destroy();
+                        return;
+                    }
+
+                    panel.classList.add('show');
+                    btn.classList.add('active');
+
+                    popper = Popper.createPopper(btn, panel, {
+                        placement: 'bottom-start',
+                        modifiers: [{name: 'offset', options: {offset: [0, 8]}}]
+                    });
+                    panel.popper = popper;
+                });
+            });
+
+            // 點空白關閉
+            document.addEventListener('click', () => {
+                document.querySelectorAll('.dropdown-panel.show').forEach(p => {
+                    p.classList.remove('show');
+                    if (p.popper) p.popper.destroy();
+                });
+                document.querySelectorAll('.filter-btn.active').forEach(b => b.classList.remove('active'));
+            });
+
+            // 圖片放大
+            document.getElementById('imageModal').addEventListener('show.bs.modal', e => {
+                document.getElementById('modalImage').src = e.relatedTarget.src;
+            });
+
+            // 加入購物車 Toast
+            window.getAjax = function (url, msg) {
+                fetch(url)
+                    .then(r => r.json())
+                    .then(() => {
+                        const t = document.createElement('div');
+                        t.className = "position-fixed bottom-0 end-0 p-3";
+                        t.style.zIndex = "9999";
+                        t.innerHTML = `
+                            <div class="toast align-items-center text-white bg-success border-0" role="alert">
+                                <div class="d-flex">
+                                    <div class="toast-body">Success ${msg} 已加入清單</div>
+                                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                                </div>
+                            </div>`;
+                        document.body.appendChild(t);
+                        new bootstrap.Toast(t.querySelector('.toast'), {delay: 3000}).show();
+                        setTimeout(() => t.remove(), 4000);
+                    })
+                    .catch(() => alert('加入失敗'));
+            };
+        });
+    </script>
+{% endblock %}

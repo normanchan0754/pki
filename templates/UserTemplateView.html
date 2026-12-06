@@ -1,0 +1,224 @@
+{% extends 'basePRD26.html' %}
+{% load static %}
+{% block content %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動態配置表格模板</title>
+    {#    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">#}
+    {#    <link href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.1/dist/bootstrap-table.min.css" rel="stylesheet">#}
+    {#    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">#}
+
+    <body class="bg-light">
+
+    <div class="container mt-4">
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-primary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-search"></i> 動態查詢條件</h5>
+            </div>
+            <div class="card-body">
+                <form id="searchForm" class="row g-3">
+                    <div id="dynamicSearchFields" class="row g-3 m-0"></div>
+
+                    <div class="col-12 border-top pt-3 text-end">
+                        <div style="display:inline-flex;white-space:nowrap;gap:8px;">
+                            <button type="button" class="btn btn-secondary" id="btnReset">重置</button>
+                            <button type="submit" class="btn btn-primary" id="btnSearch">查詢</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-secondary text-white w-100">
+                <h5 class="card-title mb-0"><i class="bi bi-table"></i> 資料展示列表</h5>
+            </div>
+            <div class="card-body">
+                <table id="mainTable" data-toolbar="#toolbar"></table>
+            </div>
+        </div>
+    </div>
+
+    {#    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>#}
+    {##}
+    {#    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>#}
+    {##}
+    {#    <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.1/dist/bootstrap-table.min.js"></script>#}
+    {#    <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.1/dist/locale/bootstrap-table-zh-TW.min.js"></script>#}
+    {#    <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.1/dist/extensions/export/bootstrap-table-export.min.js"></script>#}
+
+    <script>
+        // 透過 Django safe 過濾器接收後端發送的 JSON 配置
+        const configFromServer = {{ backend_config_json|safe }};
+
+        // 這是 Django 解析後的 URL，例如："/pkiapp/prdplan/json_fac_sch/"
+        const baseDataUrl = configFromServer.dataUrl;
+
+        $(document).ready(function () {
+            // 1. 動態渲染查詢條件
+            if (configFromServer.searchConditions) {
+                renderSearchConditions(configFromServer.searchConditions);
+            }
+
+            // 2. 初始化表格（判斷是否自動抓取欄位）
+            if (configFromServer.tableColumns && configFromServer.tableColumns.length > 0) {
+                initBootstrapTable(configFromServer.tableColumns, baseDataUrl);
+            } else {
+                console.log("後端未提供 tableColumns，啟動自動偵測欄位機制...");
+
+                // 呼叫 Django 給的 dataUrl 抓取一筆資料來解析欄位
+                $.get(baseDataUrl, {limit: 1, offset: 0}, function (res) {
+                    let sampleRow = null;
+                    if (res.rows && res.rows.length > 0) {
+                        sampleRow = res.rows[0];
+                    } else if (Array.isArray(res) && res.length > 0) {
+                        sampleRow = res[0];
+                    }
+
+                    if (sampleRow) {
+                        const autoColumns = Object.keys(sampleRow).map(key => {
+                            return {field: key, title: key, sortable: true};
+                        });
+                        initBootstrapTable(autoColumns, baseDataUrl);
+                    } else {
+                        initBootstrapTable([{field: 'id', title: '無資料'}], baseDataUrl);
+                    }
+                }).fail(function () {
+                    alert("從 Django URL 自動獲取資料欄位失敗，請檢查權限或網址。");
+                });
+            }
+
+            // 3. 關鍵修改：安全拼接 Django URL 與 查詢條件,這裏只是加了問號查詢，前面是不變的
+            $('#searchForm').on('submit', function (e) {
+                e.preventDefault(); // 💡 關鍵點 1：阻止了網頁表單的原生送出（跳轉）,後續的資料是由
+
+                const searchParams = $(this).serialize(); // 格式如: username=jack&status=active
+                if (!searchParams) return; // 如果沒輸入任何條件，就不重複刷新
+
+                // 偵測 Django 給的 dataUrl 裡面有沒有包含問號 '?'
+                // 如果有（例如 /path/?a=1），就用 '&' 接續：/path/?a=1&username=jack
+                // 如果沒有（例如 /path/），就用 '?' 接續：/path/?username=jack
+                const separator = baseDataUrl.indexOf('?') !== -1 ? '&' : '?';
+                const newUrl = `${baseDataUrl}${separator}${searchParams}`;
+
+                console.log("表格即將請求的 Django 完整網址:", newUrl);
+
+                $('#mainTable').bootstrapTable('refresh', {
+                    url: newUrl,
+                    pageNumber: 1 // 每次新查詢強制回到第一頁
+                });
+            });
+
+            // 4. 關鍵修改：重置按鈕
+            $('#btnReset').on('click', function () {
+                $('#searchForm')[0].reset();
+
+                // 還原回 Django 給的最初乾淨 URL
+                $('#mainTable').bootstrapTable('refresh', {
+                    url: baseDataUrl,
+                    pageNumber: 1
+                });
+            });
+        });
+
+        /**
+         * 初始化 Bootstrap Table
+         */
+        function initBootstrapTable(columns, url) {
+            $('#mainTable').bootstrapTable({
+                url: url,
+                columns: columns,
+                method: 'get',
+                dataType: 'json',
+                pagination: true,
+                sidePagination: 'server', // 伺服器端分頁，會自動在 URL 後面補上 &limit=10&offset=0
+                pageSize: 10,
+                pageList: [10, 25, 50],
+                showColumns: true,
+                showRefresh: true,
+                locale: 'zh-TW',
+                {#sidePagination: 'server',#}
+                classes: 'table table-bordered table-hover table-striped',
+                // ==========================================
+                // 核心修改：開啟並設定只導出 Excel
+                // ==========================================
+                showExport: true,              // 在工具列顯示「匯出」按鈕
+                exportDataType: 'all',         // 匯出類型選擇：'basic'(當前頁)、'all'(所有分頁)、'selected'(已勾選)
+                exportTypes: ['excel'],        // 💡 關鍵：嚴格限制下拉選單只出現 ['excel'] 格式
+
+                exportOptions: {
+                    fileName: 'EXPORT_' + new Date().toISOString().slice(0, 10), // 預設導出的檔名
+                    worksheetName: 'Sheet1',    // Excel 的分頁工作表名稱
+                    ignoreColumn: ['checkbox'] // 如果你表格最前面有勾選欄，可以設定忽略不匯出
+                },
+                {% comment %}            // 💡 新增這個轉換器：當前端收到後端資料時，先手動對齊欄位名稱
+                        responseHandler: function (res) {
+                            return {
+                                // 假設後端給的是 total_count，我們手動轉給套件需要的 total
+                                total: res.total_count,
+                                // 假設後端給的是 data，我們手動轉給套件需要的 rows
+                                rows: res.data
+                            };
+                        }{% endcomment %}
+                queryParams: function (params) {
+                    return params;
+                }
+            });
+        }
+
+
+        /**
+         * 動態建立查詢條件 HTML 結構 (支援 text, select, date_range, checkbox, radio)
+         */
+        function renderSearchConditions(conditions) {
+            const $container = $('#dynamicSearchFields').empty();
+
+            conditions.forEach(item => {
+                let colHtml = `<div class="col-md-4">
+    <label class="form-label fw-semibold d-block">${item.label}</label>`;
+
+                if (item.type === 'text') {
+                    colHtml += `<input type="text" class="form-control" id="${item.id}" name="${item.id}" placeholder="${item.placeholder || ''}">`;
+                } else if (item.type === 'select') {
+                    colHtml += `<select class="form-select" id="${item.id}" name="${item.id}">`;
+                    item.options.forEach(opt => {
+                        colHtml += `<option value="${opt.value}">${opt.text}</option>`;
+                    });
+                    colHtml += `</select>`;
+                } else if (item.type === 'date_range') {
+                    // ✅ 修正點：確保 input-group 有正確的 </div> 結尾
+                    colHtml += `<div class="input-group">
+        <input type="date" class="form-control" id="${item.start_id}" name="${item.start_id}">
+        <span class="input-group-text">至</span>
+        <input type="date" class="form-control" id="${item.end_id}" name="${item.end_id}">
+    </div>`;
+                } else if (item.type === 'checkbox') {
+                    colHtml += `<div class="d-flex flex-wrap gap-3 pt-2">`;
+                    item.options.forEach((opt, index) => {
+                        const uniqueId = `${item.id}_${index}`;
+                        colHtml += `<div class="form-check">
+            <input class="form-check-input" type="checkbox" value="${opt.value}" id="${uniqueId}" name="${item.id}">
+            <label class="form-check-label" for="${uniqueId}">${opt.text}</label>
+        </div>`;
+                    });
+                    colHtml += `</div>`;
+                } else if (item.type === 'radio') {
+                    colHtml += `<div class="d-flex flex-wrap gap-3 pt-2">`;
+                    item.options.forEach((opt, index) => {
+                        const uniqueId = `${item.id}_${index}`;
+                        const isChecked = opt.checked ? 'checked' : '';
+
+                        colHtml += `<div class="form-check">
+            <input class="form-check-input" type="radio" value="${opt.value}" id="${uniqueId}" name="${item.id}" ${isChecked}>
+            <label class="form-check-label" for="${uniqueId}">${opt.text}</label>
+        </div>`;
+                    });
+                    colHtml += `</div>`;
+                }
+
+                colHtml += `</div>`; // 這是閉合 col-md-4 的
+                $container.append(colHtml);
+            });
+        }
+    </script>
+{% endblock %}

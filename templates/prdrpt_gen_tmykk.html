@@ -1,0 +1,66 @@
+{% extends 'basePRD.html' %}
+<div class="container">
+    <div class="row">
+        <div>
+            {% block content %}
+            <div class="container-fluid">
+                <div class="row-fluid">
+                    <p class="h3">Excel 试算中排表</p>
+                    <p class="h4">說明：</p>
+                    <p class="h6">選擇您的YKK文件，第一個sheet為原始進度檔 (.xlsx)</p<>
+                </div>
+                <div class="row-fluid">
+                    <div class="span6">
+                        <form id="myform" method="POST" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <table>
+                                {% for field in myform %}
+                                <div class="form-group h5 btn btn-dark">
+                                    {{ field }}
+                                </div>
+                                {% endfor %}
+                                <!--                                {{ myform.myfile }}-->
+                            </table>
+                            <input id="isajax" class="btn btn-primary" type="submit" name="submit" value="生成excel">
+                        </form>
+                        <div id="output"></div>
+
+                        <script>
+                            $('#myform').on('暫不用submit', function(e){
+                            // $('#isajax').on('click', function (e) {
+                                alert("Hello! I am an alert box!!");
+                                e.preventDefault();
+                                var form = new FormData(document.getElementById("myform"));
+                                $.ajax({
+                                    // type: "GET",
+                                    type: "POST",
+                                    url: "{% url 'pkiapp:GenRpt_tmykkAjax' %}",
+                                    // data: form,
+                                    data: {
+                                        // "myfile": $("#form"),
+                                        csrfmiddlewaretoken: '{{ csrf_token }}',
+                                        dataType: "json",
+                                    },
+
+                                    success: function (data) {
+                                        alert("failure");
+                                        // $('#output').html(data.msg) /* response message */
+                                        $('#output').html(data);
+                                        // $('#output').val(data);
+                                    },
+                                    failure: function () {
+                                        alert("failure");
+                                    }
+                                });
+                            });
+                        </script>
+                    </div>
+                </div>
+            </div>
+
+            {% endblock %}
+
+        </div>
+
+    </div>
+</div>

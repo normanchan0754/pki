@@ -1,0 +1,462 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PKI Pro Kingtex Vietnam 海報設計工作坊 (Django 版)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', 'Montserrat', sans-serif; }
+        .font-sans { font-family: 'Montserrat', 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+            50% { transform: scale(1.03); box-shadow: 0 0 20px rgba(239, 68, 68, 0.7); }
+        }
+        .animate-pulseGlow { animation: pulseGlow 1.8s infinite ease-in-out; }
+        @keyframes ribbonFloat {
+            0%, 100% { transform: translateY(0) rotate(-1deg); }
+            50% { transform: translateY(-4px) rotate(1deg); }
+        }
+        .animate-ribbon { animation: ribbonFloat 4s infinite ease-in-out; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen" x-data="{
+    data: {{ initial_data|safe }},
+    activeTab: 'content',
+    isExporting: false,
+    showToast: false,
+    toastMessage: '',
+    triggerToast(msg) {
+        this.toastMessage = msg;
+        this.showToast = true;
+        setTimeout(() => { this.showToast = false; }, 4000);
+    },
+    exportPoster() {
+        this.isExporting = true;
+        this.triggerToast('正在生成超高清招工海報圖片...');
+
+        let activeCanvasId = 'poster-canvas-classic';
+        if (this.data.selectedTemplate === 'usi-modern') activeCanvasId = 'poster-canvas-modern';
+        if (this.data.selectedTemplate === 'molex-crimson') activeCanvasId = 'poster-canvas-crimson';
+
+        const node = document.getElementById(activeCanvasId);
+
+        // 使用 html2canvas 導出超清海報
+        html2canvas(node, {
+            useCORS: true,
+            allowTaint: true,
+            scale: 2, // 雙倍導出更清晰
+            backgroundColor: null
+        }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `PKI_Recruitment_Poster_${this.data.selectedTemplate}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            this.isExporting = false;
+            this.triggerToast('🎉 海報成功導出並下載！');
+        }).catch(err => {
+            console.error(err);
+            this.isExporting = false;
+            this.triggerToast('❌ 導出失敗，請重試');
+        });
+    }
+}">
+
+    <header class="bg-slate-950 border-b border-slate-800/80 px-6 py-4 flex items-center justify-between sticky top-0 z-50 shadow-md">
+        <div class="flex items-center space-x-3">
+            <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="50" cy="50" r="47" fill="#003399" stroke="#ffffff" strokeWidth="4" />
+                <circle cx="50" cy="50" r="42" stroke="#ffffff" strokeWidth="2" />
+                <text x="50" y="58" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="34" font-style="italic" text-anchor="middle">PKI</text>
+            </svg>
+            <div>
+                <h1 class="text-md font-bold tracking-wide text-white uppercase">PKI Pro Kingtex Poster Studio</h1>
+                <p class="text-[10px] text-slate-400 font-medium">寶仁越南招工海報本地自適應編輯器（Django MTV 架構架設）</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <button @click="exportPoster()" :disabled="isExporting" class="bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-slate-950 font-black text-xs px-5 py-2.5 rounded-xl shadow-lg transition-all flex items-center space-x-2 disabled:opacity-50">
+                <span x-show="!isExporting">💾 導出超清海報 PNG</span>
+                <span x-show="isExporting">正在渲染中...</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-[1600px] mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 h-[calc(100vh-80px)]">
+
+        <section class="lg:col-span-5 bg-slate-900/40 border border-slate-800/60 rounded-2xl flex flex-col overflow-hidden shadow-inner backdrop-blur-sm">
+            <div class="bg-slate-950/80 p-2 border-b border-slate-800 flex space-x-2 shrink-0">
+                <button @click="activeTab = 'content'" :class="activeTab === 'content' ? 'bg-[#003399] text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'" class="flex-1 py-2 px-3 text-xs font-bold rounded-lg transition-all">
+                    📝 招工核心文案編輯
+                </button>
+                <button @click="activeTab = 'background'" :class="activeTab === 'background' ? 'bg-[#003399] text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'" class="flex-1 py-2 px-3 text-xs font-bold rounded-lg transition-all">
+                    🎨 海報樣式與背景
+                </button>
+            </div>
+
+            <div class="p-4 space-y-5 overflow-y-auto flex-1 no-scrollbar text-xs">
+
+                <div x-show="activeTab === 'content'" class="space-y-4">
+                    <div class="bg-slate-950/40 p-3 rounded-xl border border-slate-800/60 space-y-3">
+                        <h3 class="text-yellow-400 font-bold border-b border-slate-800 pb-1">1. 公司名稱與主標題</h3>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">工廠越文名稱</label>
+                            <input type="text" x-model="data.factoryNameVi" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">工廠中文對照</label>
+                            <input type="text" x-model="data.factoryNameZh" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">招工大標題 (越文)</label>
+                            <input type="text" x-model="data.headlineVi" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">招工大標題 (中文)</label>
+                            <input type="text" x-model="data.headlineZh" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/40 p-3 rounded-xl border border-slate-800/60 space-y-3">
+                        <h3 class="text-emerald-400 font-bold border-b border-slate-800 pb-1">2. 核心薪資與新人福利焦點</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">綜合最低薪資</label>
+                                <input type="text" x-model="data.totalSalaryMin" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none font-bold text-emerald-400">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">綜合最高薪資</label>
+                                <input type="text" x-model="data.totalSalaryMax" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none font-bold text-emerald-400">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">新人獎勵金 (越文)</label>
+                                <input type="text" x-model="data.newJoinerBonusVi" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none font-bold text-yellow-400">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">新人獎勵金 (中文)</label>
+                                <input type="text" x-model="data.newJoinerBonusZh" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:border-blue-500 outline-none font-bold text-yellow-400">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/40 p-3 rounded-xl border border-slate-800/60 space-y-3">
+                        <h3 class="text-blue-400 font-bold border-b border-slate-800 pb-1">3. 職位一：車位工與普工明細</h3>
+                        <div>
+                            <input type="text" x-model="data.pos1TitleVi" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-white mb-2 font-bold">
+                            <input type="text" x-model="data.pos1TitleZh" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-300 font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">職位一具體描述 (越文)</label>
+                            <textarea x-model="data.pos1ReqVi" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/40 p-3 rounded-xl border border-slate-800/60 space-y-3">
+                        <h3 class="text-amber-500 font-bold border-b border-slate-800 pb-1">4. 招募熱線與應聘工廠地址</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">連絡電話 (熱線)</label>
+                                <input type="text" x-model="data.contactPhone" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-bold text-yellow-400">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">聯繫人/部門</label>
+                                <input type="text" x-model="data.contactPerson" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'background'" class="space-y-4">
+                    <div class="bg-slate-950/40 p-4 rounded-xl border border-slate-800/60 space-y-3">
+                        <h3 class="text-white font-bold">選擇海報主題風格 (完美還原三大渲染樣式)</h3>
+                        <div class="grid grid-cols-1 gap-2.5">
+                            <label class="flex items-center space-x-3 p-3 bg-slate-950 rounded-xl border cursor-pointer transition-all" :class="data.selectedTemplate === 'usi-classic' ? 'border-blue-500 bg-blue-950/20' : 'border-slate-800'">
+                                <input type="radio" name="template" value="usi-classic" x-model="data.selectedTemplate" class="hidden">
+                                <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center" :class="data.selectedTemplate === 'usi-classic' ? 'border-blue-500' : 'border-slate-600'">
+                                    <div class="w-2 h-2 rounded-full bg-blue-500" x-show="data.selectedTemplate === 'usi-classic'"></div>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-white">🔷 科技經典藍 (TemplateClassic)</p>
+                                    <p class="text-[11px] text-slate-400">藍底對稱黃金條幅，穩重且轉化率極高，適合經典大廠宣傳</p>
+                                </div>
+                            </label>
+
+                            <label class="flex items-center space-x-3 p-3 bg-slate-950 rounded-xl border cursor-pointer transition-all" :class="data.selectedTemplate === 'usi-modern' ? 'border-emerald-500 bg-emerald-950/20' : 'border-slate-800'">
+                                <input type="radio" name="template" value="usi-modern" x-model="data.selectedTemplate" class="hidden">
+                                <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center" :class="data.selectedTemplate === 'usi-modern' ? 'border-emerald-500' : 'border-slate-600'">
+                                    <div class="w-2 h-2 rounded-full bg-emerald-500" x-show="data.selectedTemplate === 'usi-modern'"></div>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-white">💎 現代極簡白 (TemplateModern)</p>
+                                    <p class="text-[11px] text-slate-400">亮白網格卡片流派，高質感字體排版，適合展示優良福利環境</p>
+                                </div>
+                            </label>
+
+                            <label class="flex items-center space-x-3 p-3 bg-slate-950 rounded-xl border cursor-pointer transition-all" :class="data.selectedTemplate === 'molex-crimson' ? 'border-red-500 bg-red-950/20' : 'border-slate-800'">
+                                <input type="radio" name="template" value="molex-crimson" x-model="data.selectedTemplate" class="hidden">
+                                <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center" :class="data.selectedTemplate === 'molex-crimson' ? 'border-red-500' : 'border-slate-600'">
+                                    <div class="w-2 h-2 rounded-full bg-red-500" x-show="data.selectedTemplate === 'molex-crimson'"></div>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-white">🛑 激情炫目紅 (TemplateCrimson)</p>
+                                    <p class="text-[11px] text-slate-400">深緋紅與黃金撞色爆款，高光霓虹斑塊，極度吸引眼球</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/40 p-4 rounded-xl border border-slate-800/60 space-y-3">
+                        <h3 class="text-white font-bold">背景向量線條與實際廠房景觀</h3>
+                        <div>
+                            <label class="block text-slate-400 mb-1">場景渲染底圖選擇</label>
+                            <select x-model="data.backgroundStyle" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white outline-none">
+                                <option value="ct-factory">寶仁現代化總部大樓 (CT Factory)</option>
+                                <option value="sewing-floor">精益自動化縫紉車間 (Sewing Floor)</option>
+                                <option value="6s-hallway">6S標準無塵空調走廊 (6S Hallway)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="flex justify-between text-slate-400 mb-1">
+                                <span>背景不透明度 (Opacity)</span>
+                                <span class="font-mono text-blue-400" x-text="data.bgOpacity"></span>
+                            </label>
+                            <input type="range" min="0" max="1" step="0.05" x-model="data.bgOpacity" class="w-full accent-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section class="lg:col-span-7 flex items-center justify-center bg-slate-950/40 rounded-2xl p-4 border border-slate-800/40 overflow-hidden relative">
+
+            <div class="w-full max-w-[420px] aspect-[9/16] bg-slate-900 shadow-2xl rounded-xl overflow-hidden relative border border-slate-800/80">
+
+                <div id="poster-canvas-classic" x-show="data.selectedTemplate === 'usi-classic'" class="relative w-full h-full bg-slate-900 overflow-hidden flex flex-col font-sans select-none">
+                    <div class="absolute inset-0 z-0">
+                        <img src="{% static 'images/CT.png' %}" x-show="data.backgroundStyle === 'ct-factory'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                        <img src="{% static 'images/6S.png' %}" x-show="data.backgroundStyle === '6s-hallway'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                        <img src="{% static 'images/6S2.png' %}" x-show="data.backgroundStyle === 'sewing-floor'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                    </div>
+
+                    <div class="absolute top-3 right-3 z-30 w-16 h-16 rounded-xl border-2 border-white shadow-xl overflow-hidden bg-slate-900">
+                        <img src="{% static 'images/CT.png' %}" class="w-full h-full object-cover">
+                    </div>
+
+                    <div class="relative z-10 bg-gradient-to-r from-[#003399] to-[#001f5c] text-white py-2.5 px-4 flex items-center justify-between border-b-2 border-yellow-400 shadow shrink-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-white p-0.5 rounded-full w-7 h-7 flex items-center justify-center font-black text-[#003399] text-xs">PKI</div>
+                            <div class="text-left">
+                                <p class="text-[9px] font-black tracking-wide text-yellow-300 uppercase leading-none" x-text="data.factoryNameVi"></p>
+                                <p class="text-[8px] font-bold text-white/90 leading-none mt-0.5" x-text="data.factoryNameZh"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="relative z-10 p-3 flex flex-col flex-1 justify-between space-y-2.5">
+
+                        <div class="text-center bg-slate-950/70 py-2 px-1 rounded-xl border border-slate-800/80 backdrop-blur-sm shadow-md">
+                            <h2 class="text-sm font-black text-yellow-400 tracking-wide uppercase leading-tight" x-text="data.headlineVi"></h2>
+                            <p class="text-[10px] font-bold text-white mt-0.5" x-text="data.headlineZh"></p>
+                        </div>
+
+                        <div class="bg-gradient-to-br from-yellow-500 via-amber-400 to-yellow-500 rounded-xl p-3 text-center border-2 border-white shadow-lg relative overflow-hidden animate-pulseGlow">
+                            <span class="absolute top-0 left-0 bg-red-600 text-white font-black text-[7px] px-1.5 py-0.5 uppercase rounded-br shadow-sm">THU NHẬP • 綜合薪資</span>
+                            <div class="flex items-baseline justify-center space-x-1 mt-1">
+                                <span class="text-xl font-black text-red-600 tracking-tight" x-text="data.totalSalaryMin"></span>
+                                <span class="text-xs font-bold text-slate-950 font-mono">~</span>
+                                <span class="text-xl font-black text-red-600 tracking-tight" x-text="data.totalSalaryMax"></span>
+                                <span class="text-[9px] font-extrabold text-slate-950 ml-1" x-text="data.totalSalaryUnitVi"></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-red-600 border border-yellow-400 text-white rounded-lg py-1.5 px-3 flex items-center justify-between shadow-md">
+                            <div class="text-left">
+                                <span class="bg-yellow-400 text-red-700 font-black text-[7px] px-1 rounded uppercase">NEW BONUS</span>
+                                <p class="text-[10px] font-black text-yellow-300">THƯỞNG MỚI VÀO: <span class="text-white" x-text="data.newJoinerBonusVi"></span></p>
+                            </div>
+                            <p class="text-[9px] font-bold text-right text-white/90">新人入職獎勵<br><span class="text-yellow-300" x-text="data.newJoinerBonusZh"></span></p>
+                        </div>
+
+                        <div class="bg-slate-950/80 border-l-4 border-blue-500 p-2.5 rounded-r-xl shadow space-y-1">
+                            <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+                                <h4 class="text-[10px] font-black text-blue-400" x-text="data.pos1TitleVi"></h4>
+                                <span class="bg-blue-900/60 text-blue-300 text-[8px] px-1 rounded font-mono" x-text="data.pos1Limit"></span>
+                            </div>
+                            <p class="text-[9px] text-white/95 font-bold leading-tight" x-text="data.pos1ReqVi"></p>
+                            <p class="text-[8px] text-slate-400 font-medium leading-tight" x-text="data.pos1TitleZh"></p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="bg-slate-950/90 border border-slate-800 p-1.5 rounded flex items-center space-x-1.5">
+                                <div class="bg-emerald-600 text-white font-bold p-1 rounded text-[8px]">6S</div>
+                                <div class="text-[8px] leading-tight">
+                                    <p class="font-bold text-emerald-400">Xưởng Điều Hòa</p>
+                                    <p class="text-slate-400">6S空調車間</p>
+                                </div>
+                            </div>
+                            <div class="bg-slate-950/90 border border-slate-800 p-1.5 rounded flex items-center space-x-1.5">
+                                <div class="bg-amber-600 text-white font-bold p-1 rounded text-[8px]">📅</div>
+                                <div class="text-[8px] leading-tight">
+                                    <p class="font-bold text-amber-400">Nghỉ Thứ Bảy</p>
+                                    <p class="text-slate-400">固定週六休息</p>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="mt-auto bg-[#0a1128] text-white border-t-2 border-yellow-400 p-2.5 flex items-center justify-between shrink-0 relative z-10">
+                        <div class="text-left space-y-0.5">
+                            <p class="text-[7.5px] font-black tracking-widest text-yellow-400 uppercase leading-none">ỨNG TUYỂN TRỰC TIẾP / 招募熱線</p>
+                            <p class="text-xs font-black text-yellow-300 tracking-wider font-mono" x-text="data.contactPhone"></p>
+                            <p class="text-[8.5px] font-extrabold text-white" x-text="'📞 ' + data.contactPerson"></p>
+                            <p class="text-[6.5px] text-slate-400 truncate max-w-[240px]" x-text="data.factoryAddressVi"></p>
+                        </div>
+                        <div class="bg-yellow-400 text-slate-950 px-1.5 py-1 rounded text-center shrink-0">
+                            <span class="text-[6px] block font-black leading-none">RE-CODE</span>
+                            <span class="text-[8px] font-mono font-black" x-text="data.referralCode || 'PKI-HR'"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="poster-canvas-modern" x-show="data.selectedTemplate === 'usi-modern'" class="relative w-full h-full bg-slate-50 overflow-hidden flex flex-col font-sans select-none text-slate-800">
+                    <div class="absolute inset-0 z-0">
+                        <img src="{% static 'images/CT.png' %}" x-show="data.backgroundStyle === 'ct-factory'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                        <img src="{% static 'images/6S.png' %}" x-show="data.backgroundStyle === '6s-hallway'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                        <img src="{% static 'images/6S2.png' %}" x-show="data.backgroundStyle === 'sewing-floor'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                    </div>
+
+                    <div class="absolute top-3 right-3 z-30 w-16 h-16 rounded-xl border-2 border-blue-500 shadow-xl overflow-hidden bg-white">
+                        <img src="{% static 'images/CT.png' %}" class="w-full h-full object-cover">
+                    </div>
+
+                    <div class="relative z-10 bg-[#3b82f6] text-white py-2.5 px-4 flex items-center justify-between border-b-2 border-blue-600 shadow shrink-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-white p-0.5 rounded-full w-7 h-7 flex items-center justify-center font-black text-blue-600 text-xs">PKI</div>
+                            <div class="text-left">
+                                <p class="text-[9px] font-black tracking-wide text-white uppercase leading-none" x-text="data.factoryNameVi"></p>
+                                <p class="text-[8px] font-bold text-blue-100 leading-none mt-0.5" x-text="data.factoryNameZh"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="relative z-10 p-3 flex flex-col flex-1 justify-between space-y-2">
+                        <div class="text-center bg-white/95 py-2 px-1 rounded-xl border border-slate-200 shadow-md backdrop-blur-sm">
+                            <h2 class="text-sm font-black text-blue-600 tracking-wide uppercase leading-tight" x-text="data.headlineVi"></h2>
+                            <p class="text-[10px] font-bold text-slate-600 mt-0.5" x-text="data.headlineZh"></div>
+
+                        <div class="bg-slate-900 text-white rounded-xl p-3 text-center border-2 border-blue-400 shadow-xl relative overflow-hidden">
+                            <span class="absolute top-0 left-0 bg-blue-500 text-white font-black text-[7px] px-1.5 py-0.5 uppercase rounded-br shadow-sm">THU NHẬP TIÊU CHUẨN</span>
+                            <div class="flex items-baseline justify-center space-x-1 mt-1">
+                                <span class="text-xl font-black text-yellow-400 tracking-tight" x-text="data.totalSalaryMin"></span>
+                                <span class="text-xs font-bold text-slate-400 font-mono">~</span>
+                                <span class="text-xl font-black text-yellow-400 tracking-tight" x-text="data.totalSalaryMax"></span>
+                                <span class="text-[9px] font-extrabold text-slate-300 ml-1" x-text="data.totalSalaryUnitVi"></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white/90 border border-slate-200 p-2.5 rounded-xl shadow-sm space-y-1">
+                            <h4 class="text-[10px] font-black text-slate-900 border-b border-slate-100 pb-0.5" x-text="data.pos1TitleVi"></h4>
+                            <p class="text-[9px] text-slate-700 font-medium leading-tight" x-text="data.pos1ReqVi"></p>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto bg-slate-900 text-white border-t-2 border-blue-500 p-2.5 flex items-center justify-between shrink-0 relative z-10">
+                        <div class="text-left space-y-0.5">
+                            <p class="text-[7.5px] font-black tracking-widest text-[#60a5fa] uppercase leading-none">ỨNG TUYỂN TRỰC TIẾP / 招募熱線</p>
+                            <p class="text-xs font-black text-yellow-400 tracking-wider font-mono" x-text="data.contactPhone"></p>
+                            <p class="text-[8.5px] font-extrabold text-slate-200" x-text="'📞 ' + data.contactPerson"></p>
+                            <p class="text-[6.5px] text-slate-400 truncate max-w-[240px]" x-text="data.factoryAddressVi"></p>
+                        </div>
+                        <div class="bg-blue-500 text-white px-1.5 py-1 rounded text-center shrink-0">
+                            <span class="text-[6px] block font-black leading-none text-blue-100">RE-CODE</span>
+                            <span class="text-[8px] font-mono font-black" x-text="data.referralCode || 'PKI-HR'"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="poster-canvas-crimson" x-show="data.selectedTemplate === 'molex-crimson'" class="relative w-full h-full bg-[#0b0f19] overflow-hidden flex flex-col font-sans select-none text-slate-100">
+                    <div class="absolute inset-0 z-0">
+                        <img src="{% static 'images/CT.png' %}" x-show="data.backgroundStyle === 'ct-factory'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                        <img src="{% static 'images/6S.png' %}" x-show="data.backgroundStyle === '6s-hallway'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                        <img src="{% static 'images/6S2.png' %}" x-show="data.backgroundStyle === 'sewing-floor'" class="absolute inset-0 w-full h-full object-cover" :style="`opacity: ${data.bgOpacity}`">
+                    </div>
+
+                    <div class="absolute top-3 right-3 z-30 w-16 h-16 rounded-xl border-2 border-red-500 shadow-xl overflow-hidden bg-slate-950">
+                        <img src="{% static 'images/CT.png' %}" class="w-full h-full object-cover">
+                    </div>
+
+                    <div class="relative z-10 bg-slate-950 text-white py-2.5 px-4 flex items-center justify-between border-b-2 border-red-600 shadow shrink-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-red-600 p-0.5 rounded-full w-7 h-7 flex items-center justify-center font-black text-white text-xs">PKI</div>
+                            <div class="text-left">
+                                <p class="text-[9px] font-black tracking-wide text-red-500 uppercase leading-none" x-text="data.factoryNameVi"></p>
+                                <p class="text-[8px] font-bold text-slate-300 leading-none mt-0.5" x-text="data.factoryNameZh"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="relative z-10 p-3 flex flex-col flex-1 justify-between space-y-2.5">
+                        <div class="text-center bg-gradient-to-r from-red-950/80 to-slate-950/80 py-2 px-1 rounded-xl border border-red-900/50 backdrop-blur-sm shadow-md">
+                            <h2 class="text-sm font-black text-[#f87171] tracking-wide uppercase leading-tight" x-text="data.headlineVi"></h2>
+                            <p class="text-[10px] font-bold text-slate-300 mt-0.5" x-text="data.headlineZh"></p>
+                        </div>
+
+                        <div class="bg-gradient-to-r from-red-700 to-rose-600 rounded-xl p-3 text-center border-2 border-amber-400 shadow-lg relative overflow-hidden">
+                            <span class="absolute top-0 right-0 bg-yellow-400 text-slate-950 font-black text-[7px] px-1.5 py-0.5 rounded-bl shadow-sm">🔥 HOT RECRUIT</span>
+                            <div class="flex items-baseline justify-center space-x-1 mt-1">
+                                <span class="text-xl font-black text-yellow-300 tracking-tight" x-text="data.totalSalaryMin"></span>
+                                <span class="text-xs font-bold text-white font-mono">~</span>
+                                <span class="text-xl font-black text-yellow-300 tracking-tight" x-text="data.totalSalaryMax"></span>
+                                <span class="text-[9px] font-extrabold text-white ml-1" x-text="data.totalSalaryUnitVi"></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950/90 border-l-4 border-red-600 p-2.5 rounded-r-xl shadow space-y-1">
+                            <h4 class="text-[10px] font-black text-red-400" x-text="data.pos1TitleVi"></h4>
+                            <p class="text-[9px] text-slate-200 font-bold leading-tight" x-text="data.pos1ReqVi"></p>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto bg-black text-white border-t-2 border-red-600 p-2.5 flex items-center justify-between shrink-0 relative z-10">
+                        <div class="text-left space-y-0.5">
+                            <p class="text-[7.5px] font-black tracking-widest text-[#f87171] uppercase leading-none">ỨNG TUYỂN TRỰC TIẾP / 招募熱線</p>
+                            <p class="text-xs font-black text-[#facc15] tracking-wider font-mono" x-text="data.contactPhone"></p>
+                            <p class="text-[8.5px] font-extrabold text-white" x-text="'📞 ' + data.contactPerson"></p>
+                            <p class="text-[6.5px] text-gray-400 truncate max-w-[240px]" x-text="data.factoryAddressVi"></p>
+                        </div>
+                        <div class="bg-[#fbbf24] text-slate-950 px-1.5 py-1 rounded text-center shrink-0">
+                            <span class="text-[6px] block font-black leading-none text-slate-900/80">RE-CODE</span>
+                            <span class="text-[8px] font-mono font-black" x-text="data.referralCode || 'PKI-HR'"></span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <div class="fixed bottom-5 right-5 z-[100] transform transition-all duration-300 max-w-sm w-full" x-show="showToast" x-transition:enter="translate-y-8 opacity-0" x-transition:enter-end="translate-y-0 opacity-100" x-transition:leave="translate-y-8 opacity-0">
+        <div class="bg-slate-900 border border-blue-500/40 text-white rounded-xl py-3 px-4 shadow-2xl flex items-center space-x-3">
+            <div class="text-yellow-400 text-sm shrink-0">★</div>
+            <p class="text-xs font-semibold" x-text="toastMessage"></p>
+        </div>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,290 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% block content %}
+    <link href="{% static 'css/tabulator.css' %}" rel="stylesheet">
+    {#    <link href="{% static 'css/tabulator_bootstrap5.min.css' %}" rel="stylesheet">#}
+    <script src="{% static 'js/tabulator.js' %}"></script>
+    <link href="{% static 'css/flatpickr.css' %}" rel="stylesheet">
+    <script src="{% static 'js/flatpickr.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'js/xlsx.full.min.js' %}"></script>
+
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post" id="myform">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+
+    </div>
+
+    <div>
+        <button id="save" class="btn btn-success fa fa-upload">SAVE</button>
+        <button id="download-xlsx" class="btn btn-success fa fa-download">XLSX</button>
+    </div>
+    <div id="table-container"></div>
+
+
+    <script>
+        var headerMenu = function () {
+            var menu = [];
+            var columns = this.getColumns();
+            for (let column of columns) {
+
+                //create checkbox element using font awesome icons
+                let icon = document.createElement("i");
+                icon.classList.add("fas");
+                icon.classList.add(column.isVisible() ? "fa-check-square" : "fa-square");
+
+                //build label
+                let label = document.createElement("span");
+                let title = document.createElement("span");
+
+                title.textContent = " " + column.getDefinition().title;
+
+                label.appendChild(icon);
+                label.appendChild(title);
+
+                //create menu item
+                menu.push({
+                    label: label,
+                    action: function (e) {
+                        //prevent menu closing
+                        e.stopPropagation();
+
+                        //toggle current column visibility
+                        column.toggle();
+
+                        //change menu item icon
+                        if (column.isVisible()) {
+                            icon.classList.remove("fa-square");
+                            icon.classList.add("fa-check-square");
+                        } else {
+                            icon.classList.remove("fa-check-square");
+                            icon.classList.add("fa-square");
+                        }
+                    }
+                });
+            }
+
+            return menu;
+        };
+        var myAccessor = function (value, data, type, params, column) {
+            return value === null ? "" : value;
+        }
+    </script>
+
+
+
+    <script>
+        var dateEditor = (cell, onRendered, success, cancel, editorParams) => {
+            var editor = document.createElement("input");
+            editor.value = cell.getValue();
+            var datepicker = flatpickr(editor, {
+                enableTime: false,
+                dateFormat: "Y-m-d",
+                onClose: (selectedDates, dateStr, instance) => {
+                    success(dateStr);
+                    instance.destroy();
+                },
+            });
+            onRendered(() => {
+                editor.focus();
+            });
+            return editor;
+        };
+
+        var dateFormatter = function (cell) {
+            // Get the date value from the cell
+            var date = new Date(cell.getValue());
+            console.log('aaaaaaaaaaaaaaaaaaaaa')
+            // Format the date as needed, e.g., 'MM/DD/YYYY'
+            return (date.getMonth() + 1) + '/' + date.getDate() + '/' + date.getFullYear();
+        }
+
+        // 字串變變量
+        function _get(_var) {
+            let _script = 'var ret=' + _var;
+            eval(_script);
+            return ret;
+        }
+
+
+
+
+
+        {#$(document).ready(function () {#}
+
+        // 初始化时加载配置
+        myurl = "{{ dataurl }}"
+        mycolumn = JSON.parse('{{ columnarray|safe }}');
+        for (var item in mycolumn) {
+            for (var key in mycolumn[item]) {
+                if (mycolumn[item][key] === "dateEditor") {
+                    mycolumn[item][key] = _get(mycolumn[item][key]);
+                }
+                if (mycolumn[item][key] === "headerMenu") {
+                    mycolumn[item][key] = _get(mycolumn[item][key]);
+                }
+                if (mycolumn[item][key] === "myAccessor") {
+                    mycolumn[item][key] = _get(mycolumn[item][key]);
+                }
+            }
+        }
+
+        var table = new Tabulator("#table-container", {
+            ajaxURL: "{{ dataurl }}",// 后端 API 接口地址
+            layout: "fitColumns",//自适应表格宽度
+            pagination: "remote",//开启分页,使用后端分页
+            paginationSize:15,
+            paginationSizeSelector:[15, 30, 50, 100],
+            //responsiveLayout: true,
+            //frozenRows:1, 要設置高度才有效
+            //paginationSize: 100,// 每页[显示](https://geek.csdn.net/educolumr
+            movableColumns: true,      //allow column order to be changed
+            columns: mycolumn,
+            // persistenceMode:"cookie", //亂亂
+            persistence: true, // Enable persistence
+            persistenceID: "example-table", // Identifier for persistence
+            // Set the downloadDataFormatter 新版本已沒有使用，換accessorDownload
+{% comment %}            downloadDataFormatter: function (data) {
+                alert('aaaa');
+                return data.map(row => {
+                    // Create a new object to hold the transformed row data
+                    let transformedRow = {};
+                    for (let key in row) {
+                        if (row.hasOwnProperty(key)) {
+                            // Example transformation: convert string "N/A" to an empty string
+                            print(row[key])
+                            if (row[key] === null) {
+                                transformedRow[key] = ""; // Replace with an empty string
+                            } else if (typeof row[key] === "string") {
+                                // Transform other string values (e.g., capitalize)
+                                transformedRow[key] = row[key].toUpperCase(); // Capitalize all string values
+                            } else {
+                                transformedRow[key] = row[key]; // For other types, keep the same value
+                            }
+                        }
+                    }
+                    return transformedRow;
+                });
+            },{% endcomment %}
+            //persistenceMode:"cookie",
+            //persistence: {
+            //    columns: true, //persist column layout
+            //}
+            // 在表格编辑后保存配置
+        });
+
+        document.getElementById("save").addEventListener("click", function () {
+            var data = table.getData();
+            $.ajax({
+                type: "post",
+                url: "{% url 'pkiapp:json_projectsave' %}",
+                data: {
+                    dataType: 'json',// 返回值类型 一般设置为json
+                    'json': JSON.stringify(data),
+                    csrfmiddlewaretoken: '{{ csrf_token }}',
+                },
+                success: function (data) {
+                    alert("success");
+                },
+                failure: function () {
+                    alert("failure");
+                }
+            });
+        });
+        //trigger download of data.xlsx file
+        document.getElementById("download-xlsx").addEventListener("click", function () {
+            table.download("xlsx", "data.xlsx", {sheetName: "My Data"});
+        });
+
+{% comment %}        table.on("cellDblClick", function (e, cell) {
+            alert('aaaaaaaaaaaaaaaaaaaaaaaaa')
+            const date = new Date();
+            cell = date.getFullYear()+ '-' +(date.getMonth() + 1) + '-' + date.getDate();
+            //e - the click event object
+            //cell - cell component
+        });{% endcomment %}
+
+    </script>
+
+
+    {% comment %}<script>
+    var dateEditor = function (cell, onRendered, success, cancel, editorParams) {
+        //cell - the cell component for the editable cell
+        //onRendered - function to call when the editor has been rendered
+        //success - function to call to pass thesuccessfully updated value to Tabulator
+        //cancel - function to call to abort the edit and return to a normal cell
+        //editorParams - params object passed into the editorParams column definition property
+
+        //create and style editor
+        var editor = document.createElement("input");
+
+        editor.setAttribute("type", "date");
+
+        //create and style input
+        editor.style.padding = "3px";
+        editor.style.width = "100%";
+        editor.style.boxSizing = "border-box";
+
+        //Set value of editor to the current value of the cell
+        editor.value = luxon.DateTime.fromFormat(cell.getValue(), "dd/MM/yyyy").toFormat("yyyy-MM-dd")
+
+        //set focus on the select box when the editor is selected (timeout allows for editor to be added to DOM)
+        onRendered(function () {
+            editor.focus();
+            editor.style.css = "100%";
+        });
+
+        //when the value has been set, trigger the cell to update
+        function successFunc() {
+            success(luxon.DateTime.fromFormat(cell.getValue(), "yyyy-MM-dd").toFormat("yyyy-MM-dd"));
+            {#success(luxon.DateTime.fromFormat(cell.getValue(), "yyyy-MM-dd").toFormat("dd/MM/yyyy"));#}
+        }
+
+        editor.addEventListener("change", successFunc);
+        editor.addEventListener("blur", successFunc);
+
+        //return the editor element
+        return editor;
+    };
+    var table = new Tabulator("#table-container", {
+        ajaxURL: "{{ dataurl }}",// 后端 API 接口地址
+        layout: "fitColumns",//自适应表格宽度
+        pagination: "remote",//开启分页,使用后端分页
+        paginationSize: 10,// 每页[显示](https://geek.csdn.net/educolumr
+        movableColumns: true,      //allow column order to be changed
+        columns: [
+            {title: "ID", field: "id"},
+            {title: "年龄", field: "f1_plan_date", headerWordWrap:true,editor: true,},
+            {title: "姓名", field: "group_text", headerWordWrap:true,editor: true},
+        ],
+
+    });
+    document.getElementById("save").addEventListener("click", function () {
+        var data = table.getData();
+        $.ajax({
+            type: "post",
+            url: "{% url 'pkiapp:json_projectsave' %}",
+            data: {
+                dataType: 'json',// 返回值类型 一般设置为json
+                'json': JSON.stringify(data),
+                csrfmiddlewaretoken: '{{ csrf_token }}',
+            },
+            success: function (data) {
+                alert("success");
+            },
+            failure: function () {
+                alert("failure");
+            }
+        });
+    });
+</script>{% endcomment %}
+
+
+{% endblock %}
+
+
+
+
+

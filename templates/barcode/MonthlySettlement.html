@@ -1,0 +1,549 @@
+{% extends "basePRD.html" %}
+{% load static %}
+
+{% block content %}
+    <div class="container-fluid mt-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fa fa-unlock me-2"></i>Monthly settlement query
+                </h5>
+                <div class="header-actions">
+                    <a href='{% url 'pkiapp:settlement_detail_list' %}' class="text-white text-decoration-none">
+                        <i class="fa fa-lock me-1 text-warning"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <form id="searchForm" method="GET" class="row g-3 align-items-end" onsubmit="return validateSearch()">
+                    <div class="col-md-2">
+                        <label class="form-label">YEAR</label>
+                        <input type="number" name="year" class="form-control"
+                               value="{{ selected_year|default:'2026' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">MONTH</label>
+                        <select name="month" class="form-select">
+                            {% for m in month_range %}
+                                <option value="{{ m }}"
+                                        {% if selected_month|add:"0" == m %}selected{% endif %}>{{ m }}月
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">COMPANY</label>
+                        <select name="selected_company" id="id_company" class="form-select" required>
+                            <option value="">SELECT COMPANY...</option>
+                            {% for co in company_list %}
+                                <option value="{{ co.company }}"
+                                        {% if selected_company == co.company %}selected{% endif %}>
+                                    {{ co.company }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">PC NO</label>
+                        <input type="text" name="jobno_text" class="form-control" value="{{ selected_job|default:'' }}"
+                               placeholder="KEY IN PC NO...">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            <i class="fa fa-search me-1"></i> QUERY
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center bg-primary ">
+                <h5 class="mb-0 text-white">
+                    Pending Settlement Details
+                    <span class="badge bg-secondary ms-2" id="selectedCount"> 0 records Selected </span>
+                </h5>
+                <button id="balance" class="btn btn-light btn-sm">
+                    <i class="fas fa-table me-1"></i> EXCEL
+                </button>
+            </div>
+            <div class="modal fade" id="manualEntryModal" tabindex="-1">
+                <div class="modal-dialog modal-xl">
+                    <div class="modal-content">
+                        <div class="modal-header bg-warning">
+                            <h5 class="modal-title">Records to be filled</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="alert alert-info">Fill the missing data</div>
+                            <div id="missingRecordsList" class="table-responsive">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" id="confirmManualEntry" class="btn btn-primary">Confirm</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="customToolbar">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <button id="btnManualEntry" class="btn btn-primary btn-sm me-1" disabled>
+                        <i class="fas fa-plus-circle me-1"></i> Scan Records
+                    </button>
+                    <div class="text-info small">
+                        <i class="fa fa-exclamation-triangle me-1"></i>
+                        Note: Only one "checked" items can be operate.
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body p-0">
+                <table
+                        id="detailTable"
+                        data-toggle="table"
+                        data-search="true"
+                        data-toolbar="#customToolbar"
+                        data-show-columns="true"
+                        data-pagination="true"
+                        data-page-size="10"
+                        data-page-list="[10, 25, 50, All]"
+                        data-click-to-select="true"
+                        class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-primary">
+                    <tr>
+                        <th data-checkbox="true"></th>
+                        <th data-field="jobno" data-sortable="true">Job No</th>
+                        <th data-field="hgno" data-sortable="true">HG No</th>
+                        <th data-field="style" data-sortable="true">STYLE</th>
+                        <th data-field="mpo" data-sortable="true">MPO</th>
+                        <th data-field="group" data-sortable="true">GROUP</th>
+                        <th data-field="pc_qty" data-sortable="true" class="text-end">PC QTY</th>
+                        <th data-field="st_qty" class="text-end" style="width: 120px;">ST QTY</th>
+                        <th data-field="di_date" data-sortable="true" class="text-end">DI_DATE</th>
+                        <th data-field="pc_pics" data-sortable="true" class="text-end">PC_PICS</th>
+                        <th data-field="di_pics" data-sortable="true" class="text-end">DI_PICS</th>
+                        <th data-field="ve_pics" data-sortable="true" class="text-end">VE_PICS</th>
+                        <th data-field="ve_date" data-sortable="true" class="text-end">VE_DATE</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for item in pending_list %}
+                        <tr>
+                            <td></td>
+                            <td data-job="{{ item.jobno_text }}">{{ item.jobno_text }}</td>
+                            <td>{{ item.contract_no }}</td>
+                            <td class="fw-bold">{{ item.style_text }}</td>
+                            <td class="fw-bold">{{ item.mpo_text }}</td>
+                            <td>{{ item.group_text }}</td>
+                            <td class="text-end">{{ item.PC|floatformat:"g" }}</td>
+                            <td class="text-end">
+                                <input type="number"
+                                       class="form-control form-control-sm text-end settlement-qty-input"
+                                       data-job="{{ item.jobno_text }}"
+                                       value="{{ item.PC|floatformat:0 }}"
+                                       step="1">
+                            </td>
+                            <td class="text-end">{{ item.DI_DATE|date:"Y-m-d"|default:"-" }}</td>
+                            <td class="text-end">{{ item.PC_PICS|floatformat:"g" }}</td>
+                            <td class="text-end {% if item.DI_PICS == item.VE_PICS and item.DI_PICS != 0 %}text-primary fw-bold{% endif %}">
+                                {{ item.DI_PICS|floatformat:"g" }}
+                            </td>
+
+                            <td class="text-end {% if item.DI_PICS == item.VE_PICS and item.DI_PICS != 0 %}text-primary fw-bold{% endif %}">
+                                {{ item.VE_PICS|floatformat:"g" }}
+                            </td>
+                            <td class="text-end">{{ item.VE_DATE|date:"Y-m-d"|default:"-" }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if pending_list %}
+            <div class="card-footer bg-white py-3">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="text-danger small">
+                        <i class="fa fa-exclamation-triangle me-1"></i>
+                        Note: Only the "checked" items will be included in this settlement.
+                    </div>
+                    <button type="button" id="runsettle" onclick="runSettlement()"
+                            class="btn btn-danger btn-lg shadow">
+                        <i class="fa fa-lock me-1"></i> Settlement
+                    </button>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+    </div>
+
+    <script>
+        const $balance = $('#balance');
+
+        $(function () {
+            const $table = $('#detailTable');
+            const $selectedCount = $('#selectedCount');
+            const $btnManual = $('#btnManualEntry'); // 补登按钮
+
+            // 监听表格的选择/取消选择事件
+            $table.on('check.bs.table uncheck.bs.table check-all.bs.table uncheck-all.bs.table', function () {
+                const selections = $table.bootstrapTable('getSelections');
+
+                // 更新记录数显示
+                $selectedCount.text(`${selections.length} records Selected / Total ${$table.bootstrapTable('getData').length} records`);
+
+                // --- 核心控制逻辑 ---
+                // 1. 提取所有选中的唯一 Job No
+                const uniqueJobs = [...new Set(selections.map(item => item.jobno))];
+                // 2. 判断：只有当勾选了记录，且所有的记录都属于同一个 Job No 时，才启用按钮
+                // 如果你需要严格到“只能勾选一行”，则判断 selections.length === 1
+                if (uniqueJobs.length === 1) {
+                    $btnManual.prop('disabled', false);
+                    // 可选：改变颜色提醒用户有效
+                    $btnManual.addClass('shadow-sm').attr('title', `Selected Job: ${uniqueJobs[0]}`);
+                    console.log('1')
+                } else {
+                    $btnManual.prop('disabled', true);
+                    $btnManual.removeClass('shadow-sm').removeAttr('title');
+                    console.log('0')
+                }
+            });
+
+        });
+
+        function validateSearch() {
+            const company = document.getElementById('id_company').value;
+            if (!company) {
+                alert("Please select \"Company/Department\" before proceeding with the search!");
+                return false;
+            }
+            return true;
+        }
+
+        // 全選/全不選功能
+        function toggleAll(source) {
+            const checkboxes = document.querySelectorAll('.row-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = source.checked;
+            });
+            updateCount();
+        }
+
+        // 更新已選擇筆數顯示
+        function updateCount() {
+            const selected = document.querySelectorAll('.row-checkbox:checked').length;
+            const total = document.querySelectorAll('.row-checkbox').length;
+            document.getElementById('selectedCount').innerText = ` ${selected} records Seleted/ Total ${total} records`;
+
+            // 如果手動取消勾選任何一個，全選框也要同步狀態
+            document.getElementById('selectAll').checked = (selected === total && total > 0);
+        }
+
+        // 執行結算
+        {% comment %}        function runSettlement() {
+                    // 1. 收集所有被勾選的 ID
+                    const selectedCheckboxes = document.querySelectorAll('.row-checkbox:checked');
+                    const selectedIds = Array.from(selectedCheckboxes).map(cb => cb.value);
+                    // 1. 收集被勾選的 ID 以及它們對應的輸入框數值
+                    const settlementData = Array.from(selectedCheckboxes).map(cb => {
+                        const id = cb.value;
+                        // 透過 ID 找到同一個 row 裡的 qty-input
+                        const qtyInput = document.querySelector(`.qty-input[data-id="${id}"]`);
+                        return {
+                            id: id,
+                            qty: qtyInput ? qtyInput.value : 0
+                        };
+                    });
+                    if (selectedIds.length === 0) {
+                        alert("Please select at least one item for settlement!");
+                        return;
+                    }
+
+                    if (!confirm(`Are you sure you want to officially link these  ${selectedIds.length} selected items to the monthly statement?`)) return;
+
+                    // 透過 dataset 直接取得綁定的 jobno
+                    const selectedJobs = Array.from(selectedCheckboxes)
+                        .map(cb => cb.dataset.job)
+                        .filter((v, i, a) => a.indexOf(v) === i); // 去重
+
+                    if (selectedJobs.length === 0) {
+                        alert("Please select a job");
+                        return;
+                    }
+
+                    //alert("The PC No. you selected is: " + selectedJobs.join(", "));
+
+                    let formData = new FormData();
+                    formData.append('year', '{{ selected_year }}');
+                    formData.append('month', '{{ selected_month }}');
+                    formData.append('jobno_text', '{{ jobno_text }}');
+                    formData.append('selected_company', '{{ selected_company }}');
+                    // 將 ID 與 QTY 的組合轉成 JSON 字串傳給後端
+                    formData.append('settlement_data', JSON.stringify(settlementData));
+                    // 將 ID 數組轉為 JSON 字串傳送給後端,這個可以省略
+                    formData.append('selected_ids', JSON.stringify(selectedIds));
+
+                    formData.append('selectedJobs', JSON.stringify(selectedJobs));
+
+                    fetch("{% url 'pkiapp:settlement' %}", {
+                        method: 'POST',
+                        body: formData,
+                        headers: {'X-CSRFToken': '{{ csrf_token }}'}
+                    })
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.status === 'success') {
+                                alert(data.msg);
+                                location.reload();
+                            } else {
+                                alert("ERROR: " + data.msg);
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error:', error);
+                            alert("An execution error occurred. Please check your network or backend logs.");
+                        });
+                }{% endcomment %}
+
+        function runSettlement() {
+            const $table = $('#detailTable');
+            const selections = $table.bootstrapTable('getSelections');
+            const $btn = $('#runsettle');
+
+            if (selections.length === 0) {
+                alert("Please select at least one item for settlement!");
+                return;
+            }
+
+            const jobDataMap = new Map();
+
+            // 從選中的行中提取資料
+            // 注意：因為 ST QTY 是 Input，我們直接從 DOM 抓取當前的值
+            selections.forEach(row => {
+                // 從 row 物件中提取 jobno (對應 HTML 中的欄位內容)
+                // Bootstrap Table 會將 <td> 內的文字抓取為屬性
+                const jobNo = $(row.jobno).text() || row.jobno;
+
+                // 由於分頁可能導致部分 DOM 不在當前頁面，
+                // 建議透過 jQuery 查找所有頁面的 input 值（若資料量大建議將值存在 row data 中）
+                const qtyInput = $(`.settlement-qty-input[data-job="${jobNo}"]`);
+                const qtyValue = qtyInput.length ? qtyInput.val() : 0;
+
+                if (!jobDataMap.has(jobNo)) {
+                    jobDataMap.set(jobNo, qtyValue);
+                }
+            });
+
+            const settlementData = Array.from(jobDataMap, ([job, qty]) => ({job, qty}));
+
+            if (!confirm(`Confirm settlement for ${settlementData.length} unique Jobs?`)) return;
+
+            $btn.prop('disabled', true);
+
+            let formData = new FormData();
+            formData.append('year', '{{ selected_year }}');
+            formData.append('month', '{{ selected_month }}');
+            formData.append('selected_company', '{{ selected_company }}');
+            formData.append('settlement_data', JSON.stringify(settlementData));
+            formData.append('selectedJobs', JSON.stringify(Array.from(jobDataMap.keys())));
+
+            fetch("{% url 'pkiapp:settlement' %}", {
+                method: 'POST',
+                body: formData,
+                headers: {'X-CSRFToken': '{{ csrf_token }}'}
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert(data.msg);
+                        location.reload();
+                    } else {
+                        alert("ERROR: " + data.msg);
+                        $btn.prop('disabled', false);
+                    }
+                })
+                .catch(error => {
+                    console.error("Error:", error);
+                    $btn.prop('disabled', false);
+                });
+        }
+
+
+        $balance.click(function () {
+            let currentCompany = $('#id_company').val();
+            let formData = new FormData();
+            formData.append('year', '{{ selected_year }}');
+            formData.append('month', '{{ selected_month }}');
+            formData.append('selected_company', currentCompany);
+
+            fetch("{% url 'pkiapp:barcode_KC_balanceXLS' %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: formData
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error('網路回應不正確');
+                    // 從 Header 獲取檔名 (如果後端有傳 Access-Control-Expose-Headers)
+                    return response.blob();
+                })
+                .then(blob => {
+                    const downloadUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = 'GC_BALANCE.xlsx'; // 或者動態獲取
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(downloadUrl);
+                    a.remove();
+                })
+                .catch(error => console.error('下載失敗:', error));
+        });
+        $('#btnManualEntry').click(function () {
+            const $table = $('#detailTable');
+            const selections = $table.bootstrapTable('getSelections');
+            const company = $('#id_company').val();
+
+            if (!company) {
+                alert("COMPANY inputed");
+                return;
+            }
+
+            if (selections.length === 0) {
+                alert("No Job No (PC NO) Selected");
+                return;
+            }
+
+            // 从勾选的行中提取唯一的 Job No
+            // 这里的 item.jobno_text 对应的是 table 里的 data-field
+            const selectedJobNos = [...new Set(selections.map(item => {
+                // 如果你的 data-field 是 jobno，且内容包含 HTML，则需要处理
+                // 根据你的 HTML：<td data-job="{{ item.jobno_text }}">{{ item.jobno_text }}</td>
+                // Bootstrap table 通常能直接拿到 row 对象的属性
+                return item.jobno;
+            }))];
+
+            // 1. 获取缺失记录
+// 将选中的 Job Nos 传给后端
+            fetch("{% url 'pkiapp:check_missing_barcode' %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    company: company,
+                    jobnos: selectedJobNos
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        renderMissingTable(data.missing_list);
+                        $('#manualEntryModal').modal('show');
+                    } else {
+                        alert(data.msg);
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        });
+
+        function renderMissingTable(list) {
+            let html = `<table class="table table-sm table-bordered align-middle" id="manualEntryTable">
+        <thead class="table-light">
+            <tr>
+                <th>Job No / Color / Size</th>
+                <th>Bundle SN</th>
+                <th>SCAN DATE</th>
+                <th>FILL DEPT</th>
+                <th>FILL DATE</th>
+            </tr>
+        </thead>
+        <tbody>`;
+
+            list.forEach((item, index) => {
+                const dateVal = item.created_date || "";
+
+                html += `<tr>
+            <td>
+                <strong>${item.jobno_text}</strong><br>
+                <small>${item.col_text} / ${item.size_text} / ${item.part_text}</small>
+            </td>
+            <td>${item.bundlesn_text}</td>
+            <td class="text-muted">${dateVal}</td>
+            <td><span class="badge ${
+                    item.target_dept.includes('DI') ? 'bg-info' :
+                        item.target_dept.includes('VE') ? 'bg-warning text-dark' :
+                            'bg-danger'
+                }">${item.target_dept}</span></td>
+            <td>
+                <input type="date"
+                       class="form-control form-control-sm row-created-at"
+                       value="${dateVal}">
+                <input type="hidden" class="row-data" value='${JSON.stringify(item)}'>
+            </td>
+        </tr>`;
+            });
+
+            html += `</tbody></table>`;
+
+            if (list.length === 0) {
+                $('#missingRecordsList').html('<div class="alert alert-success">All scan records are complete</div>');
+                $('#confirmManualEntry').hide();
+            } else {
+                $('#missingRecordsList').html(html);
+                $('#confirmManualEntry').show();
+            }
+        }
+
+        $('#confirmManualEntry').click(function () {
+            const itemsToCreate = [];
+
+            // 遍历表格行，抓取数据和用户输入的时间
+            $('#manualEntryTable tbody tr').each(function () {
+                const rowData = JSON.parse($(this).find('.row-data').val());
+                const userSelectedTime = $(this).find('.row-created-at').val();
+
+                rowData.manual_created_at = userSelectedTime; // 将用户选择的时间加入对象
+                itemsToCreate.push(rowData);
+            });
+
+            if (itemsToCreate.length === 0) return;
+            console.log('create_manual_barcode.......begin.....................................')
+            fetch("{% url 'pkiapp:create_manual_barcode' %}", {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    items: itemsToCreate,
+                    company: $('#id_company').val()
+                })
+            })
+.then(async response => {
+    const text = await response.text();
+
+    if (!response.ok) {
+        console.error('HTTP STATUS:', response.status);
+        console.error('SERVER ERROR:', text);
+        alert('Server Error: ' + response.status);
+        return;
+    }
+
+    const data = JSON.parse(text);
+    alert(data.msg);
+
+    if (data.status === 'success') {
+        $('#manualEntryModal').modal('hide');
+        location.reload();
+    }
+})
+.catch(error => {
+    console.error('Request Error:', error);
+    alert(error.message);
+});
+        });
+
+    </script>
+{% endblock %}

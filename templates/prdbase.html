@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+{% load static %}
+{% load core_tags_filters %}
+{#{% load django_tables2 %}#}
+<html lang="en">
+<head>
+    <!-- 必须的 meta 标签 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {# jquery #}
+    <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
+    {#    <script src="{% static 'js/jquery-3.7.1.min.js' %}"></script>  有些功能不能使用BOOTSTRAP#}
+    <script src="{% static 'js/luxon.min.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <link href="{% static 'js/bootstrap-table/dist/bootstrap-table.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet"
+          href="{% static 'js/bootstrap-table/dist/extensions/sticky-header/bootstrap-table-sticky-header.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'js/bootstrap-table/dist/extensions/fixed-columns/bootstrap-table-fixed-columns.css' %}">
+    {# awesome #}
+    <link rel="stylesheet" href="{% static 'css/font-awesome/css/all.css' %}">
+    <script type="text/javascript" src="{% static 'js/loader.js' %}"></script>
+    <style>
+        .dropdown-submenu {
+            position: relative;
+        }
+
+        .dropdown-submenu .dropdown-menu {
+            top: 0;
+            left: 100%;
+            margin-top: -1px;
+        }
+    </style>
+
+    <title>越南寶仁</title>
+    <style>
+        .flex-scroll-x {
+            overflow-x: auto;
+            white-space: nowrap;
+            flex-wrap: nowrap;
+        }
+
+        .sortCls {
+            cursor: pointer;
+        }
+    </style>
+
+</head>
+<body>
+{#https://www.w3schools.com/icons/fontawesome5_icons_accessibility.asp#}
+{#<i class="fab fa-buffer" aria-hidden="true"></i>#}
+
+<div class="container mx-auto col-lg-12">
+    <main>
+        <div class="nav-scroller bg-body shadow-sm">
+            {# fixed-top#}
+            <nav class="nav nav-tabs">
+                <ul class="nav">
+                    {#                <li><a class="nav-link" href="javascript:history.go(-1)"><</a></li>#}
+
+                    <li>
+                        <a class="fa fa-home nav-link" href="{% url 'pkiapp:index' %}">HOME</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="fas fa-people-carry nav-link " href="{% url 'pkiapp:dashboard' %}">XUONG VU</a>
+
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="fas fa-sliders-h  nav-link dropdown-toggle" data-bs-toggle="dropdown"
+                           href='#' role="button"
+                           aria-expanded="false">排程</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="nav-link " tabindex="-1" href="{% url 'pkiapp:prdplan' 'json_po_sch' %}">1.0
+                                訂單(天)</a></li>
+                            <li><a class="nav-link " tabindex="-1" href="{% url 'pkiapp:prdplan' 'json_pobuy' %}">1.0.1
+                                BUY(天)</a></li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_fac_fob' %}">1.1 產值(地)</a></li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_fac_sch' %}">1.2 中排產值</a></li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_fac_act' %}">1.3 小排產值</a></li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_fac_targetqty' %}">2.0
+                                小排目標</a>
+                            </li>
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_fac_fobcmt' %}">2.1 小排目標時均</a>#}
+                            {#                        </li>#}
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_fac_Capacity' %}">2.2#}
+                            {#                            小排Capa</a>#}
+                            {#                        </li>#}
+                            {#                         <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_Rap_Capacity' %}">2.3#}
+                            {#                            RAP Capa</a>#}
+                            {#                        </li>#}
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_Down_Capacity' %}">2.4
+                                Down Capa</a>
+                            </li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_Down_Fillplan' %}">2.5
+                                Down MC</a>
+                            </li>
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_pounplan_sch' %}">1.4 未排產值</a></li>#}
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_planed_sch' %}">1.5 已排產值</a></li>#}
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_poundone' %}">1.6 未完成產值</a></li>#}
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplan' 'json_podone' %}">1.7 已完成產值</a></li>#}
+
+
+                            {##}
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:rpt_fcs_planpic' mon1='202204' mon2='202209' %}">3.0 圖片排程</a>#}
+                            {#                        </li>#}
+                            {#                                                </li>#}
+
+                            <li><a class="nav-link " href="{% url 'pkiapp:planpic' %}">3.0 圖片中排程</a>
+                            </li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:historypic' %}">3.1 排程歷史</a>
+                            </li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:polistpic' %}">4.0 polist圖片</a>
+                            </li>
+                            {##}
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:rpt_fcs_polistpic' mon1='202204' mon2='202209' %}">4.0 polist圖片</a>#}
+                            {#                        </li>#}
+                            </li>
+
+
+                            {#                        <li><a class="nav-link " href="{% url 'pkiapp:poprogfcs' fac='PKI' lt=7 %}">5.0#}
+                            {#                            FCS進度(中排)</a>#}
+                            {#                        </li>#}
+                            <li><a class="nav-link " href="{% url 'pkiapp:prdplanqty' 'json_wip' %}">7.0
+                                WIP</a>
+                            </li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:poprogpki' %}">6.0 訂單進度(WIP中小排)</a>
+                            </li>
+
+                            <li><a class="nav-link "
+                                   href="{% url 'pkiapp:poprogware' fac='PKI' showtotal='false' %}">7.0
+                                包裝積壓數</a>
+                            </li>
+                            <li><a class="nav-link " href="{% url 'pkiapp:schNcrd' fac='A' %}">
+                                8.0 排程和貨期</a>
+                            </li>
+
+                        </ul>
+                    </li>
+                    {#                <li class="nav-item dropdown">#}
+                    {#                    <a class="fas fa-tasks nav-link dropdown-toggle" data-bs-toggle="dropdown"#}
+                    {#                       href='#' role="button"#}
+                    {#                       aria-expanded="false">KE HOACH</a>#}
+                    {#                    <ul class="dropdown-menu">#}
+                    {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdplanno' fac='A,B,C' mon='202111' %}">計劃號</a>#}
+                    {#                        </li>#}
+                    {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdschview' fac='A' %}">XA</a></li>#}
+                    {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdschview' fac='B' %}">XB</a></li>#}
+                    {#                        <li><a class="nav-link " href="{% url 'pkiapp:prdschview' fac='C' %}">XC</a></li>#}
+                    {#                    </ul>#}
+                    {#                </li>#}
+                    <li class="nav-item dropdown">
+                        <a class="fas fa-dollar-sign nav-link dropdown-toggle" data-bs-toggle="dropdown"
+                           href={% url 'pkiapp:cmt' 'ALL' 30 %} role="button"
+                           aria-expanded="false">{{ fac }}FOB </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="nav-link" href="{% url 'pkiapp:cmt' 'ALL' 10 %}">TOAN XUONG</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:cmt' 'PKI' 10 %}">CAC XUONG</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:cmt' 'A' 10 %}">XUONG A</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:cmt' 'B' 10 %}">XUONG B</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:cmt' 'C' 10 %}">XUONG C</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:cmt' 'LNN_A' 10 %}">XUONG LA</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:check_planprog' mon='A' fac='A' %}">XA小排程進度</a>
+                            </li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:check_planprog' mon='B' fac='B' %}">XB小排程進度</a>
+                            </li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:check_planprog' mon='C' fac='C' %}">XC小排程進度</a>
+                            </li>
+                            <li><a class="nav-link"
+                                   href="{% url 'pkiapp:check_planprog' mon='LNN_A' fac='LNN_A' %}">LA小排程進度</a>
+                            </li>
+                            </li>
+                            <li><a class="nav-link "
+                                   href="{% url 'pkiapp:showkpi' catolog='WORKLINE' dept='ALL' lt=6 showdetail='False' %}">KPI</a>
+                            </li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="fas fa-sliders-h nav-link dropdown-toggle" data-bs-toggle="dropdown"
+                           href='#' role="button"
+                           aria-expanded="false">LUU TRINH</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE' 'SUNA' %}">SUNRISE XA</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE' 'SUNB' %}">SUNRISE XB</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE' 'SUNC' %}">SUNRISE XC</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE' 'SUNLA' %}">SUNRISE LA</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE2' 'SUNA' %}">BOARD XA</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE2' 'SUNB' %}">BOARD XB</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE2' 'SUNC' %}">BOARD XC</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE2' 'SUNLA' %}">BOARD LA</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:SUNRISE3' %}">LOOP ALL</a></li>
+                        </ul>
+                    </li>
+
+                    <li>
+                        <a class="fas fa-tshirt nav-link" href="{% url 'pkiapp:Style_polist_Search' 'style_text' %}">MA
+                            HANG</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="fa fa-qrcode nav-link dropdown-toggle" data-bs-toggle="dropdown"
+                           href='#' role="button"
+                           aria-expanded="false">BARCODE</a>
+                        <ul class="dropdown-menu">
+                            {#                        <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_plan_xls' %}">生成excel小排程</a></li>#}
+                            <li><a class="nav-link" href="{% url 'pkiapp:qrcodeprint' 'FG-DG' 1 1  %}">FG</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:barcodekcprint' 'DG-DI' 1 1  %}">KC</a></li>
+                        </ul>
+                    </li>
+
+{% comment %}                    <li>
+                        <a class="fas fa-spinner nav-link" href="{% url 'pkiapp:poprog2' %}">TIEN DO</a>
+                    </li>{% endcomment %}
+                    {#                <li class="nav-item dropdown">#}
+                    {#                    <a class="fas fa-warehouse nav-link dropdown-toggle" data-bs-toggle="dropdown"#}
+                    {#                       href='#' role="button"#}
+                    {#                       aria-expanded="false">BAO BIEU</a>#}
+                    {#                    <ul class="dropdown-menu">#}
+                    {#                        <li><a class="nav-link" href="{% url 'pkiapp:poprog_cal' fac='PKI' lt=7 searchfield='QC數' %}">SO QC</a></li>#}
+                    {#                        <li><a class="nav-link" href="{% url 'pkiapp:poprog_cal' fac='PKI' lt=45 searchfield='排程數' %}">SO KE HOACH</a></li>#}
+                    {#                    </ul>#}
+                    </li>
+
+                    <li class="nav-item dropdown">
+                        <a class="fas fa-tools nav-link dropdown-toggle" data-bs-toggle="dropdown"
+                           href='#' role="button"
+                           aria-expanded="false">CONG CU</a>
+                        <ul class="dropdown-menu">
+                            {#                        <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_plan_xls' %}">生成excel小排程</a></li>#}
+                            <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_unplan_xls' %}">Excel chua sap</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_plan_layout' %}">A 上傳中排程</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_plan_layout' %}">A 上傳中排程 NEW</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_fcs_plan_xls' %}">B 下載中排程</a></li>
+{#                            <li><a class="nav-link" href="{% url 'pkiapp:playpic' 'piclist.xlsx' %}">C 會議圖片</a></li>#}
+                            <li><a class="nav-link" href="{% url 'pkiapp:polist_excel'  %}">D 下载POLIST</a></li>
+{#                            <li><a class="nav-link" href="{% url 'pkiapp:polist_pic'  %}">D1 POLIST圖片</a></li>#}
+{#                            <li><a class="nav-link" href="{% url 'pkiapp:polist_piclist'  %}">D2 POLIST分類</a></li>#}
+                            <li><a class="nav-link" href="{% url 'pkiapp:polist1pic'  %}">D3 POLIST一圖</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:stylenoimg_excel'  %}">E 檢查缺圖片</a></li>
+                            <li><a class="nav-link" href="{% url 'pkiapp:check_simpic'  %}">F 檢查同款圖片</a></li>
+{#                            <li><a class="nav-link" href="{% url 'pkiapp:balance_excel' 'DISPLAY' %}">G 天地表計算</a></li>#}
+                            <li><a class="nav-link" href="{% url 'pkiapp:project_show' 'SMS' %}">H 項目跟蹤</a></li>
+                            {#                        <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_auto_plan' %}">C 上传分配表</a></li>#}
+                            {#                                                <li><a class="nav-link" href="{% url 'pkiapp:Gen_pidate_xls' %}">PI格式轉換</a></li>#}
+                            {#                        <li><a class="nav-link" href="{% url 'pkiapp:GenRpt_pcpo2' %}">材料進度 </a></li>#}
+                            {#                        <li><a class="nav-link"#}
+                            {#                               href="{% url 'pkiapp:GenRpt_warepham' fac='ALL' lt=360 searchfield='QC數' %}">QC库存數 </a>#}
+                            {#                        </li>#}
+                        </ul>
+                    </li>
+
+                    {% if  user.username ==   'admin' %}
+                        <a class="fas fa-video nav-item nav-link" href="{% url 'pkiapp:video_search' %}" class="btn btn-small"> VIDEO</a>
+                    {% endif %}
+
+{% if user.is_authenticated %}
+    <li>
+        <a class="nav-item fa fa-sign-out-alt nav-link"
+           href="#"
+           onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
+            {{ user.username }}
+        </a>
+
+        <form id="logout-form"
+              method="post"
+              action="{% url 'logout' %}"
+              style="display:none;">
+            {% csrf_token %}
+        </form>
+    </li>
+                    {% else %}
+                        <li><a class="nav-item fas fa-sign-in-alt nav-link" href="{% url 'login' %}"> LOGIN</a></li>
+                    {% endif %}
+               </li>
+                </ul>
+            </nav>
+        </div>
+        {% block content %}
+            {# 显示内容#}
+        {% endblock %}
+    </main>
+</div>
+
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+{#這個的順序會影響到布局放到了 block content 上面 <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>#}
+<script src="{% static 'js/bootstrap-table/dist/bootstrap-table.min.js' %}"></script>
+{#  用於 BOOTSCTRAP-TABLE 的export#}
+<script src="{% static 'js/bootstrap-table/dist/extensions/export/bootstrap-table-export.min.js' %}"></script>
+<script src="{% static 'js/tableExport/tableExport.min.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/tableexport.jquery.plugin@1.10.21/libs/jsPDF/jspdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tableexport.jquery.plugin@1.10.21/libs/jsPDF-AutoTable/jspdf.plugin.autotable.js"></script>
+{#  用於 BOOTSCTRAP-TABLE 的特效#}
+<script src="{% static 'js/bootstrap-table/dist/extensions/editable/bootstrap-table-editable.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/filter-control/bootstrap-table-filter-control.min.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/toolbar/bootstrap-table-toolbar.min.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/sticky-header/bootstrap-table-sticky-header.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/fixed-columns/bootstrap-table-fixed-columns.js' %}"></script>
+<script src="{% static 'js/bootstrap-table/dist/extensions/key-events/bootstrap-table-key-events.min.js' %}"></script>
+
+<script>
+    $(document).ready(function () {
+        $('.dropdown-submenu a.test').on("click", function (e) {
+            $(this).next('ul').toggle();
+            e.stopPropagation();
+            e.preventDefault();
+        });
+    });
+</script>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,37 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div id="content-main">
+    <div class="module">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <fieldset class="module aligned">
+                <div class="form-row">
+                    <div>
+                        <label for="id_excel_file">Excel：</label>
+                        <input type="file" name="excel_file" id="id_excel_file" accept=".xlsx,.xls" required>
+                        <p class="help">
+                            Excel 必須包含以下欄位：<br>
+                            款號、口袋部位、口袋規格、成衣尺寸、口袋數。<br>
+                            款號可以只在每個款式的第一行填寫。
+                        </p>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div>
+                        <label for="id_type_text">設備：</label>
+                        <select name="type_text" id="id_type_text">
+                            <option value="MAY TUI">MAY TUI</option>
+                            <option value="MAY THEU">MAY THEU</option>
+                            <option value="MAY DOSO">MAY DOSO</option>
+                        </select>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="submit-row">
+                <input type="submit" value="開始匯入" class="default">
+                <a href="../" class="button">返回</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

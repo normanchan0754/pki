@@ -1,0 +1,966 @@
+{% extends 'basePRD26.html' %}{% load static %}{% load core_tags_filters %}
+
+{% block content %}
+    <script src="https://www.gstatic.com/charts/loader.js"></script>
+    <style>
+        :root {
+            --primary: #0d6efd;
+            --success: #198754;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --info: #0dcaf0;
+            --dark: #212529;
+            --slate-700: #334155;
+            --slate-600: #475569;
+            --slate-800: #1e293b;
+        }
+
+        /* 複用 dashboard2 的流暢網格排版 */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+            padding: 10px 0;
+        }
+
+        /* 滿版寬幅專用 (全廠提醒事項、大標題使用) */
+        .grid-span-full {
+            grid-column: 1 / -1;
+        }
+
+        /* 雙欄專用網格 (IE對照表與SCORE/HOUR趨勢使用，各佔 50%) */
+        .grid-span-half {
+            grid-column: span 3;
+        }
+
+        /* 三欄平分專用網格 (QC SL 明細與分廠提醒事項使用，各佔 33.3%) */
+        .grid-span-third {
+            grid-column: span 2; /* 6 欄中的 2 欄 */
+        }
+
+        @media (min-width: 992px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(6, 1fr); /* PC 端標準切為 6 等份 */
+            }
+
+            .grid-span-half {
+                grid-column: span 3; /* 3/6 = 50% */
+            }
+
+            .grid-span-third {
+                grid-column: span 2; /* 2/6 = 33.33% */
+            }
+        }
+
+        .dash-card {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            transition: all .3s ease-in-out;
+            position: relative;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e2e8f0;
+        }
+
+        .dash-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+        }
+
+        /* 精緻卡片標題列 */
+        .card-header-styled {
+            padding: 14px 20px;
+            font-weight: 600;
+            font-size: 15px;
+            border-bottom: 1px solid #edf2f7;
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            color: var(--slate-700);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-header-styled a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .card-header-styled a:hover {
+            color: var(--primary);
+        }
+
+        /* 大氣工廠頂條風格 */
+        .factory-title-bar {
+            font-size: 18px;
+            font-weight: 700;
+            color: white;
+            text-align: center;
+            padding: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        /* 各工廠與模組漸層配色 */
+        .bg-gradient-all {
+            background: linear-gradient(135deg, var(--slate-800), var(--slate-600));
+        }
+
+        .bg-gradient-a {
+            background: linear-gradient(135deg, #0d6efd, #2563eb);
+        }
+
+        .bg-gradient-b {
+            background: linear-gradient(135deg, #198754, #157347);
+        }
+
+        .bg-gradient-c {
+            background: linear-gradient(135deg, #6f42c1, #59359a);
+        }
+
+        /* 表格的美化樣式調校 */
+        .table-responsive-custom {
+            padding: 15px;
+            overflow-x: auto;
+            flex-grow: 1;
+        }
+
+        .table-responsive-custom table {
+            font-size: 13.5px !important;
+            margin-bottom: 0 !important;
+        }
+
+        .table-responsive-custom th {
+            background-color: #f8fafc !important;
+            color: var(--slate-600) !important;
+            font-weight: 600 !important;
+            border-bottom: 2px solid #e2e8f0 !important;
+            padding: 10px 8px !important;
+        }
+
+        .table-responsive-custom td {
+            padding: 10px 8px !important;
+            vertical-align: middle !important;
+        }
+
+        /* 效率公式專用置中 */
+        .formula-row td, .formula-row th {
+            text-align: center;
+        }
+
+        .metric-badge {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+
+        /* 👈 自訂極簡精緻化分頁樣式 */
+        .fixed-table-pagination .pagination-detail {
+            display: none !important; /* 隱藏左側 rows per page 與 英文文字描述 */
+        }
+
+
+        .fixed-table-pagination .pagination .page-item .page-link {
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            padding: 5px 11px;
+            margin: 0 3px;
+            border-radius: 8px !important; /* 按鈕圓角化 */
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            box-shadow: none;
+            background: #f8fafc; /* 讓最底部的分頁列帶有輕微灰色背景，更有結構感 */
+        }
+
+        .fixed-table-pagination .pagination .page-item .page-link:hover {
+            background-color: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #0d6efd;
+        }
+
+        .fixed-table-pagination .pagination .page-item.active .page-link {
+            background: linear-gradient(135deg, #0d6efd, #2563eb) !important;
+            border-color: #0d6efd !important;
+            color: white !important;
+            box-shadow: 0 4px 10px rgba(13, 110, 253, 0.15);
+        }
+
+        .fixed-table-pagination .pagination .page-item.disabled .page-link {
+            background-color: #f8fafc;
+            color: #cbd5e1;
+            border-color: #f1f5f9;
+        }
+
+        /* Google Heatmap */
+        #scorehour {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        #scorehour table {
+            border-collapse: separate !important;
+            border-spacing: 2px !important;
+            width: 100% !important;
+        }
+
+        .heat-header-cell {
+            background: #f1f5f9 !important;
+            color: #334155 !important;
+            font-weight: 700 !important;
+            text-align: center !important;
+            padding: 9px 6px !important;
+            white-space: nowrap;
+            border: none !important;
+        }
+
+        .heat-cell {
+            padding: 9px 6px !important;
+            border: none !important;
+            white-space: nowrap;
+            text-align: center !important;
+        }
+
+        .heat-table-row td:first-child,
+        .heat-header-row th:first-child {
+            text-align: left !important;
+            font-weight: 700;
+        }
+
+        /* 項目及部門欄寬 */
+        #scorehour table th:first-child,
+        #scorehour table td:first-child {
+            width: 65px !important;
+            min-width: 65px !important;
+            max-width: 65px !important;
+            padding-left: 5px !important;
+            padding-right: 5px !important;
+        }
+
+        #scorehour table th:nth-child(2),
+        #scorehour table td:nth-child(2) {
+            width: 65px !important;
+            min-width: 65px !important;
+            max-width: 65px !important;
+        }
+
+        .heat-metric {
+            cursor: pointer;
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .heat-metric:hover {
+            opacity: 0.8;
+        }
+    </style>
+
+    <div class="container-fluid py-3">
+        <h2 class="mb-4 text-center" style="color: #1e293b; font-weight: 700; letter-spacing: 0.5px;">
+            <i class="fas fa-chart-pie me-3 text-primary"></i>PKI DASHBOARD </h2>
+        <div class="dashboard-grid">
+            <div class="dash-card grid-span-full" style="border-top: 4px solid var(--slate-800);">
+                <div class="factory-title-bar bg-gradient-all">
+                    <i class="fas fa-bell me-2"></i>NOTE
+                </div>
+                {#                <div class="card-header-styled">#}
+                {#                    <span class="fw-bold"><i class="fas fa-list-alt me-2"></i>跟進清單</span>#}
+                {#                    <a href="{% url 'admin:pki_notes_trace_changelist' %}" class="badge bg-primary text-white"><i class="fas fa-external-link-alt"></i> 前往後台</a>#}
+                {#                </div>#}
+                <div class="table-responsive-custom">
+                    <table data-toggle="table" data-content-type="application/x-www-form-urlencoded"
+                           class="table table-hover table-striped" data-url="/pkiapp/prd/jsonnotestrace/">
+                        <thead>
+                        <tr>
+                            <th data-field="trace_date" data-halign="center" data-align="center" style="width: 120px;">
+                                需求日期
+                            </th>
+                            <th data-field="incharged_text" data-halign="center" data-align="center"
+                                style="width: 100px;">負責人
+                            </th>
+                            <th data-field="subject_text" data-halign="left">主題</th>
+                            <th data-field="desc_text" data-halign="left">描述</th>
+                            <th data-field="result_text" data-halign="left">結果</th>
+                        </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+            <div class="dash-card grid-span-full">
+                <div class="dash-card" style="border-top: 4px solid #f59e0b;">
+                    <div class="card-header-styled">
+                        <span class="fw-bold"><i class="fas fa-history me-2"></i>SCORE / HOUR MONTHLY</span> <span
+                            class="badge bg-warning-subtle text-warning-emphasis metric-badge">Latest 6 Months</span>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <div class="table-responsive-custom">
+                            <div class="mb-2">
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <span class="badge rounded-pill bg-primary heat-metric active"
+                                              data-metric="score">SCORE</span> <span
+                                            class="badge rounded-pill bg-secondary heat-metric"
+                                            data-metric="cmt">CMT</span> <span
+                                            class="badge rounded-pill bg-secondary heat-metric d-none"
+                                            data-metric="tba">TBA</span>
+                                    </div>
+                                    <label class="small"> LOW <input type="color" id="heatLow" value="#dc3545"> </label>
+                                    <label class="small"> BASE <input type="color" id="heatBase" value="#9af9b2">
+                                    </label> <label class="small"> HIGH <input type="color" id="heatHigh"
+                                                                               value="#ffffff"> </label>
+                                </div>
+                                <!-- 依照指標切換的對照表 -->
+                                <div id="heatFormula"></div>
+                                <!-- Heatmap 顏色設定 -->
+                            </div>
+                            <div id="scorehour"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="dash-card grid-span-full">
+                <div class="dash-card" style="border-top: 4px solid var(--primary);">
+                    <div class="card-header-styled">
+                    <span class="fw-bold">
+                        <i class="fas fa-calculator me-2"></i>BALANCE (M HKD)
+                    </span>
+                    </div>
+                    <!-- TABLE FILTER -->
+                    <div id="table-toolbar" class="d-flex gap-2 px-3 py-2">
+                        <div class="d-flex align-items-center gap-2 px-3 py-2">
+                                                    <span class="badge rounded-pill bg-primary podone-filter fs-6"
+                                                          data-key="FOB" role="button">ALL</span> <span
+                                class="badge rounded-pill bg-secondary podone-filter fs-6" data-key="完成FOB"
+                                role="button">DONE</span> <span
+                                class="badge rounded-pill bg-secondary podone-filter fs-6" data-key="FOB欠數"
+                                role="button">UNDONE</span>
+                            <!-- 原有三個 Badge 放這裡 -->
+                            <div class="form-check form-switch ms-3 mb-0">
+                                <input class="form-check-input" type="checkbox" id="podoneCusSwitch"> <label
+                                    class="form-check-label" for="podoneCusSwitch"> 客戶 </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="podone" class="table table-hover table-striped" data-toggle="table" data-toolbar="#table-toolbar"
+                               data-show-export="true" data-export-types='["excel"]' data-export-data-type="all">
+                            <tr>
+                                <th class="text-center">LOADING...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <!--吊挂线  -->
+            <div class="grid-span-full mt-4 mb-1">
+                <h4 style="color: var(--slate-700); font-weight: 600;"><i class="fas fa-tasks me-2 text-primary"></i>吊挂线
+                    产量同比</h4>
+            </div>
+            <div id="wechat_hanging" class="grid-span-full mt-4 mb-1"
+                 style="display: flex; flex-wrap: wrap; gap: 1rem;">
+                <div class="grid-span-third" id="wechat_hanginga" style="flex: 1; min-width: 0;">
+                    <div class="dash-card" style="border-top: 4px solid #0d6efd;">
+                        <div class="factory-title-bar bg-gradient-a">XA</div>
+                        <div class="card-header-styled">
+                            <i class="fas fa-link me-1"></i>QC <i class="fas fa-chevron-right text-muted small"></i>
+                        </div>
+                        <div class="table-responsive-custom">
+                            <table id="hanginga" class="table table-sm table-hover table-striped">
+                                <thead>
+                                <tr>
+                                    <th>LOADING...</th>
+                                </tr>
+                                </thead>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid-span-third" id="wechat_hangingb" style="flex: 1; min-width: 0;">
+                    <div class="dash-card" style="border-top: 4px solid #198754;">
+                        <div class="factory-title-bar bg-gradient-b">XB</div>
+                        <div class="card-header-styled">
+                            <i class="fas fa-link me-1"></i>QC <i class="fas fa-chevron-right text-muted small"></i>
+                        </div>
+                        <div class="table-responsive-custom">
+                            <table id="hangingb" class="table table-sm table-hover table-striped">
+                                <thead>
+                                <tr>
+                                    <th>LOADING...</th>
+                                </tr>
+                                </thead>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid-span-third" id="wechat_hangingc" style="flex: 1; min-width: 0;">
+                    <div class="dash-card" style="border-top: 4px solid #6f42c1;">
+                        <div class="factory-title-bar bg-gradient-c">XC</div>
+                        <div class="card-header-styled">
+                            <i class="fas fa-link me-1"></i>QC <i class="fas fa-chevron-right text-muted small"></i>
+                        </div>
+                        <div class="table-responsive-custom">
+                            <table id="hangingc" class="table table-sm table-hover table-striped">
+                                <thead>
+                                <tr>
+                                    <th>加載中...</th>
+                                </tr>
+                                </thead>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!--出货跟踪  -->
+            <div class="grid-span-full mt-4 mb-1">
+                <h4 style="color: var(--slate-700); font-weight: 600;"><i class="fas fa-tasks me-2 text-primary"></i>出貨追蹤
+                    (QC QTY & CRD)</h4>
+            </div>
+            <div class="grid-span-third">
+                <div class="dash-card" style="border-top: 4px solid #0d6efd;">
+                    <div class="factory-title-bar bg-gradient-a">XA</div>
+                    <div class="card-header-styled">
+                        <a href="{% url 'pkiapp:poprog_cal_list' %}?dept_text=A" class="fw-bold"><i
+                                class="fas fa-link me-1"></i>VIEW</a> <i
+                            class="fas fa-chevron-right text-muted small"></i>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="proga" class="table table-sm table-hover table-striped">
+                            <thead>
+                            <tr>
+                                <th>LOADING...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="grid-span-third">
+                <div class="dash-card" style="border-top: 4px solid #198754;">
+                    <div class="factory-title-bar bg-gradient-b">XB</div>
+                    <div class="card-header-styled">
+                        <a href="{% url 'pkiapp:poprog_cal_list' %}?dept_text=B" class="fw-bold"><i
+                                class="fas fa-link me-1"></i>VIEW</a> <i
+                            class="fas fa-chevron-right text-muted small"></i>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="progb" class="table table-sm table-hover table-striped">
+                            <thead>
+                            <tr>
+                                <th>LOADING...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="grid-span-third">
+                <div class="dash-card" style="border-top: 4px solid #6f42c1;">
+                    <div class="factory-title-bar bg-gradient-c">XC</div>
+                    <div class="card-header-styled">
+                        <a href="{% url 'pkiapp:poprog_cal_list' %}" class="fw-bold"><i class="fas fa-link me-1"></i>VIEW</a>
+                        <i class="fas fa-chevron-right text-muted small"></i>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="progc" class="table table-sm table-hover table-striped">
+                            <thead>
+                            <tr>
+                                <th>加載中...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="grid-span-full mt-4 mb-1">
+                <h4 style="color: var(--slate-700); font-weight: 600;"><i
+                        class="fas fa-sticky-note me-2 text-warning"></i>分廠獨立提醒事項</h4>
+            </div>
+            <div class="grid-span-third">
+                <div class="dash-card" style="border-top: 4px solid #0d6efd;">
+                    <div class="card-header-styled" style="background: linear-gradient(135deg, #f0f6ff, #e2e8f0);">
+                        <a href="{% url 'admin:pki_group_changelist' %}?dept_text=A" class="fw-bold text-dark"><i
+                                class="fas fa-exclamation-circle me-2 text-primary"></i>XA 廠提醒事項</a> <i
+                            class="fas fa-external-link-alt text-muted small"></i>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="memoa" class="table table-sm table-hover table-striped" data-toggle="table">
+                            <thead>
+                            <tr>
+                                <th>加載中...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="grid-span-third">
+                <div class="dash-card" style="border-top: 4px solid #198754;">
+                    <div class="card-header-styled" style="background: linear-gradient(135deg, #f0fdf4, #e2e8f0);">
+                        <a href="{% url 'admin:pki_group_changelist' %}?dept_text=B" class="fw-bold text-dark"><i
+                                class="fas fa-exclamation-circle me-2 text-success"></i>XB 廠提醒事項</a> <i
+                            class="fas fa-external-link-alt text-muted small"></i>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="memob" class="table table-sm table-hover table-striped" data-toggle="table">
+                            <thead>
+                            <tr>
+                                <th>加載中...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="grid-span-third">
+                <div class="dash-card" style="border-top: 4px solid #6f42c1;">
+                    <div class="card-header-styled" style="background: linear-gradient(135deg, #f53ff, #e2e8f0);">
+                        <a href="{% url 'admin:pki_group_changelist' %}?dept_text=C" class="fw-bold text-dark"><i
+                                class="fas fa-exclamation-circle me-2 text-purple" style="color: #6f42c1;"></i>XC 廠提醒事項</a>
+                        <i class="fas fa-external-link-alt text-muted small"></i>
+                    </div>
+                    <div class="table-responsive-custom">
+                        <table id="memoc" class="table table-sm table-hover table-striped" data-toggle="table">
+                            <thead>
+                            <tr>
+                                <th>加載中...</th>
+                            </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        let scoreHourData = [];
+        let currentMetric = 'score';
+        const kpiUrl = "{% url 'pkiapp:showkpiALL' 6 %}";
+        const heatMetrics = {
+            score: {
+                name: 'SCORE / HOUR',
+                url: kpiUrl + '?kpi=score_hour',
+                title: '時均',
+                efficiencyTitle: 'IE%',
+                values: [6.5, 6.0, 5.5, 5.0, 4.5, 4.0, 3.5, 3.0, 2.5],
+                efficiency: ['91%', '84%', '77%', '70%', '63%',
+                    '56%', '49%', '42%', '35%'],
+                baseIndex: 4,
+                low: 3.5,
+                base: 4.5,
+                high: 5.0
+            },
+            cmt: {
+                name: 'CMT',
+                url: kpiUrl + '?kpi=cmt',
+                title: 'CMT',
+                efficiencyTitle: 'UNIT',
+                values: [1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0],
+                efficiency: ['M', 'M', 'M', 'M', 'M',
+                    'M', 'M', 'M', 'M'],
+                baseIndex: 6,
+                low: 1.2,
+                base: 1.8,
+                high: 2.0
+            },
+            metric3: {
+                name: '指標三',
+                url: kpiUrl + '?kpi=metric3',
+                values: [],
+                efficiency: [],
+                baseIndex: 4
+            }
+        };
+        // ================================
+        // Google Charts 初始化
+        // ================================
+        google.charts.load('current', {
+            packages: ['table']
+        });
+        google.charts.setOnLoadCallback(function () {
+            loadScoreHour('score');
+        });
+        function renderHeatFormula(metricKey) {
+            const config = heatMetrics[metricKey];
+            let html = `
+        <div class="table-responsive-custom d-flex align-items-center">
+            <table class="table table-bordered table-sm m-0 text-center formula-row">
+                <thead>
+                    <tr class="table-light">
+                        <th>${config.title}</th>
+    `;
+            config.values.forEach((value, index) => {
+                const active = index === config.baseIndex;
+                html += `
+            <td class="${active ? 'text-primary fw-bold bg-light' : ''}">
+                ${value}
+            </td>
+        `;
+            });
+            html += `
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="fw-bold text-secondary">
+                            ${config.efficiencyTitle}
+                        </td>
+    `;
+            config.efficiency.forEach((value, index) => {
+                const active = index === config.baseIndex;
+                html += `
+            <td class="${active ? 'text-primary fw-bold bg-light' : ''}">
+                ${value}
+            </td>
+        `;
+            });
+            html += `
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    `;
+            $('#heatFormula').html(html);
+        }
+        // ================================
+        // SCORE / HOUR Heatmap
+        // ================================
+        function loadScoreHour(metricKey) {
+            const config = heatMetrics[metricKey];
+            currentMetric = metricKey;
+            $('#heatMetricLabel').text(config.name);
+            // 同時切換公式表
+            renderHeatFormula(metricKey);
+            // 載入該指標自己的 JSON
+            $.getJSON(config.url)
+                .done(function (data) {
+                    if (!Array.isArray(data) || data.length === 0) {
+                        $('#scorehour').html(
+                            '<div class="text-muted p-3">沒有資料</div>'
+                        );
+                        return;
+                    }
+                    scoreHourData = data;
+                    drawScoreHourHeatmap();
+                })
+                .fail(function (xhr) {
+                    console.error('Heatmap JSON error:', xhr.responseText);
+                    $('#scorehour').html(
+                        '<div class="text-danger p-3">JSON 載入失敗</div>'
+                    );
+                });
+        }
+        // ================================
+        // HEX 顏色轉 RGB
+        // ================================
+        function hexToRgb(hex) {
+            const value = hex.replace('#', '');
+            return {
+                r: parseInt(value.substring(0, 2), 16),
+                g: parseInt(value.substring(2, 4), 16),
+                b: parseInt(value.substring(4, 6), 16)
+            };
+        }
+        // ================================
+        // 顏色漸層
+        // ================================
+        function mixColor(color1, color2, ratio) {
+            const c1 = hexToRgb(color1);
+            const c2 = hexToRgb(color2);
+            const r = Math.round(c1.r + (c2.r - c1.r) * ratio);
+            const g = Math.round(c1.g + (c2.g - c1.g) * ratio);
+            const b = Math.round(c1.b + (c2.b - c1.b) * ratio);
+            return '#' +
+                [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+        }
+        // ================================
+        // 依照 2.5 ~ 6.5 標準計算顏色
+        // ================================
+        function interpolateColor(color1, color2, ratio) {
+            const hexToRgb = hex => ({
+                r: parseInt(hex.slice(1, 3), 16),
+                g: parseInt(hex.slice(3, 5), 16),
+                b: parseInt(hex.slice(5, 7), 16)
+            });
+            const c1 = hexToRgb(color1);
+            const c2 = hexToRgb(color2);
+            const r = Math.round(c1.r + (c2.r - c1.r) * ratio);
+            const g = Math.round(c1.g + (c2.g - c1.g) * ratio);
+            const b = Math.round(c1.b + (c2.b - c1.b) * ratio);
+            return '#' + [r, g, b]
+                .map(v => v.toString(16).padStart(2, '0'))
+                .join('');
+        }
+        function getHeatColor(value) {
+            const config = heatMetrics[currentMetric];
+            const LOW = config.low;
+            const BASE = config.base;
+            const HIGH = config.high;
+            const lowColor = $('#heatLow').val();
+            const baseColor = $('#heatBase').val();
+            const highColor = $('#heatHigh').val();
+            if (value <= BASE) {
+                const ratio = Math.max(0, (value - LOW) / (BASE - LOW));
+                return interpolateColor(lowColor, baseColor, ratio);
+            }
+            const ratio = Math.min(1, (value - BASE) / (HIGH - BASE));
+            return interpolateColor(baseColor, highColor, ratio);
+        }
+        // ================================
+        // 繪製 Google Heatmap
+        // ================================
+        function drawScoreHourHeatmap() {
+            if (!scoreHourData.length) return;
+            const data = new google.visualization.DataTable();
+            const first = scoreHourData[0];
+            // 固定欄位
+            const fixedFields = ['#項目', '#部門'];
+            // 動態月份欄位
+            const monthFields = Object.keys(first).filter(
+                key => !fixedFields.includes(key)
+            ).sort();
+            data.addColumn('string', '項目');
+            data.addColumn('string', '部門');
+            monthFields.forEach(month => {
+                data.addColumn('number', month.substring(1));
+            });
+            // 填充資料
+            const rows = scoreHourData.map(item => {
+                const row = [
+                    item['#項目'] || '',
+                    item['#部門'] || ''
+                ];
+                monthFields.forEach(month => {
+                    const value = item[month];
+                    if (value === null || value === undefined || value === '') {
+                        row.push(null);
+                    } else {
+                        const number = parseFloat(String(value).replace(/,/g, '')) || 0;
+                        row.push(Number.isFinite(number) ? number : null);
+                    }
+                });
+                return row;
+            });
+            data.addRows(rows);
+            // 數值格式
+            const formatter = new google.visualization.NumberFormat({
+                pattern: '0.0'
+            });
+            for (let i = 2; i < data.getNumberOfColumns(); i++) {
+                formatter.format(data, i);
+            }
+            // ================================
+            // 每個月份欄位分別套用顏色
+            // ================================
+            for (let col = 2; col < data.getNumberOfColumns(); col++) {
+                for (let row = 0; row < data.getNumberOfRows(); row++) {
+                    const value = data.getValue(row, col);
+                    if (value === null) {
+                        data.setProperty(
+                            row, col, 'style',
+                            'background-color:#e9ecef;color:#adb5bd;'
+                        );
+                        continue;
+                    }
+                    const bg = getHeatColor(value);
+                    // 根據背景亮度決定文字顏色
+                    const rgb = hexToRgb(bg);
+                    const brightness =
+                        (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+                    const textColor = brightness > 150 ? '#212529' : '#ffffff';
+                    data.setProperty(
+                        row,
+                        col,
+                        'style',
+                        `background-color:${bg};color:${textColor};font-weight:600;text-align:center;`
+                    );
+                }
+            }
+            const options = {
+                width: '100%',
+                height: '100%',
+                allowHtml: true,
+                showRowNumber: false,
+                sort: 'disable',
+                cssClassNames: {
+                    headerRow: 'heat-header-row',
+                    tableRow: 'heat-table-row',
+                    oddTableRow: 'heat-table-row',
+                    selectedTableRow: 'heat-table-row',
+                    hoverTableRow: 'heat-table-row',
+                    headerCell: 'heat-header-cell',
+                    tableCell: 'heat-cell'
+                }
+            };
+            const container = document.getElementById('scorehour');
+            const table = new google.visualization.Table(container);
+            table.draw(data, options);
+        }
+        // 指標切換
+        $(document).on('click', '.heat-metric', function () {
+            const metricKey = $(this).data('metric');
+            // 更新 Badge 顏色
+            $('.heat-metric')
+                .removeClass('bg-primary active')
+                .addClass('bg-secondary');
+            $(this)
+                .removeClass('bg-secondary')
+                .addClass('bg-primary active');
+            // 載入對應 KPI
+            loadScoreHour(metricKey);
+        });
+        // ================================
+        // 修改顏色後即時重繪
+        // ================================
+        $(document).on(
+            'input',
+            '#heatLow, #heatBase, #heatHigh',
+            function () {
+                drawScoreHourHeatmap();
+            }
+        );
+        // ================================
+        // 其他 Dashboard TABLE
+        // ================================
+        let podoneKey = 'FOB';
+        let podoneGroupCus = 0;
+        function refreshPodone() {
+            const url = "{% url 'pkiapp:json_podone' %}"
+                + '?key=' + encodeURIComponent(podoneKey)
+                + '&group_cus=' + podoneGroupCus;
+            console.log('PODONE URL:', url);
+            loadDynamicTable('#podone', url);
+        }
+        $(function () {
+            // BALANCE: ALL / DONE / UNDONE
+            $('.podone-filter').on('click', function () {
+                podoneKey = $(this).data('key');
+                $('.podone-filter')
+                    .removeClass('bg-primary')
+                    .addClass('bg-secondary');
+                $(this)
+                    .removeClass('bg-secondary')
+                    .addClass('bg-primary');
+                refreshPodone();
+            });
+            // 客戶 Switch
+            $('#podoneCusSwitch').on('change', function () {
+                podoneGroupCus = this.checked ? 1 : 0;
+                console.log('changed ==========================')
+                refreshPodone();
+            });
+            // 預設載入 ALL
+            refreshPodone();
+        });
+        // Default ALL
+        const jobs = [
+            ["#proga", "{% url 'pkiapp:json_poprog_cal2'%}?fac=A&lt=15&hide_zero=1"],
+            ["#progb", "{% url 'pkiapp:json_poprog_cal2'%}?fac=B&lt=15&hide_zero=1"],
+            ["#progc", "{% url 'pkiapp:json_poprog_cal2'%}?fac=C&lt=15&hide_zero=1"],
+            ["#memoa", "{% url 'pkiapp:json_notes_group' 'A' %}"],
+            ["#memob", "{% url 'pkiapp:json_notes_group' 'B' %}"],
+            ["#memoc", "{% url 'pkiapp:json_notes_group' 'C' %}"],
+            {#["#podone", "{% url 'pkiapp:json_podone' %}?key=" + encodeURIComponent('FOB')],#}
+            {#["#undo", "{% url 'pkiapp:json_podone' %}?key=" + encodeURIComponent('完成FOB')],#}
+            ["#hanginga", "{% url 'pkiapp:hanging_qty_json' %}?fac=A"],
+            ["#hangingb", "{% url 'pkiapp:hanging_qty_json' %}?fac=B"],
+            ["#hangingc", "{% url 'pkiapp:hanging_qty_json' %}?fac=C"],
+        ];
+        jobs.forEach(([id, url], idx) => {
+            setTimeout(() => {
+                loadDynamicTable(id, url);
+            }, idx * 300);
+        });
+        const leftFields = [
+            "工廠", "客戶", "款號", "STYLE", "MPO",
+            "備註", "需求日期", "負責人", "主題", "描述", "結果"
+        ];
+        function loadDynamicTable(tableId, url) {
+            $.getJSON(url)
+                .done(function (data) {
+                    if (!Array.isArray(data) || data.length === 0) {
+                        $(tableId).html(`
+                        <tbody>
+                            <tr>
+                                <td class="text-muted text-center py-3">
+                                    暫無相關數據
+                                </td>
+                            </tr>
+                        </tbody>
+                    `);
+                        return;
+                    }
+                    const isProgTable = tableId.startsWith('#prog');
+                    const columns = Object.keys(data[0]).map(key => {
+                        const firstValue = data[0][key];
+                        let alignment = 'text-start';
+                        if (
+                            tableId === '#podone' ||
+                            (!leftFields.includes(key) && $.isNumeric(firstValue))
+                        ) {
+                            alignment = 'text-end';
+                        } else if (
+                            key.toLowerCase().includes('date') ||
+                            key.includes('時間')
+                        ) {
+                            alignment = 'text-center';
+                        }
+                        return {
+                            field: key,
+                            title: key.toUpperCase().replaceAll(' ', '<br>'),
+                            class: alignment,
+                            halign: 'center',
+                            formatter(value, row) {
+                                if (value === null || value === undefined || Number(value) === 0) {
+                                    return '';
+                                }
+                                if (key === 'diff' && Number(value) < 0) {
+                                    return `<span class="text-danger fw-bold">${value}</span>`;
+                                }
+                                if (tableId === '#podone' && row) {
+                                    if (row['#項目'] === '完成FOB') {
+                                        return `<span class="text-primary fw-bold">${value}</span>`;
+                                    }
+                                    if (row['#項目'] === 'FOB欠數') {
+                                        return `<span class="text-danger">${value}</span>`;
+                                    }
+                                }
+                                return value;
+                            }
+                        };
+                    });
+                    $(tableId).bootstrapTable('destroy').bootstrapTable({
+                        showExport: tableId === '#podone',
+                        exportTypes: ['excel'],
+                        exportDataType: 'all',
+                        data,
+                        columns,
+                        striped: true,
+                        classes: 'table table-sm table-hover table-striped',
+                        pagination: isProgTable,
+                        pageSize: isProgTable ? 10 : undefined,
+                        paginationLoop: false,
+                        showExtendedPagination: false,
+                        height: isProgTable ? 780 : undefined
+                    });
+                })
+                .fail(function (xhr) {
+                    console.error('載入 JSON 失敗：', url, xhr.responseText);
+                    $(tableId).html(`
+                    <tbody>
+                        <tr>
+                            <td class="text-danger text-center py-3">
+                                數據載入失敗
+                            </td>
+                        </tr>
+                    </tbody>
+                `);
+                });
+        }
+    </script>
+
+{% endblock %}

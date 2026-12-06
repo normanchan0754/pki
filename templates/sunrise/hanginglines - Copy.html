@@ -1,0 +1,1022 @@
+```html{% load static %}<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>出站監控 Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+        body {
+            background: #f4f6f9;
+        }
+
+        .dashboard-title {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .filter-card,
+        .kpi-card,
+        .chart-card {
+            border: 0;
+            border-radius: 12px;
+        }
+
+        .kpi-title {
+            font-size: 13px;
+            color: #6c757d;
+        }
+
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .chart {
+            width: 100%;
+            height: 430px;
+        }
+
+        .update-time {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            display: inline-block;
+            border-radius: 50%;
+            background: #198754;
+            margin-right: 5px;
+        }
+
+        .table-wrap {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+<div class="container-fluid py-3">
+    <!-- ================= HEADER ================= -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <div class="dashboard-title">
+                出站監控 Dashboard
+            </div>
+            <div class="update-time mt-1">
+                <span class="status-dot"></span> 最後更新： <span id="updateTime">--</span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline-primary" onclick="loadData()">
+            ↻ 重新整理
+        </button>
+    </div>
+    <!-- ================= FILTER ================= -->
+    <div class="card filter-card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <!-- Factory -->
+                <div class="col-md-3">
+                    <label class="form-label"> Factory </label> <input id="factory" class="form-control" readonly>
+                </div>
+                <!-- WorkLine -->
+                <div class="col-md-3">
+                    <label class="form-label"> WorkLine </label> <input id="workline" class="form-control" readonly>
+                </div>
+                <!-- Date -->
+                <div class="col-md-3">
+                    <label class="form-label"> 日期 </label> <input type="date" id="date" class="form-control"
+                                                                    onchange="dateChanged()">
+                </div>
+                <!-- Station -->
+                <div class="col-md-3">
+                    <label class="form-label"> Station </label> <select id="station" class="form-select"
+                                                                        onchange="stationChanged()">
+                    <option value="">
+                        全部
+                    </option>
+                </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ================= KPI ================= -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        出站次數
+                    </div>
+                    <div id="kpiCount" class="kpi-value mt-1">
+                        0
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        平均 Interval
+                    </div>
+                    <div id="kpiAvg" class="kpi-value mt-1">
+                        0.000 sec
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        最短 Interval
+                    </div>
+                    <div id="kpiMin" class="kpi-value mt-1">
+                        0.000 sec
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        最長 Interval
+                    </div>
+                    <div id="kpiMax" class="kpi-value mt-1">
+                        0.000 sec
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ================= INTERVAL ================= -->
+    <div class="card chart-card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    每次出站 IntervalSec </h5>
+                <span class="text-muted small">
+                    <span class="text-danger">●</span>
+                    Interval &lt; 5 sec
+                </span>
+            </div>
+            <div id="intervalChart" class="chart"></div>
+        </div>
+    </div>
+    <!-- ================= EVENT ================= -->
+    <div class="card chart-card shadow-sm mb-3">
+        <div class="card-body">
+            <h5 class="mb-0">
+                出站時間 </h5>
+            <div id="eventChart" class="chart"></div>
+        </div>
+    </div>
+    <!-- ================= TABLE ================= -->
+    <div class="card chart-card shadow-sm">
+        <div class="card-body">
+            <h5 class="mb-3">
+                最近出站 </h5>
+            <div class="table-wrap">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light sticky-top">
+                    <tr>
+                        <th>ProcessTime</th>
+                        <th>Station</th>
+                        <th>WorkLine</th>
+                        <th>SeqNo</th>
+                        <th>IntervalSec</th>
+                    </tr>
+                    </thead>
+                    <tbody id="dataTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    /* =====================================================
+       Global
+    ===================================================== */
+    const API_URL =
+        "{% url 'pkiapp:hanginglines_api' %}";
+    let rawData = [];
+    let stationList = [];
+    let refreshTimer = null;
+
+    function formatDate(value) {
+
+    if (!value) return '';
+
+    const d = new Date(value);
+
+    if (isNaN(d.getTime())) {
+        return value;
+    }
+
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+
+function formatDateTime(value) {
+
+    if (!value) return '';
+
+    const d = new Date(value);
+
+    if (isNaN(d.getTime())) {
+        return value
+            .replace('T', ' ')
+            .replace(/(\.\d{3})\d*$/, '$1');
+    }
+
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+
+    const ms = String(d.getMilliseconds()).padStart(3, '0');
+
+    return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}.${ms}`;
+}
+    /* =====================================================
+       URL Parameters
+    ===================================================== */
+    function getUrlParams() {
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        return {
+            factory:
+                params.get('factory') || '',
+            workline:
+                params.get('workline') || '',
+            station:
+                params.get('station') || '',
+            date:
+                params.get('date') || ''
+        };
+    }
+    /* =====================================================
+       Initialize Page
+    ===================================================== */
+    function getToday() {
+
+    const d = new Date();
+
+    return formatDate(d);
+}
+function initPage() {
+
+    const {
+        factory,
+        workline,
+        station,
+        date
+    } = getUrlParams();
+
+
+    document.getElementById(
+        'factory'
+    ).value = factory;
+
+
+    document.getElementById(
+        'workline'
+    ).value = workline;
+
+
+    const dateInput =
+        document.getElementById(
+            'date'
+        );
+
+
+    const selectedDate =
+        date || getToday();
+
+
+    dateInput.value =
+        selectedDate;
+
+
+    const params =
+        new URLSearchParams(
+            window.location.search
+        );
+
+
+    if (!date) {
+
+        params.set(
+            'date',
+            selectedDate
+        );
+
+        window.history.replaceState(
+            {},
+            '',
+            `${window.location.pathname}?${params.toString()}`
+        );
+
+    }
+
+
+    if (station) {
+
+        document.getElementById(
+            'station'
+        ).dataset.initial =
+            station;
+
+    }
+
+}
+    /* =====================================================
+       Load Data
+    ===================================================== */
+async function loadData() {
+
+    const {
+        factory,
+        workline
+    } = getUrlParams();
+
+
+    const date =
+        document.getElementById(
+            'date'
+        ).value;
+
+
+    const station =
+        document.getElementById(
+            'station'
+        ).value;
+
+
+    if (!factory || !workline || !date) {
+        return;
+    }
+
+
+    const params =
+        new URLSearchParams();
+
+    params.append(
+        'factory',
+        factory
+    );
+
+    params.append(
+        'workline',
+        workline
+    );
+
+    params.append(
+        'date',
+        date
+    );
+
+
+    /*
+     * 第一次載入：
+     * 不帶 station
+     *
+     * 用來取得完整 Station List
+     */
+    if (!stationList.length) {
+
+        // 不加入 station
+
+    }
+    else if (station) {
+
+        params.append(
+            'station',
+            station
+        );
+
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
+                `${API_URL}?${params.toString()}`
+            );
+
+
+        const result =
+            await response.json();
+
+
+        if (!response.ok || result.error) {
+
+            console.error(
+                result.error ||
+                'API request failed'
+            );
+
+            return;
+
+        }
+
+
+        /*
+         * 第一次取得完整 Station List
+         */
+        if (!stationList.length) {
+
+            stationList = [
+                ...new Set(
+                    result.data
+                        .map(
+                            x => Number(
+                                x.StationID
+                            )
+                        )
+                        .filter(
+                            x =>
+                                Number.isFinite(x)
+                        )
+                )
+            ].sort(
+                (a, b) => a - b
+            );
+
+            updateStationFilter();
+
+            /*
+             * 如果 URL / 使用者已經指定 Station
+             * 再重新查一次
+             */
+            if (station) {
+
+                params.set(
+                    'station',
+                    station
+                );
+
+                const response2 =
+                    await fetch(
+                        `${API_URL}?${params.toString()}`
+                    );
+
+                const result2 =
+                    await response2.json();
+
+                if (
+                    response2.ok &&
+                    !result2.error
+                ) {
+
+                    rawData =
+                        result2.data || [];
+
+                }
+                else {
+
+                    rawData =
+                        [];
+
+                }
+
+            }
+            else {
+
+                rawData =
+                    result.data || [];
+
+            }
+
+        }
+        else {
+
+            rawData =
+                result.data || [];
+
+        }
+
+
+        updateKPI();
+
+        drawIntervalChart();
+
+        drawEventChart();
+
+        updateTable();
+
+
+        document.getElementById(
+            'updateTime'
+        ).textContent =
+            new Date().toLocaleTimeString();
+
+    }
+    catch (error) {
+
+        console.error(
+            'API Error:',
+            error
+        );
+
+    }
+
+}
+    function dateChanged() {
+        const date =
+            document.getElementById(
+                'date'
+            ).value;
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        if (date) {
+            params.set(
+                'date',
+                date
+            );
+        } else {
+            params.delete(
+                'date'
+            );
+        }
+        window.history.replaceState(
+            {},
+            '',
+            `${window.location.pathname}?${params.toString()}`
+        );
+        loadData();
+    }
+    /* =====================================================
+       Station Filter
+    ===================================================== */
+    function updateStationFilter() {
+        const select =
+            document.getElementById(
+                'station'
+            );
+        const current =
+            select.value ||
+            select.dataset.initial ||
+            '';
+        if (!stationList.length) {
+            return;
+        }
+        select.innerHTML =
+            '<option value="">全部</option>';
+        stationList.forEach(
+            station => {
+                const option =
+                    document.createElement(
+                        'option'
+                    );
+                option.value =
+                    station;
+                option.textContent =
+                    `Station ${station}`;
+                select.appendChild(
+                    option
+                );
+            }
+        );
+        if (
+            stationList.includes(
+                Number(current)
+            )
+        ) {
+            select.value =
+                current;
+        }
+    }
+    /* =====================================================
+       Station Changed
+    ===================================================== */
+    function stationChanged() {
+        const station =
+            document.getElementById(
+                'station'
+            ).value;
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        if (station) {
+            params.set(
+                'station',
+                station
+            );
+        } else {
+            params.delete(
+                'station'
+            );
+        }
+        const url =
+            `${window.location.pathname}?${params.toString()}`;
+        window.history.replaceState(
+            {},
+            '',
+            url
+        );
+        loadData();
+    }
+    /* =====================================================
+       KPI
+    ===================================================== */
+    function updateKPI() {
+        const intervals =
+            rawData
+                .map(
+                    x =>
+                        Number(
+                            x.IntervalSec
+                        )
+                )
+                .filter(
+                    x =>
+                        Number.isFinite(x)
+                );
+        document.getElementById(
+            'kpiCount'
+        ).textContent =
+            rawData.length.toLocaleString();
+        if (!intervals.length) {
+            document.getElementById(
+                'kpiAvg'
+            ).textContent =
+                '0.000 sec';
+            document.getElementById(
+                'kpiMin'
+            ).textContent =
+                '0.000 sec';
+            document.getElementById(
+                'kpiMax'
+            ).textContent =
+                '0.000 sec';
+            return;
+        }
+        const avg =
+            intervals.reduce(
+                (a, b) => a + b,
+                0
+            ) / intervals.length;
+        document.getElementById(
+            'kpiAvg'
+        ).textContent =
+            `${avg.toFixed(3)} sec`;
+        document.getElementById(
+            'kpiMin'
+        ).textContent =
+            `${Math.min(
+                ...intervals
+            ).toFixed(3)} sec`;
+        document.getElementById(
+            'kpiMax'
+        ).textContent =
+            `${Math.max(
+                ...intervals
+            ).toFixed(3)} sec`;
+    }
+    /* =====================================================
+       Interval Chart
+    ===================================================== */
+    function drawIntervalChart() {
+        const normal = [];
+        const abnormal = [];
+        rawData.forEach(
+            row => {
+                const interval =
+                    Number(
+                        row.IntervalSec
+                    );
+                if (
+                    !Number.isFinite(
+                        interval
+                    )
+                ) {
+                    return;
+                }
+                const point = {
+                    x:
+                    row.ProcessTime,
+                    y:
+                    interval,
+                    customdata: [
+                        row.StationID,
+                        row.WorkLine,
+                        row.SeqNo,
+                        row.PrevProcessTime
+                    ]
+                };
+                hovertemplate:
+    '<b>%{x}</b><br>' +
+    'Station: %{customdata[0]}<br>' +
+    'WorkLine: %{customdata[1]}<br>' +
+    'SeqNo: %{customdata[2]}<br>' +
+    'Previous: %{customdata[3]}<br>' +
+    'Interval: %{y:.3f} sec' +
+    '<extra></extra>'
+                if (
+                    interval < 5
+                ) {
+                    abnormal.push(
+                        point
+                    );
+                } else {
+                    normal.push(
+                        point
+                    );
+                }
+            }
+        );
+        const traces = [
+            {
+                x:
+                    normal.map(
+                        x => x.x
+                    ),
+                y:
+                    normal.map(
+                        x => x.y
+                    ),
+                customdata:
+                    normal.map(
+                        x => x.customdata
+                    ),
+                mode:
+                    'markers',
+                type:
+                    'scatter',
+                name:
+                    '正常',
+                marker: {
+                    size: 7
+                },
+                hovertemplate:
+                    '<b>%{x}</b><br>' +
+                    'Station: %{customdata[0]}<br>' +
+                    'WorkLine: %{customdata[1]}<br>' +
+                    'SeqNo: %{customdata[2]}<br>' +
+                    'Previous: %{customdata[3]}<br>' +
+                    'Interval: %{y:.3f} sec' +
+                    '<extra></extra>'
+            },
+            {
+                x:
+                    abnormal.map(
+                        x => x.x
+                    ),
+                y:
+                    abnormal.map(
+                        x => x.y
+                    ),
+                customdata:
+                    abnormal.map(
+                        x => x.customdata
+                    ),
+                mode:
+                    'markers',
+                type:
+                    'scatter',
+                name:
+                    '異常 < 5 sec',
+                marker: {
+                    size: 10
+                },
+                hovertemplate:
+                    '<b>%{x}</b><br>' +
+                    'Station: %{customdata[0]}<br>' +
+                    'WorkLine: %{customdata[1]}<br>' +
+                    'SeqNo: %{customdata[2]}<br>' +
+                    'Previous: %{customdata[3]}<br>' +
+                    'Interval: %{y:.3f} sec' +
+                    '<extra></extra>'
+            }
+        ];
+        Plotly.react(
+            'intervalChart',
+            traces,
+            {
+                margin: {
+                    l: 60,
+                    r: 30,
+                    t: 20,
+                    b: 60
+                },
+                xaxis: {
+                    title: '出站時間',
+                    type: 'date'
+                },
+                yaxis: {
+                    title: 'IntervalSec (sec)',
+                    rangemode: 'tozero'
+                },
+                hovermode:
+                    'closest',
+                legend: {
+                    orientation: 'h'
+                }
+            },
+            {
+                responsive: true,
+                displaylogo: false
+            }
+        );
+    }
+    /* =====================================================
+       Event Chart
+    ===================================================== */
+    function drawEventChart() {
+        const grouped = {};
+        rawData.forEach(
+            row => {
+                const key =
+                    row.StationID;
+                if (
+                    !grouped[key]
+                ) {
+                    grouped[key] = [];
+                }
+                grouped[key].push(
+                    row
+                );
+            }
+        );
+        const traces =
+            Object.entries(
+                grouped
+            )
+                .map(
+                    ([station, rows]) => {
+                        return {
+                            x:
+                                rows.map(
+                                    x =>
+                                        x.ProcessTime
+                                ),
+                            y:
+                                rows.map(
+                                    x =>
+                                        x.StationID
+                                ),
+                            customdata:
+                                rows.map(
+                                    x => [
+                                        x.WorkLine,
+                                        x.SeqNo,
+                                        x.IntervalSec,
+                                        x.PrevProcessTime
+                                    ]
+                                ),
+                            mode:
+                                'markers',
+                            type:
+                                'scatter',
+                            name:
+                                `Station ${station}`,
+                            marker: {
+                                size: 9
+                            },
+                            hovertemplate:
+                                '<b>%{x}</b><br>' +
+                                `Station: ${station}<br>` +
+                                'WorkLine: %{customdata[0]}<br>' +
+                                'SeqNo: %{customdata[1]}<br>' +
+                                'Interval: %{customdata[2]:.3f} sec<br>' +
+                                'Previous: %{customdata[3]}' +
+                                '<extra></extra>'
+                        };
+                    }
+                );
+        Plotly.react(
+            'eventChart',
+            traces,
+            {
+                margin: {
+                    l: 60,
+                    r: 30,
+                    t: 20,
+                    b: 60
+                },
+                xaxis: {
+                    title: '出站時間',
+                    type: 'date'
+                },
+                yaxis: {
+                    title: 'StationID',
+                    dtick: 1
+                },
+                hovermode:
+                    'closest',
+                legend: {
+                    orientation: 'h'
+                }
+            },
+            {
+                responsive: true,
+                displaylogo: false
+            }
+        );
+    }
+    /* =====================================================
+       Table
+    ===================================================== */
+    function updateTable() {
+        const tbody =
+            document.getElementById(
+                'dataTable'
+            );
+        tbody.innerHTML = '';
+        rawData
+            .slice(0, 100)
+            .forEach(
+                row => {
+                    const tr =
+                        document.createElement(
+                            'tr'
+                        );
+                    const interval =
+                        Number(
+                            row.IntervalSec
+                        );
+                    if (
+                        interval < 5
+                    ) {
+                        tr.classList.add(
+                            'table-danger'
+                        );
+                    }
+tr.innerHTML = `
+
+    <td>
+        ${formatDateTime(row.ProcessTime)}
+    </td>
+
+    <td>
+        ${row.StationID ?? ''}
+    </td>
+
+    <td>
+        ${row.WorkLine || ''}
+    </td>
+
+    <td>
+        ${row.SeqNo ?? ''}
+    </td>
+
+    <td>
+        ${
+            Number.isFinite(interval)
+                ? interval.toFixed(3)
+                : ''
+        }
+    </td>
+
+`;
+                    tbody.appendChild(
+                        tr
+                    );
+                }
+            );
+    }
+    /* =====================================================
+       Auto Refresh
+    ===================================================== */
+    function restartAutoRefresh() {
+        if (refreshTimer) {
+            clearInterval(
+                refreshTimer
+            );
+            refreshTimer = null;
+        }
+        refreshTimer =
+            setInterval(
+                loadData,
+                10000
+            );
+    }
+    /* =====================================================
+       Start
+    ===================================================== */
+    initPage();
+    loadData();
+    restartAutoRefresh();
+</script>
+</body>
+</html>```

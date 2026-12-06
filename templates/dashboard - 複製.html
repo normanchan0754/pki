@@ -1,0 +1,777 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="row row-cols-1 row-cols-md-12 mb-12 text-center">
+        <div class="col col-sm-12">
+            <div class="card mb-6 rounded-6 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'admin:pki_notes_trace_changelist' %}">提醒事項</a></h6>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">跟進</small></h5>
+                    <table
+                            data-toggle="table"
+                            data-content-type="application/x-www-form-urlencoded"
+                            class="table table-sm table-striped"
+                            data-url="/pkiapp/prd/jsonnotestrace/">
+                        <thead>
+                        <tr>
+                            <th class="text-mid" data-field="trace_date">需求日期</th>
+                            <th class="text-mid" data-field="incharged_text">負責人</th>
+                            <th class="text-mid" data-field="subject_text">主題</th>
+                            <th class="text-mid" data-field="desc_text">描述</th>
+                            <th class="text-mid" data-field="result_text">結果</th>
+                        </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row row-cols-1  mb-1 text-center">
+        <div class="col col-sm-8">
+            <div class="row row-cols-1  mb-1 text-center">
+                <div class="col col-sm-6">
+                    {#    row-cols-md-3 mb-3#}
+                    <div class="card mb-3 rounded-3 shadow-sm">
+                        <div class="card-header py-3">
+                            <h6 class="my-0 fw-normal"><a class="nav-link "
+                                                          href="{% url 'pkiapp:poprogware' fac='PKI' showtotal='false' %}">包裝積壓(MPO進度)</a>
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <h5 class="card-title "><small class="text-muted fw-light">PCS</small></h5>
+                            <table
+                                    data-toggle="table"
+                                    data-content-type="application/x-www-form-urlencoded"
+                                    class="table table-sm table-striped"
+                                    data-url="/pkiapp/prd/poprogwarejons/PKI/true">
+                                <thead>
+                                <tr>
+                                    <th class="text-end" data-field="工廠">工廠</th>
+                                    <th class="text-end" data-field="訂單數">訂單數</th>
+                                    <th class="text-end" data-field="QC數">QC數</th>
+                                    <th class="text-end" data-field="入倉數">入庫數</th>
+                                    <th class="text-end" data-field="包裝積壓">包裝積壓</th>
+                                </tr>
+                                                                </thead>
+                                <body>
+                                </body>
+
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col col-sm-6">
+                    <div class="card mb-3 rounded-3 shadow-sm">
+                        <div class="card-header py-3">
+                            <a class="my-0 fw-normal" href="/pkiapp/prd/calendar/ALL/">轉款計劃</a></h6>
+                        </div>
+                        <div class="card-body">
+                            <h5 class="card-title "><small class="text-muted fw-light">今天轉款</small></h5>
+                            <table
+                                    data-toggle="table"
+                                    data-content-type="application/x-www-form-urlencoded"
+                                    class="table table-sm table-striped"
+                                    data-url="/pkiapp/prd/json_event/">
+                                <thead>
+
+                                <tr>
+                                    <th data-field="factoryname_text_id" data-sortable="true">Fac</th>
+                                    <th data-field="group_text" data-sortable="true">Group</th>
+                                    <th data-field="style_text" data-sortable="true">Style</th>
+                                    <th data-field="styleco_text" data-sortable="true">CO</th>
+                                </tr>
+                                </thead>
+                                <body>
+
+                                </body>
+
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row row-cols-1  mb-1 text-center">
+                <div class="card mb-6 rounded-6 shadow-sm">
+                    <div class="card-header py-3">
+                        {#                    <a class="my-0 fw-normal" href="{% url 'pkiapp:schNcrd' 'A' %}">排程</a>#}
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">效率公式</small></h5>
+                        <table
+                                data-toggle="table"
+                                class="table table-sm table-striped">
+                            <thead>
+                            <tr>
+                                <th>時均</th>
+                                <th>6.5</th>
+                                <th>6.0</th>
+                                <th>5.5</th>
+                                <th>5.0</th>
+                                <th class="text-primary">4.5</th>
+                                <th>4.0</th>
+                                <th>3.5</th>
+                                <th>3.0</th>
+                                <th>2.5</th>
+                            </tr>
+                            </thead>
+                            <body>
+                            <tr>
+                                <td>效率</td>
+                                <td>91%</td>
+                                <td>84%</td>
+                                <td>77%</td>
+                                <td>70%</td>
+                                <td class="text-primary">63%</td>
+                                <td>56%</td>
+                                <td>49%</td>
+                                <td>42%</td>
+                                <td>35%</td>
+                            </tr>
+                            </body>
+                        </table>
+                    </div>
+
+                </div>
+                <div class="card mb-2 rounded-2 shadow-sm">
+                    <div class="card-header py-3">
+                        <h6 class="my-0 fw-normal">SCORE / HOUR</h6>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">LASTER 6 MONTHS</small></h5>
+                        <table id="scorehour"
+                               class="table table-sm table-striped"
+                               data-toggle="table">
+                            <thead>
+                            <th></th>
+                            </thead>
+                        </table>
+                        <script>
+                            $(document).ready(function () {
+                                myurl = "/pkiapp/prd/prdshowkpiALL/4/"
+                                $("#scorehour").bootstrapTable({
+                                    ajax: function (request) {
+                                        $.ajax({
+                                            url: myurl,
+                                            type: "get",
+                                            dataType: "json",
+
+                                            success: function (data) {
+                                                var columns = JSON.stringify(data[0]);
+                                                var columnsArray = [];
+                                                for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                    var property = (Object.keys(data[0]))[i];//id   username
+                                                    columnsArray.push({
+                                                        "title": property,
+                                                        "field": property,
+                                                        "class": "text-end",
+                                                    });
+                                                }
+
+                                                $("#scorehour").bootstrapTable('destroy').bootstrapTable({
+                                                    data: data,
+                                                    columns: columnsArray,
+                                                    striped: true,
+                                                })
+                                            }
+                                        })
+                                    }
+                                });
+
+                            })
+                        </script>
+                    </div>
+                </div>
+            </div>
+            <div class="row row-cols-1  mb-1 text-center">
+                <div class="card mb-2 rounded-2 shadow-sm">
+                    <div class="card-header py-3">
+                        <h6 class="my-0 fw-normal"><a class="nav-link "
+                                                      href="{% url 'pkiapp:dailycmt_sort'  lt=7 sort='LAST' countn=10 %}">LOWEST
+                            IE%</a>
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">LASTER 7 DAYS</small></h5>
+                        <table id="lastcmt"
+                               class="table table-sm table-striped"
+                               data-toggle="table">
+                            <thead>
+                            <th></th>
+                            </thead>
+                        </table>
+                        <script>
+                            $(document).ready(function () {
+                                myurl = "/pkiapp/prd/dailylastcmt/6/"
+                                $("#lastcmt").bootstrapTable({
+                                    ajax: function (request) {
+                                        $.ajax({
+                                            url: myurl,
+                                            type: "get",
+                                            dataType: "json",
+
+                                            success: function (data) {
+                                                var columns = JSON.stringify(data[0]);
+                                                var columnsArray = [];
+                                                for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                    var property = (Object.keys(data[0]))[i];//id   username
+                                                    columnsArray.push({
+                                                        "title": property,
+                                                        "field": property,
+                                                        "class": "text-end",
+                                                    });
+                                                }
+
+                                                $("#lastcmt").bootstrapTable('destroy').bootstrapTable({
+                                                    data: data,
+                                                    columns: columnsArray,
+                                                    striped: true,
+                                                })
+                                            }
+                                        })
+                                    }
+                                });
+
+                            })
+                        </script>
+                    </div>
+                </div>
+            </div>
+            <div class="row row-cols-1  mb-1 text-center">
+                <div class="card mb-2 rounded-2 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">LASTER 7 DAYS CUSTOMER IE%</small>
+                        </h5>
+                        <table id="custie"
+                               class="table table-sm table-striped"
+                               data-toggle="table">
+                            <thead>
+                            <th></th>
+                            </thead>
+                        </table>
+                        <script>
+                            $(document).ready(function () {
+                                myurl = "/pkiapp/prd/dailycustie/6/"
+                                $("#custie").bootstrapTable({
+                                    ajax: function (request) {
+                                        $.ajax({
+                                            url: myurl,
+                                            type: "get",
+                                            dataType: "json",
+
+                                            success: function (data) {
+                                                var columns = JSON.stringify(data[0]);
+                                                var columnsArray = [];
+                                                for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                    var property = (Object.keys(data[0]))[i];//id   username
+                                                    columnsArray.push({
+                                                        "title": property,
+                                                        "field": property,
+                                                        "class": "text-end",
+                                                    });
+                                                }
+
+                                                $("#custie").bootstrapTable('destroy').bootstrapTable({
+                                                    data: data,
+                                                    columns: columnsArray,
+                                                    striped: true,
+                                                })
+                                            }
+                                        })
+                                    }
+                                });
+
+                            })
+                        </script>
+                    </div>
+                </div>
+            </div>
+            <div class="row row-cols-1  mb-1 text-center">
+                <div class="card mb-2 rounded-2 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">LASTER 7 DAYS CUSTOMER QTY</small>
+                        </h5>
+                        <table id="custqty"
+                               class="table table-sm table-striped"
+                               data-toggle="table">
+                            <thead>
+                            <th></th>
+                            </thead>
+                        </table>
+                        <script>
+                            $(document).ready(function () {
+                                myurl = "/pkiapp/prd/dailycustqty/6/"
+                                $("#custqty").bootstrapTable({
+                                    ajax: function (request) {
+                                        $.ajax({
+                                            url: myurl,
+                                            type: "get",
+                                            dataType: "json",
+
+                                            success: function (data) {
+                                                var columns = JSON.stringify(data[0]);
+                                                var columnsArray = [];
+                                                for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                    var property = (Object.keys(data[0]))[i];//id   username
+                                                    columnsArray.push({
+                                                        "title": property,
+                                                        "field": property,
+                                                        "class": "text-end",
+                                                    });
+                                                }
+
+                                                $("#custqty").bootstrapTable('destroy').bootstrapTable({
+                                                    data: data,
+                                                    columns: columnsArray,
+                                                    striped: true,
+                                                })
+                                            }
+                                        })
+                                    }
+                                });
+
+                            })
+                        </script>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-6 rounded-6 shadow-sm">
+                <div class="card-header py-3">
+                    {#                    <a class="my-0 fw-normal" href="{% url 'pkiapp:schNcrd' 'A' %}">排程</a>#}
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">CUSTOMER</small></h5>
+                    <table id="tablepolistCUST"
+                           class="table table-sm table-striped"
+                           data-toggle="table">
+                        <thead>
+                        <th></th>
+                        </thead>
+                    </table>
+                    <script>
+                        $(document).ready(function () {
+                            myurl = "/pkiapp/prd/jsondailycustomer/A,B,C/6"
+
+                            $("#tablepolistCUST").bootstrapTable({
+                                ajax: function (request) {
+                                    $.ajax({
+                                        url: myurl,
+                                        type: "get",
+                                        dataType: "json",
+
+                                        success: function (data) {
+                                            var columns = JSON.stringify(data[0]);
+                                            var columnsArray = [];
+                                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                var property = (Object.keys(data[0]))[i];//id   username
+                                                columnsArray.push({
+                                                    "title": property,
+                                                    "field": property,
+                                                    "class": "text-end",
+                                                });
+                                            }
+
+                                            $("#tablepolistCUST").bootstrapTable('destroy').bootstrapTable({
+                                                data: data,
+                                                columns: columnsArray,
+                                                striped: true,
+                                            })
+                                        }
+                                    })
+                                }
+                            });
+
+                        })
+                    </script>
+                </div>
+            </div>
+
+            <div class="card mb-6 rounded-6 shadow-sm">
+                <div class="card-header py-3">
+                    {#                    <a class="my-0 fw-normal" href="{% url 'pkiapp:schNcrd' 'A' %}">排程</a>#}
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">OT</small></h5>
+                    <table id="tablepolistOT"
+                           class="table table-sm table-striped"
+                           data-toggle="table">
+                        <thead>
+                        <th></th>
+                        </thead>
+                    </table>
+                    <script>
+                        $(document).ready(function () {
+                            myurl = "/pkiapp/prd/jsondailyot/PKI/6"
+
+                            $("#tablepolistOT").bootstrapTable({
+                                ajax: function (request) {
+                                    $.ajax({
+                                        url: myurl,
+                                        type: "get",
+                                        dataType: "json",
+
+                                        success: function (data) {
+                                            var columns = JSON.stringify(data[0]);
+                                            var columnsArray = [];
+                                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                var property = (Object.keys(data[0]))[i];//id   username
+                                                columnsArray.push({
+                                                    "title": property,
+                                                    "field": property,
+                                                    "class": "text-end",
+                                                });
+                                            }
+
+                                            $("#tablepolistOT").bootstrapTable('destroy').bootstrapTable({
+                                                data: data,
+                                                columns: columnsArray,
+                                                striped: true,
+                                            })
+                                        }
+                                    })
+                                }
+                            });
+
+                        })
+                    </script>
+                </div>
+            </div>
+
+            {% comment %}           <div class="row row-cols-1  mb-1 text-center">
+                <div class="card mb-6 rounded-6 shadow-sm">
+                    <div class="card-header py-3">
+                        <a class="my-0 fw-normal" href="{% url 'pkiapp:prdplan' 'json_podone' %}">庫存</a></h6>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">FOB</small></h5>
+                        <table id="tablepolist"
+                               class="table table-sm table-striped"
+                               data-toggle="table">
+                            <thead>
+                            <th></th>
+                            </thead>
+                        </table>
+                        <script>
+                            $(document).ready(function () {
+                                myurl = "/pkiapp/prd/jsonpodone/PKI/top/0/true/false/"
+                                $("#tablepolist").bootstrapTable({
+                                    ajax: function (request) {
+                                        $.ajax({
+                                            url: myurl,
+                                            type: "get",
+                                            dataType: "json",
+
+                                            success: function (data) {
+                                                var columns = JSON.stringify(data[0]);
+                                                var columnsArray = [];
+                                                for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                    var property = (Object.keys(data[0]))[i];//id   username
+                                                    columnsArray.push({
+                                                        "title": property,
+                                                        "field": property,
+                                                        "class": "text-end",
+                                                    });
+                                                }
+
+                                                $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                                    data: data,
+                                                    columns: columnsArray,
+                                                    striped: true,
+                                                })
+                                            }
+                                        })
+                                    }
+                                });
+
+                            })
+                        </script>
+
+                    </div>
+                </div>
+            </div>{% endcomment %}
+            {% comment %}            <div class="row row-cols-1  mb-1 text-center">
+                <div class="card mb-6 rounded-6 shadow-sm">
+                    <div class="card-header py-3">
+                        <a class="my-0 fw-normal" href="{% url 'pkiapp:prdplan' 'json_pobalance' %}">欠數</a></h6>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title "><small class="text-muted fw-light">FOB</small></h5>
+                        <table id="tablepobalance"
+                               class="table table-sm table-striped"
+                               data-toggle="table">
+                            <thead>
+                            <th></th>
+                            </thead>
+                        </table>
+                        <script>
+                            $(document).ready(function () {
+                                myurl = "/pkiapp/prd/jsonpobalance/PKI/top/0/true/false/"
+                                $("#tablepobalance").bootstrapTable({
+                                    ajax: function (request) {
+                                        $.ajax({
+                                            url: myurl,
+                                            type: "get",
+                                            dataType: "json",
+
+                                            success: function (data) {
+                                                var columns = JSON.stringify(data[0]);
+                                                var columnsArray = [];
+                                                for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                    var property = (Object.keys(data[0]))[i];//id   username
+                                                    columnsArray.push({
+                                                        "title": property,
+                                                        "field": property,
+                                                        "class": "text-end",
+                                                    });
+                                                }
+
+                                                $("#tablepobalance").bootstrapTable('destroy').bootstrapTable({
+                                                    data: data,
+                                                    columns: columnsArray,
+                                                    striped: true,
+                                                })
+                                            }
+                                        })
+                                    }
+                                });
+
+                            })
+                        </script>
+
+                    </div>
+                </div>
+            </div>{% endcomment %}
+
+
+        </div>
+        <div class="col col-sm-4">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'pkiapp:poprog2' %}">QC欠數(15天內出貨)</a></h6>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">PCS</small></h5>
+                    <table
+                            data-toggle="table"
+                            data-content-type="application/x-www-form-urlencoded"
+                            class="table table-sm table-striped"
+                            data-url="/pkiapp/prd/jsonpoprogcal/PKI/15/QC數/0/">
+                        <thead>
+                        <tr>
+                            <th class="text-end" data-field="最新交期">最新交期</th>
+                            <th class="text-end" data-field="A">XA</th>
+                            <th class="text-end" data-field="B">XB</th>
+                            <th class="text-end" data-field="C">XC</th>
+                            <th class="text-end" data-field="LA">LA</th>
+                        </tr>
+                        </thead>
+                    </table>
+                    {#                    <a class="w-100 btn btn-sm btn-outline-primary" role="button"#}
+                    {#                       href="{% url 'pkiapp:poprog2' %}">查詢更多</a>#}
+                </div>
+            </div>
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'pkiapp:poprog2' %}">排程欠數(推算)</a></h6>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">PCS</small></h5>
+                    <table
+                            data-toggle="table"
+                            data-content-type="application/x-www-form-urlencoded"
+                            class="table table-sm table-striped"
+                            data-url="/pkiapp/prd/jsonpoprogcal/PKI/45/排程數/0/">
+                        <thead>
+                        <tr>
+                            <th class="text-end" data-field="最新交期">最新交期</th>
+                            <th class="text-end" data-field="A">XA</th>
+                            <th class="text-end" data-field="B">XB</th>
+                            <th class="text-end" data-field="C">XC</th>
+                            <th class="text-end" data-field="LA">LA</th>
+                        </tr>
+                        </thead>
+                    </table>
+
+                </div>
+            </div>
+            <div class="card mb-6 rounded-6 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'pkiapp:schNcrd' 'PKI' %}">排程</a>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">PCS</small></h5>
+                    <table id="tablepolist1"
+                           class="table table-sm table-striped"
+                           data-toggle="table">
+                        <thead>
+                        <th></th>
+                        </thead>
+                    </table>
+                    <script>
+                        $(document).ready(function () {
+                            myurl = "/pkiapp/prd/jsonschNcrd/PKI/"
+
+                            $("#tablepolist1").bootstrapTable({
+                                ajax: function (request) {
+                                    $.ajax({
+                                        url: myurl,
+                                        type: "get",
+                                        dataType: "json",
+
+                                        success: function (data) {
+                                            var columns = JSON.stringify(data[0]);
+                                            var columnsArray = [];
+                                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                var property = (Object.keys(data[0]))[i];//id   username
+                                                columnsArray.push({
+                                                    "title": property,
+                                                    "field": property,
+                                                    "class": "text-end",
+                                                });
+                                            }
+
+                                            $("#tablepolist1").bootstrapTable('destroy').bootstrapTable({
+                                                data: data,
+                                                columns: columnsArray,
+                                                striped: true,
+                                            })
+                                        }
+                                    })
+                                }
+                            });
+
+                        })
+                    </script>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    <div class="row row-cols-1 row-cols-md-3 mb-3 text-center">
+        <div class="col">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'admin:pki_group_changelist' %}?dept_text=A">XA提醒事項</a></h6>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">group</small></h5>
+                    <table
+                            data-toggle="table"
+                            data-content-type="application/x-www-form-urlencoded"
+                            class="table table-sm table-striped"
+                            data-url="/pkiapp/prd/jsonnotesgroup/A/">
+                        <thead>
+                        <tr>
+                            <th class="text-mid" data-field="name">chuyen</th>
+                            <th class="text-md-start" data-field="memo_text">備注</th>
+                        </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'admin:pki_group_changelist' %}?dept_text=B">XB提醒事項</a></h6>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">group</small></h5>
+                    <table
+                            data-toggle="table"
+                            data-content-type="application/x-www-form-urlencoded"
+                            class="table table-sm table-striped"
+                            data-url="/pkiapp/prd/jsonnotesgroup/B/">
+                        <thead>
+                        <tr>
+                            <th class="text-mid" data-field="name">chuyen</th>
+                            <th class="text-md-start" data-field="memo_text">備注</th>
+                        </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <a class="my-0 fw-normal" href="{% url 'admin:pki_group_changelist' %}?dept_text=C">XC提醒事項</a></h6>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title "><small class="text-muted fw-light">group</small></h5>
+                    <table
+                            data-toggle="table"
+                            data-content-type="application/x-www-form-urlencoded"
+                            class="table table-sm table-striped"
+                            data-url="/pkiapp/prd/jsonnotesgroup/C/">
+                        <thead>
+                        <tr>
+                            <th class="text-mid" data-field="name">chuyen</th>
+                            <th class="text-md-start" data-field="memo_text">備注</th>
+                        </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        {#$(tableId).bootstrapTable('load', data);#}
+        $(function () {
+            loadDynamicTable("#scorehour",
+                "/pkiapp/prd/prdshowkpiALL/4/");
+            setTimeout(() => {
+                loadDynamicTable("#lastcmt",
+                    "/pkiapp/prd/dailylastcmt/6/");
+            }, 300);
+            setTimeout(() => {
+                loadDynamicTable("#custie",
+                    "/pkiapp/prd/dailycustie/6/");
+            }, 600);
+            setTimeout(() => {
+                loadDynamicTable("#custqty",
+                    "/pkiapp/prd/dailycustqty/6/");
+            }, 900);
+            setTimeout(() => {
+                loadDynamicTable("#tablepolistCUST",
+                "/pkiapp/prd/jsondailycustomer/A,B,C/6");
+            }, 900);
+            setTimeout(() => {
+                loadDynamicTable("#tablepolistOT",
+                "/pkiapp/prd/jsondailyot/PKI/6");
+            }, 900);
+                        setTimeout(() => {
+                loadDynamicTable("#tablepolist1",
+                "/pkiapp/prd/jsonschNcrd/PKI/");
+            }, 900);
+        });
+
+        function loadDynamicTable(tableId, url) {
+
+            $.getJSON(url, function (data) {
+
+                if (!data || data.length === 0) {
+                    return;
+                }
+
+                const columns = Object.keys(data[0]).map(key => ({
+                    title: key,
+                    field: key,
+                    class: "text-end"
+                }));
+
+                $(tableId).bootstrapTable('destroy').bootstrapTable({
+                    data: data,
+                    columns: columns,
+                    striped: true
+                });
+
+            });
+        }
+    </script>
+{% endblock %}
+
+

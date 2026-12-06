@@ -1,0 +1,143 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+
+    <style>
+        /*清除浏览器自带默认样式*/
+        * {
+            margin: 0;
+            padding: 0;
+        }
+
+        /*设置容器盒子宽高及内边距*/
+        .text-hover {
+            width: 2rem;
+            height: 0rem;
+            padding: 2rem 2rem;
+        }
+
+        /*设置图片自适应及不显示的样式*/
+        .img-hover {
+            width: 280px;
+            height: 320px;
+            padding: 2rem 4rem;
+            display: none;
+        }
+
+        /*设置h2文字鼠标滑过的样式*/
+        h7:hover {
+            color: #ff0000;
+        }
+
+        /*设置鼠标滑过h2标签的文字时显示图片*/
+        h7:hover + .img-hover {
+            display: block;
+        }
+    </style>
+
+    <div>
+{% comment %}    <script src="https://unpkg.com/alpinejs@3.13.7" defer></script>
+<div x-data="{ open: false }">
+    <button @click="open = !open" type="button">
+        使用者選單
+        <span x-show="open">▲</span>
+        <span x-show="!open">▼</span>
+    </button>
+
+    <div x-show="open"
+         @click.outside="open = false"
+         style="border: 1px solid #ccc; padding: 10px; margin-top: 5px;">
+
+        <p><a href="#">個人資料</a></p>
+        <p><a href="#">設定</a></p>
+        <p><a href="#">登出</a></p>
+    </div>
+</div>{% endcomment %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+
+        <form action="{% url 'pkiapp:polistpic' %}" method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+
+    </div>
+
+        <div class="mx-auto col-lg-12">
+            <table
+                    data-toggle="table"
+                    id="table"
+                    data-filter-control="true"
+                    data-show-columns="true"
+                    data-search="true"
+                    data-search-align="left"
+                    data-show-export="true"
+                    data-pagination="true"
+                    data-page-size="30"
+                    data-page-list="[50, 100, all]"
+                    class="table table-sm table-striped">
+                <thead>
+                <tr>
+                    {% for data in df %}
+                        {% if data == 'STYLE' %}
+                            {#                    <th data-field="{{ data }}" data-formatter="showpic">{{ data }}</th>#}
+                            <th data-field="{{ data }}" data-formatter="showlink">{{ data }}</th>
+{#                            <a class="thumbnail pull-left" href="{{ product.product.photo.url }}">#}
+{#                                <img class="media-object" src="{{ product.product.photo.url }}"#}
+{#                                     style="width: 72px; height: 72px;"/>#}
+{##}
+{#                            </a>#}
+                        {% elif data == 'photo' %}
+                            <th data-field="{{ data }}" data-formatter='showpic'>{{ data }}
+                            </th>
+                        {% elif data == '工廠' or data == '客戶' or data == '系列' or data == '同款' or data == '季別'  or data == '订单类型' %}
+                            <th data-field="{{ data }}" data-filter-control="select">{{ data }}</th>
+                        {% else %}
+                            <th data-field="{{ data }}">{{ data }}</th>
+                        {% endif %}
+                    {% endfor %}
+                <tr>
+
+                </thead>
+                <tbody>
+                {% for _, record in df.iterrows %}
+                    <tr>
+                        {% for value in record %}
+                            <td class="fs-6 text-end">{{ value }}</td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+
+                </tbody>
+            </table>
+            <script>
+                $(function () {
+                    $('#table').bootstrapTable({
+                        exportDataType: $(this).val(),
+                        exportTypes: ['excel', 'pdf',],
+                    })
+                })
+
+
+                function showlink(value) {
+                    if (value.length > 5) {
+                        return '<div  class="text-hover"><a href="../poliststylesearch/style_text/?q=' + value + '"><h7>' + value + '</h7><img src="/media/' + value + '.jpg" class="img-hover" alt=""></a></div>'
+                        {#return '<a href="../../../poliststylesearch/?q=' + value + '"><div class="text-hover"><h5>' + value + '</h5><img src="/media/' + value + '.jpg" class="img-hover" alt=""></div></a>'#}
+
+                    } else {
+                        return value;
+                    }
+                    ;
+                }
+
+                function showpic(value, row, index) {
+                    console.log(value)
+                    return '<img  src=value class="img-rounded" >';
+
+                }
+
+            </script>
+
+        </div>
+
+
+{% endblock %}

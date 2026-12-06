@@ -1,0 +1,13 @@
+{% extends "basePRD.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+    </div>
+
+{% endblock content %}

@@ -1,0 +1,361 @@
+import pandas as pd
+import numpy as np
+from datetime import datetime, timedelta
+from functools import lru_cache
+import logging
+
+# 配置日誌
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+# 配置類
+class Config:
+    START_DATE = pd.to_datetime('2025-04-01')
+    HOLIDAYS = frozenset(["2025-03-08", "2025-03-09"])  # 使用frozenset提高查找效率
+    MIN_LOAD_LINE = 2
+    HOURS_PER_DAY = 9
+    MAX_HOURS_PER_DAY = 9
+    MIN_BATCH_SIZE = 1000
+    GRACE_PERIOD = 3
+    PRE_LEADTIME = 7
+    TODAY = datetime.today().replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+# 緩存工作日計算
+@lru_cache(maxsize=128)
+def count_workdays(start_date, end_date, holidays):
+    date_range = pd.date_range(start=start_date, end=end_date)
+    return len([d for d in date_range if d.strftime('%Y-%m-%d') not in holidays and d.weekday() < 6])
+
+
+# 數據預處理
+def preprocess_data(orders, lines):
+    logger.info("開始數據預處理")
+    # 批量日期轉換
+    date_cols = ['due_date', 'material_date']
+    orders[date_cols] = orders[date_cols].apply(pd.to_datetime)
+
+    # 驗證必要欄位
+    required_cols = {
+        'orders': ['style', 'due_date', 'material_date', 'quantity'],
+        'lines': ['line_name', 'capacity_per_hour', 'style', 'switch_time', 'style_available_date']
+    }
+    for data, cols in required_cols.items():
+        df = orders if data == 'orders' else lines
+        missing = set(cols) - set(df.columns)
+        if missing:
+            raise ValueError(f"{data}缺少必要欄位：{missing}")
+
+    # 編碼line_id
+    lines['line_id'], unique_values = pd.factorize(lines['line_name'])
+    lines['start_date'] = Config.START_DATE
+    return orders, lines, unique_values
+
+
+# 計算生產線評分
+def calculate_line_score(line, order, schedules, current_style, workload):
+    line_id = line["line_id"]
+    capacity = line["capacity_per_hour"]
+    switch_time = line["switch_time"] if current_style[line_id] != order["style"] else 0
+    earliest_start = max(line["start_date"],
+                         order["material_date"] + timedelta(days=Config.PRE_LEADTIME),
+                         line["style_available_date"] if line['style'] == order['style'] else order[
+                                                                                                  "material_date"] + timedelta(
+                             days=Config.PRE_LEADTIME))
+    workdays = count_workdays(earliest_start, order["due_date"] + timedelta(days=Config.GRACE_PERIOD), Config.HOLIDAYS)
+    remaining_capacity = workdays * Config.HOURS_PER_DAY * capacity - workload.get(line_id, 0)
+    return remaining_capacity - switch_time * capacity
+
+
+# 分配到單條生產線
+def allocate_to_line(order, line, remaining_qty, schedules, current_style, switched_styles, available_dates):
+    allocations = []
+    line_id = line["line_id"]
+    capacity_per_hour = line["capacity_per_hour"]
+    switch_time = line["switch_time"]
+    start_date = max(line["start_date"], order["material_date"] + timedelta(days=Config.PRE_LEADTIME),
+                     line["style_available_date"] if line['style'] == order['style'] else order[
+                                                                                              "material_date"] + timedelta(
+                         days=Config.PRE_LEADTIME))
+
+    workdays = [d for d in available_dates[line_id] if
+                d >= start_date and d <= order["due_date"] + timedelta(days=Config.GRACE_PERIOD)]
+
+    for workday in workdays:
+        if remaining_qty <= 0:
+            break
+        hours_used = schedules[line_id].get(workday, 0)
+        if hours_used >= Config.HOURS_PER_DAY:
+            continue
+
+        switch_penalty = switch_time if (order["style"] not in switched_styles[line_id] and
+                                         current_style[line_id] != order["style"]) else 0
+        hours_available = Config.HOURS_PER_DAY - hours_used
+        qty_per_hour = min(capacity_per_hour * hours_available, remaining_qty)
+
+        delay_days = max(0, (workday - order["due_date"]).days)
+        allocation = {
+            "order_id": order["order_id"],
+            "line_id": line_id,
+            "style": order["style"],
+            "due_date": order["due_date"],
+            "material_date": order["material_date"],
+            "total_quantity": order["quantity"],
+            "date": workday,
+            "hours_used": qty_per_hour / capacity_per_hour + switch_penalty,
+            "quantity": qty_per_hour,
+            "switch_time": switch_penalty,
+            "delay_days": delay_days,
+            "capacity_per_hour": capacity_per_hour
+        }
+        allocations.append(allocation)
+        schedules[line_id][workday] = hours_used + qty_per_hour / capacity_per_hour + switch_penalty
+        if switch_penalty > 0:
+            switched_styles[line_id].add(order["style"])
+        current_style[line_id] = order["style"]
+        remaining_qty -= qty_per_hour
+
+    return allocations, remaining_qty
+
+
+# 主分配函數
+def allocate_orders(orders, lines, material_priority):
+    logger.info(f"開始分配訂單，總數：{len(orders)}")
+    N_LINES = lines["line_id"].nunique()
+    allocation_list = []
+    unallocated_orders = []
+    line_schedules = {i: {} for i in range(N_LINES)}
+    line_current_style = {i: None for i in range(N_LINES)}
+    line_switched_styles = {i: set() for i in range(N_LINES)}
+
+    # 預計算可用日期
+    available_dates = {}
+    max_due_date = orders["due_date"].max() + timedelta(days=Config.GRACE_PERIOD)
+    for line_id in range(N_LINES):
+        start_date = lines[lines["line_id"] == line_id]["start_date"].min()
+        available_dates[line_id] = [d for d in pd.date_range(start=start_date, end=max_due_date)
+                                    if d.strftime('%Y-%m-%d') not in Config.HOLIDAYS and d.weekday() < 6]
+
+    # 按優先級排序
+    orders = orders.sort_values(["style", "material_date"] if material_priority else ["style", "due_date"])
+
+    for _, order in orders.iterrows():
+        available_lines = lines[lines["style"] == order["style"]].copy()
+        if available_lines.empty:
+            unallocated_orders.append({"order_id": order["order_id"], "line_id": 'unplan', "style": order["style"],
+                                       "due_date": order["due_date"], "material_date": order["material_date"],
+                                       "total_quantity": order["quantity"], "date": pd.NaT, "hours_used": 0,
+                                       "quantity": order["quantity"], "switch_time": 0, "delay_days": 0,
+                                       "capacity_per_hour": 0})
+            continue
+
+        line_workload = {i: sum(sched.values()) for i, sched in line_schedules.items()}
+        available_lines["score"] = available_lines.apply(
+            lambda l: calculate_line_score(l, order, line_schedules, line_current_style, line_workload), axis=1)
+
+        remaining_qty = order["quantity"]
+        for _, line in available_lines.sort_values("score", ascending=False).iterrows():
+            if remaining_qty <= 0:
+                break
+            allocs, new_remaining = allocate_to_line(order, line, remaining_qty, line_schedules,
+                                                     line_current_style, line_switched_styles, available_dates)
+            allocation_list.extend(allocs)
+            remaining_qty = new_remaining
+
+        if remaining_qty > 0:
+            unallocated_orders.append({"order_id": order["order_id"], "line_id": 'unplan', "style": order["style"],
+                                       "due_date": order["due_date"], "material_date": order["material_date"],
+                                       "total_quantity": order["quantity"], "date": pd.NaT, "hours_used": 0,
+                                       "quantity": remaining_qty, "switch_time": 0, "delay_days": 0,
+                                       "capacity_per_hour": 0})
+
+    # 顯式的第二次分配
+    def second_allocation(unallocated_orders, lines, schedules, current_style, switched_styles, available_dates):
+        final_allocations = []
+        remaining_unallocated = []
+
+        for unalloc in unallocated_orders[:]:
+            style = unalloc["style"]
+            remaining_qty = unalloc["quantity"]
+            available_lines = lines[lines["style"] == style].copy()
+            if available_lines.empty:
+                remaining_unallocated.append(unalloc)
+                continue
+
+            line_workload = {i: sum(sched.values()) for i, sched in schedules.items()}
+            available_lines["score"] = available_lines.apply(
+                lambda l: calculate_line_score(l, unalloc, schedules, current_style, line_workload), axis=1)
+
+            for _, line in available_lines.sort_values("score", ascending=False).iterrows():
+                if remaining_qty <= 0:
+                    break
+                allocs, new_remaining = allocate_to_line(unalloc, line, remaining_qty, schedules,
+                                                         current_style, switched_styles, available_dates)
+                final_allocations.extend(allocs)
+                remaining_qty = new_remaining
+
+            if remaining_qty > 0:
+                unalloc["quantity"] = remaining_qty
+                remaining_unallocated.append(unalloc)
+
+        return final_allocations, remaining_unallocated
+
+    # 填充空檔
+    for line_id in range(N_LINES):
+        allocated_dates = set(
+            pd.DataFrame(allocation_list)[lambda df: df["line_id"] == line_id]["date"].dt.date.unique())
+        for workday in available_dates[line_id]:
+            if workday.date() not in allocated_dates:
+                allocation_list.append({
+                    "order_id": None, "line_id": line_id, "style": "BLANK", "due_date": None,
+                    "material_date": None, "total_quantity": 1, "date": workday, "hours_used": 0,
+                    "quantity": 1, "switch_time": 0, "delay_days": 0, "capacity_per_hour": 0
+                })
+
+    # 在allocate_orders末尾添加第二次分配，效果不明顯
+    # extra_allocations, final_unallocated = second_allocation(unallocated_orders, lines, line_schedules,
+    #                                                          line_current_style, line_switched_styles, available_dates)
+    # allocation_list.extend(extra_allocations)
+    # unallocated_orders = final_unallocated
+    return pd.DataFrame(allocation_list + unallocated_orders)
+
+
+# 主程序
+def main():
+    try:
+        orders = pd.read_excel('APS.xlsx', sheet_name='PO PLAN', header=0, na_values=['NA'])
+        lines = pd.read_excel('APS.xlsx', sheet_name='capacities', header=0, na_values=['NA'])
+    except FileNotFoundError:
+        raise Exception("找不到 APS.xlsx 文件！")
+
+    # 重命名列
+    orders = orders.rename(columns={'同款': 'style', '最新交期': 'due_date', '標准到廠期': 'material_date',
+                                    '未排件数': 'quantity', '訂單號': 'order_id'})
+    lines = lines.rename(columns={'產能': 'capacity_per_hour'})
+    orders['order_id'] = orders.index
+
+    # 預處理
+    orders, lines, unique_values = preprocess_data(orders, lines)
+
+    # 執行分配
+    MATERIAL_PRIORITY = 1
+    result_df = allocate_orders(orders, lines, MATERIAL_PRIORITY)
+
+    # 後處理
+    writer = pd.ExcelWriter('output.xlsx', engine='openpyxl', date_format='yyyy/m/d')
+
+    # 批量填充空值
+    date_cols = ['due_date', 'material_date', 'date']
+    result_df[date_cols] = result_df[date_cols].fillna(Config.TODAY)
+    result_df['line_id'] = result_df['line_id'].fillna('待排')
+    result_df = result_df.fillna(0)
+
+    # 修復line_id到line_name的映射
+    result_df['line_id_numeric'] = pd.to_numeric(result_df['line_id'], errors='coerce')
+    result_df['line_name'] = np.where(result_df['line_id'] == 'unplan',
+                                      'unplan',
+                                      result_df['line_id_numeric'].map(
+                                          lambda x: unique_values[int(x)] if pd.notna(x) else 'unplan'))
+    result_df = result_df.drop(columns=['line_id_numeric'])
+
+    # 計算style_change和group
+    result_df = result_df.sort_values(["line_name", "date"])
+    result_df['date_diff'] = result_df.groupby('line_name')['date'].diff().dt.days.fillna(0)
+    result_df['style_change'] = result_df.groupby('line_name')['style'].transform(lambda x: x != x.shift())
+    result_df['group'] = (result_df['style_change'] | (result_df['date_diff'] > 1)).cumsum()
+
+    result_df['order_org'] = result_df['order_id'].apply(
+        lambda s: s if isinstance(s, (int, float)) else int(s.split("_")[0]))
+    result_df = pd.merge(result_df, orders, how='left', left_on=['order_org'],
+                         right_on=['order_id'], suffixes=('', '_right'))
+
+    result_df = result_df.drop(
+        ['order_id', 'line_id', '上線日', '下線日', '班組', '目標數', 'date_diff', 'due_date_right',
+         'material_date_right', 'order_id_right', 'order_org', 'quantity_right', 'style_right'],
+        axis=1, errors='ignore')
+
+    result_df.rename(
+        columns={'line_name': '班組', 'style': '同款', 'due_date': '最新交期', 'material_date': '標准到廠期',
+                 '季別': '季節'},
+        inplace=True)
+    result_df['目標數'] = result_df['capacity_per_hour'] * Config.HOURS_PER_DAY
+    result_df['配套期'] = result_df['最新交期'].apply(lambda s: '{:%Y%m}'.format(s))
+    result_df['款號'] = result_df.apply(lambda s: 'BLANK' if s['同款'] == 'BLANK' else s['款號'], axis=1)
+    result_df['未排FOB'].fillna('NONE', inplace=True)
+    # 輸出處理
+    result_df.to_excel(writer, sheet_name='DAILY', index=False)
+
+    # Sewing sheet處理
+    sewing_df = (
+        result_df.groupby(
+            ['班組', 'group', '最新交期', '標准到廠期', '款號', '同款', 'BUY', '季節', '配套期', '目標數', '天數', '效率', '工廠', '件數', '客戶',
+             '交期年月', '已排數量', 'MPO', '預計到廠期', '未排FOB',
+             '訂單FOB', 'FOBUNIT'])
+            .agg(DATE_BEGIN=("date", "min"),
+                 DATE_END=("date", "max"),
+                 QTY=("quantity", "sum"),
+                 SWITCH=("switch_time", "sum"),
+                 DELAY=("delay_days", "max"))
+            .reset_index())
+
+    sewing_df.rename(
+        columns={'DATE_BEGIN': '上線日', 'DATE_END': '下線日', 'QTY': '安排數'}, inplace=True)
+    sewing_df = sewing_df.drop(
+        ['group'], axis=1, errors='ignore')
+
+    sewing_df =sewing_df[[
+        '上線日', '下線日', '班組', '款號', 'BUY', '客戶', '季節', '配套期', '最新交期', '安排數', '目標數', '天數', '效率', '件數', '已排數量', '工廠', 'MPO',
+        '同款', '標准到廠期', '預計到廠期', '未排FOB', '訂單FOB', 'FOBUNIT']]
+
+    # 創建一個空的字典列表來存放記錄
+    new_records = []
+    S_LINES = result_df["班組"].unique()
+    for item in S_LINES:
+        record = {
+            '上線日': Config.START_DATE,
+            '下線日': Config.START_DATE,
+            '班組': item,
+            '款號': 'START',
+            '配套期': '200000',
+            'BUY': 'UNP',
+            '客戶': 'TNF',
+            '季節': 'NONE',
+            '最新交期': Config.START_DATE,
+            '安排數': 1,
+            '目標數': 99,
+            'MPO': 'NONE',
+            '同款': 'START' + item,
+        }
+        new_records.append(record)
+
+    # # 將字典列表轉為 DataFrame
+    # new_df = pd.DataFrame(new_records)
+    # sewing_df = pd.concat([sewing_df, new_df], ignore_index=True)
+    # sewing_df = sewing_df.sort_values(["班組", "上線日", "下線日", "配套期"])
+    #
+    # date_columns = ['上線日', '下線日', '最新交期', '標准到廠期']
+    # for col in date_columns:
+    #     sewing_df[col] = pd.to_datetime(sewing_df[col]).dt.date
+    #
+    #
+    # sewing_df = (result_df.groupby(['line_name', 'group'])
+    #              .agg({'date': ['min', 'max'], 'quantity': 'sum', 'switch_time': 'sum', 'delay_days': 'max'})
+    #              .reset_index())
+    # sewing_df.columns = ['line_name', 'group', '上線日', '下線日', '安排數', 'SWITCH', 'DELAY']
+    # # 添加起始記錄
+    # new_records = [{'上線日': Config.START_DATE, '下線日': Config.START_DATE, 'line_name': line,
+    #                 '款號': 'START', '安排數': 1} for line in sewing_df['line_name'].unique()]
+    # sewing_df = pd.concat([sewing_df, pd.DataFrame(new_records)], ignore_index=True)
+    sewing_df.to_excel(writer, sheet_name='Sewing', index=False)
+
+
+
+
+    writer.close()
+    logger.info("處理完成，結果已寫入output.xlsx")
+
+
+
+if __name__ == "__main__":
+    main()

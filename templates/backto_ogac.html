@@ -1,0 +1,386 @@
+{% extends 'basePRD26.html' %}
+{% load static %}
+{% block content %}
+    <style>
+        .form-check-input:checked {
+            background-color: #ffc107; /* 黄色 */
+            border-color: #ffc107;
+        }
+
+        .form-check-input {
+            background-color: rgba(255, 255, 255, .35);
+            border-color: rgba(255, 255, 255, .8);
+        }
+        .status-tooltip .tooltip-inner {
+    white-space: pre-line;
+    text-align: left;
+    max-width: 350px;
+    padding: 10px 14px;
+    font-size: 13px;
+}
+    </style>
+    <body class="bg-light">
+    <div class="container mt-4">
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-primary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-search"></i> BACK TO OGAC
+                </h5>
+                <div class="d-flex align-items-center ms-auto gap-4">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input me-2" type="checkbox" id="show_alldata" checked> <label
+                            class="form-check-label fw-semibold" for="show_pending_fab"> ALL </label>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <form id="searchForm" class="row g-3 align-items-end">
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">CRD START</label>
+                        <input type="date" class="form-control" id="CRD_start" name="CRD_start">
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-semibold">FTY</label>
+                        <select class="form-select" id="ftyname_text" name="ftyname_text">
+                            <option value="PKI">PKI</option>
+                            {% for fty in fty_list %}
+                                <option value="{{ fty }}">{{ fty }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-semibold">PO NO</label>
+                        <input type="text" class="form-control" id="po_no">
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-semibold">STYLE</label>
+                        <input type="text" class="form-control" id="style_text">
+                    </div>
+
+
+                    <div class="col-md-1">
+                        <button type="button" class="btn btn-primary w-100" id="btnSearch">
+                            <i class="bi bi-funnel-fill"></i> QUERY
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-secondary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-table"></i> LIST</h5>
+            </div>
+
+            <div id="toolbar" class="d-flex align-items-center justify-content-between w-100 py-2">
+                <div class="d-flex align-items-center gap-2">
+                </div>
+            </div>
+            <div class="card-body">
+                <table
+                        id="table"
+                        data-toolbar="#toolbar"
+                        data-show-export="true"
+                        data-show-columns="true"
+                        data-export-data-type="all"
+                        data-cookie="true"
+                        data-cookie-id-table="backtoogac_management"
+                        data-cookie-storage="localStorage"
+                        data-cookies-enabled="bs.table.columns,bs.table.sortOrder"
+                        class="table table-bordered table-hover table-striped">
+                    <thead>
+                    <tr>
+                        <th data-field="ftyname_text">FAC</th>
+                        <th data-field="style_text">STYLE</th>
+                        <th data-field="cpo_text">CPO</th>
+                        <th data-field="pono_text">PO</th>
+                        <th data-field="poitem_text" data-sortable="true">ITEM</th>
+                        <th data-field="poqty_int">QTY</th>
+                        <th data-field="PLANQTY">PLAN QTY</th>
+                        <th data-field="QC">QC QTY</th>
+                        <th data-field="pocrd_date" data-sortable="true">CRD</th>
+                        <th data-field="cpocrd_date" data-sortable="true">OGAC</th>
+                        <th data-field="max_planend" data-sortable="true">PLAN DATE</th>
+                        <th data-field="group_text">GROUP</th>
+                        <th data-field="proctype_text">PROC</th>
+                        <th data-field="closed_status"
+                            data-formatter="statusFormatter"
+                            data-events="processEvents">STATUS
+                        </th>
+                    </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+<div class="modal fade" id="processModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">Update Process</h5>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <!-- Process -->
+                <div class="mb-3">
+                    <label class="form-label">Process</label>
+                    <input type="text"
+                           id="modalProcess"
+                           class="form-control"
+                           readonly>
+                </div>
+
+                <!-- Action -->
+                <div class="mb-3">
+                    <label class="form-label">Action</label>
+                    <select id="modalAction" class="form-select">
+                        <option value="CONFIRMED">CONFIRMED</option>
+                        <option value="CLOSED">CLOSED</option>
+                    </select>
+                </div>
+
+                <!-- Suggestion -->
+                <div class="mb-3">
+                    <label class="form-label">Suggestion</label>
+                    <textarea id="modalSuggestion"
+                              class="form-control"
+                              rows="3"
+                              placeholder="Enter suggestion..."></textarea>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        class="btn btn-primary"
+                        id="btnSaveProcess">
+                    Confirm
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+    <script>
+        var dataApiUrl = "{% url 'pkiapp:get_backto_ogac_data' %}";
+        var updateApiUrl = "{% url 'pkiapp:update_backto_ogac_status' %}";
+        console.log(dataApiUrl)
+        // 設定預設日期 (今天 - 30天)
+        $(document).ready(function () {
+            // 1. 設定預計上線預設值 (今天 - 30天)
+
+            // 💡 3. 新增：設定建立日期起點預設值 (今天 - 60天)
+            let CRDStart = new Date();
+            CRDStart.setDate(CRDStart.getDate() + 15);
+            $('#CRD_start').val(CRDStart.toISOString().split('T')[0]);
+
+            // 初始化表格
+            $('#table').bootstrapTable({
+                url: "{% url 'pkiapp:get_backto_ogac_data' %}",
+                queryParams: queryParams,
+                pagination: true,
+                sidePagination: 'client',
+                exportTypes: ['excel'],
+                exportOptions: {
+                    //type: ['excel', 'pdf'],
+                    preventInjection: false,
+                    fileName: 'OGAC_' + new Date().toISOString().slice(0, 10), // 預設導出的檔名
+                    worksheetName: 'Sheet1',    // Excel 的分頁工作表名稱
+                    {#ignoreColumn: ['checkbox'] // 如果你表格最前面有勾選欄，可以設定忽略不匯出#}
+                },
+                pageSize: 20,
+                pageList: [20, 50, 100],
+                onPostBody: function () {
+
+    // 清除舊的 Tooltip
+    $('#table [data-bs-toggle="tooltip"]').each(function () {
+        bootstrap.Tooltip.getInstance(this)?.dispose();
+    });
+
+    // 重新初始化
+    $('#table [data-bs-toggle="tooltip"]').each(function () {
+        new bootstrap.Tooltip(this, {
+            container: 'body',
+            whiteList: {},
+            customClass: 'status-tooltip'
+        });
+    });
+},
+            });
+
+        });
+
+        // 傳送給後端的篩選參數
+        function queryParams(params) {
+            return {
+                CRD_start: $('#CRD_start').val(),
+                ftyname_text: $('#ftyname_text').val(),     // 💡 抓取選單選中的值（若沒選就是 ""）
+                pono_text: $('#pono_text').val(),
+                style_text: $('#style_text').val(),
+                alldata: $('#show_alldata').prop('checked'),
+            };
+        }
+
+        // 查詢按鈕檢查
+        $('#btnSearch').click(function () {
+            $('#table').bootstrapTable('refresh');
+        });
+
+        function processFormatter(value, process) {
+            let color = 'text-primary';
+            let pendingIcon = 'bi-play-circle-fill';
+            console.log(process,'===================================')
+            switch (process) {
+                case 'BACKTOOGAC':
+                    color = 'text-warning';
+                    pendingIcon = 'bi-plus-circle';
+                    break;
+                case 'PRODUCTION':
+                    color = 'text-primary';
+                    pendingIcon = 'bi-house-door';
+                    break;
+            }
+            console.log(value,'===================================')
+            if (['CLOSED', 'CONFIRMED'].includes(value)) {
+                return `
+            <span class="${color}">
+                <i class="bi bi-check-circle-fill fs-5"><span class="d-none">OK</span></i>
+            </span>`;
+            }
+
+            return `
+        <span class="${color} btn-click-process"
+              data-process="${process}"
+              style="cursor:pointer">
+            <i class="bi ${pendingIcon} fs-5"><span class="d-none">NO</span></i>
+        </span>`;
+        }
+
+function statusFormatter(value, row, index) {
+
+    let html = processFormatter(value, 'BACKTOOGAC');
+
+    if (!value) {
+        return html;
+    }
+
+    const tooltip = [
+        `Status: ${value}`,
+        `Suggestion: ${row.suggestion || '-'}`,
+        {#`User: ${row.changed_by || '-'}`,#}
+        {#`Date: ${row.changed_at || '-'}`#}
+    ].join('\n');
+
+    const safeTooltip = $('<div>').text(tooltip).html()
+        .replace(/"/g, '&quot;');
+
+    return `
+        <span data-bs-toggle="tooltip"
+              data-bs-placement="top"
+              data-bs-html="false"
+              data-bs-title="${safeTooltip}">
+            ${html}
+        </span>
+    `;
+}
+
+
+let selectedProcessRow = null;
+let selectedProcess = null;
+
+window.processEvents = {
+    'click .btn-click-process': function (e, value, row, index) {
+
+        selectedProcess = $(e.currentTarget).data('process');
+        selectedProcessRow = row;
+
+        // 顯示 Process
+        $('#modalProcess').val(selectedProcess);
+
+        // 預設 Action
+        $('#modalAction').val('CLOSED');
+
+        // 清空 Suggestion
+        $('#modalSuggestion').val('');
+
+        // 顯示 Modal
+        const modal = bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('processModal')
+        );
+        modal.show();
+    }
+};
+
+
+// Modal Confirm
+$('#btnSaveProcess').on('click', function () {
+
+    if (!selectedProcessRow) return;
+
+    const action = $('#modalAction').val();
+    const suggestion = $('#modalSuggestion').val().trim();
+
+    const btn = $(this);
+    btn.prop('disabled', true).text('Saving...');
+
+    $.ajax({
+        url: updateApiUrl,
+        type: 'POST',
+        data: {
+            pono_text: selectedProcessRow.pono_text,
+            poitem_text: selectedProcessRow.poitem_text,
+            process: selectedProcess,
+            action: action,
+            suggestion: suggestion,
+            csrfmiddlewaretoken: '{{ csrf_token }}'
+        },
+
+        success: function (res) {
+            if (res.success) {
+
+                bootstrap.Modal.getInstance(
+                    document.getElementById('processModal')
+                ).hide();
+
+                $('#table').bootstrapTable('refresh');
+
+            } else {
+                alert(res.message || 'Update failed');
+            }
+        },
+
+        error: function () {
+            alert('Server error');
+        },
+
+        complete: function () {
+            btn.prop('disabled', false).text('Confirm');
+        }
+    });
+});
+        $('.form-check-input').each(function () {
+            const id = this.id;
+            // 恢复
+            const value = localStorage.getItem(id);
+            if (value !== null) {
+                this.checked = value === 'true';
+            }
+            // 保存
+            $(this).on('change', function () {
+                localStorage.setItem(id, this.checked);
+            });
+        });
+    </script>
+{% endblock %}

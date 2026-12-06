@@ -1,0 +1,81 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<div class="mx-auto col-lg-12">
+    <h5>顯示圖片的中排程(按周為單位)</h5>
+</div>
+        <div>
+        <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <ul class="nav nav-pills" role="tablist">
+            <li class="nav-item">
+                選擇開始月份：
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill" href="{% url 'pkiapp:rpt_fcs_planpic' mon1='202204' mon2='202209' %}">202204</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill" href="{% url 'pkiapp:rpt_fcs_planpic' mon1='202210' mon2='202303'  %}">202210</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == url %}active{% endif %}" data-toggle="pill" href="{% url 'pkiapp:rpt_fcs_planpic' mon1='202304' mon2='202309'  %}">202304</a>
+            </li>
+
+        </ul>
+    </div>
+<div class="mx-auto col-lg-12">
+    <table
+            data-toggle="table"
+            id="table"
+            data-filter-control="true"
+            data-search="true"
+            data-search-align="left"
+            data-show-export="true"
+            class="table table-sm table-striped">
+        <thead>
+        <tr>
+            {% for data in df %}
+            <th data-field="{{ data }}" data-formatter="showpic">{{ data }}</th>
+            {% endfor %}
+        <tr>
+
+        </thead>
+        <tbody>
+        {% for _, record in df.iterrows %}
+        <tr>
+            {% for value in record %}
+            <td class="fs-6 text-end">{{ value }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+
+        </tbody>
+    </table>
+    <script>
+        $(function () {
+            $('#table').bootstrapTable({
+                                            exportDataType: $(this).val(),
+                                            exportTypes: ['excel','pdf',],
+                                        })
+        })
+
+        function showpic(value, row, index) {
+            if (value.length > 3) {
+                return '<a >' +
+                    {#'<a href="/media/' + value + '.jpg">' +#}
+                    '<a href="../../../poliststylesearch/style_text/?q=' + value+'">'+
+                    '<img src="/media/' + value + '.jpg" style="height:80x; width: 60px"></a>'+value+'</div>'
+            }
+            else
+            {
+              return value;
+            }
+            ;
+
+        }
+
+
+    </script>
+
+</div>
+
+
+{% endblock %}

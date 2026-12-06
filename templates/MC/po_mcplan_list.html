@@ -1,0 +1,181 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post" id="id_form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="{{ form.type_choice.id_for_label }}">类型:</label>
+                {{ form.type_choice }}
+                {% if form.type_choice.errors %}
+                    <span class="error">{{ form.type_choice.errors }}</span>
+                {% endif %}
+                <label for="{{ form.start_date.id_for_label }}">START:</label>
+                {{ form.start_date }}
+                {% if form.start_date.errors %}
+                    <span class="error">{{ form.start_date.errors }}</span>
+                {% endif %}
+
+                <label for="{{ form.end_date.id_for_label }}">END:</label>
+                {{ form.end_date }}
+                {% if form.end_date.errors %}
+                    <span class="error">{{ form.end_date.errors }}</span>
+                {% endif %}
+                <button type="submit">QUERY</button>
+            </div>
+        </form>
+    </div>
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <table id="tablepolistTTL" style="width: 100%;"
+                       data-toolbar="#toolbar"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       class="table table-striped"
+                       data-filter-control="true"
+                       data-show-search-clear-button="true"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-12">
+                <table id="tablepolist" style="width: 100%;"
+                       data-toolbar="#toolbar"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       class="table table-striped"
+                       data-filter-control="true"
+                       data-show-search-clear-button="true"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var myurl = "{{ dataurl }}"
+        var myurlTTL = "{{ dataurlTTL }}"
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: true,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#id_form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+            flatpickr(".flatpickr", {
+                allowInput: false,
+                // 其他 flatpickr 的設定
+            });
+        });
+        $(document).ready(function () {
+            $("#tablepolist").bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+                        success: function (data) {
+                            var columnsArray = [];
+                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                var property = (Object.keys(data[0]))[i];//id   username
+                                columnsArray.push({
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm",
+                                    "sortable": "true",
+                                    "filterControl": "input",
+
+                                });
+                            }
+                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                exportTypes: ['excel'],
+                                exportOptions: {
+                                    //type: ['excel', 'pdf'],
+                                    preventInjection: false
+                                },
+                            })
+                        }
+                    })
+                }
+            });
+            $("#tablepolistTTL").bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurlTTL,
+                        type: "get",
+                        dataType: "json",
+                        success: function (data) {
+                            let columnsArray = [];
+                            const properties = Object.keys(data[0]); // 获取所有属性名
+                            for (let i = 0; i < properties.length; i++) {
+                                const property = properties[i];
+                                let columnConfig = {
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm", // 这是一个通用的类
+                                    "sortable": true, // 注意：在JS中布尔值不是字符串
+                                };
+
+                                // 判断是否是需要隐藏零值的列
+                                // 你可以根据列名、或者根据数据类型（如果能预知）来判断
+                                // 假设 'value' 和 'count' 列需要隐藏零
+                                if (property === 'value' || property === 'count') {
+                                    columnConfig.formatter = hideZeroFormatter;
+                                }
+
+                                columnsArray.push(columnConfig);
+                            }
+
+                            console.log(columnsArray);
+                            $("#tablepolistTTL").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                exportTypes: ['excel'],
+                                exportOptions: {
+                                    //type: ['excel', 'pdf'],
+                                    preventInjection: false
+                                },
+                            })
+                        }
+                    })
+                }
+            });
+        })
+
+        // 定义一个通用的格式化函数，用于隐藏零值
+        function hideZeroFormatter(value, row, index) {
+            // 假设我们只对数字类型的零值进行隐藏
+            if (typeof value === 'number' && value === 0) {
+                return ''; // 如果是数字且值为0，则返回空字符串
+            }
+            return value; // 否则返回原始值
+        }
+    </script>
+{% endblock content %}

@@ -1,0 +1,45 @@
+{% extends "admin/base.html" %}
+
+{% block extrastyle %}
+{{ block.super }}
+
+<style>
+    body.production-admin #header {
+        background: #b91c1c !important;
+    }
+
+    body.production-admin #branding h1,
+    body.production-admin #branding h1 a {
+        color: white !important;
+    }
+
+    body.production-admin #header::after {
+        content: " ⚠ 正式資料庫";
+        color: white;
+        font-weight: bold;
+        margin-left: 20px;
+        font-size: 16px;
+    }
+
+    body.test-admin #header {
+        background: #d97706 !important;
+    }
+
+    body.test-admin #branding h1,
+    body.test-admin #branding h1 a {
+        color: white !important;
+    }
+
+    body.test-admin #header::after {
+        content: " ⚠ 測試資料庫";
+        color: white;
+        font-weight: bold;
+        margin-left: 20px;
+        font-size: 16px;
+    }
+</style>
+{% endblock %}
+
+{% block bodyclass %}
+{{ block.super }} {{ ADMIN_ENV }}
+{% endblock %}

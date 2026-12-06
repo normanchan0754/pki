@@ -1,0 +1,342 @@
+{% extends 'basePRD.html' %}{% load static %}{% load pki_tag %}
+{% block content %}
+    <p>PO LIST </p>
+    <div class="row row-cols-1 row-cols-md-2 mb-1 text-center">
+        <div class="col col-md-6">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">PO LIST</h6>
+                </div>
+                <div class="card-body">
+                    <table data-toggle="table" id="base" data-page-size="10" data-show-footer="true"
+                           class="table table-sm table-striped">
+                        <thead>
+                        <tr>
+                            <th data-field="sea_text">SEASON</th>
+                            <th data-field="buy_text">BUY</th>
+                            <th data-field="bulk_text">BULK</th>
+                            <th data-field="FOB" data-footer-formatter="QTYFormatter">FOB</th>
+                            <th data-field="QTY" data-footer-formatter="QTYFormatter">SL</th>
+                            <th data-field="PRICE">PRICE</th>
+                        <tr>
+                        </thead>
+                        <tbody>
+                        {% for tr in base %}
+                            <tr>
+                                <th class="fs-6 ">{{ tr.sea_text }}</th>
+                                <th class="fs-6 ">{{ tr.buy_text }}</th>
+                                <th class="fs-6 ">{{ tr.bulk_text }}</th>
+                                <th class="fs-6 text-end">{{ tr.FOB  | floatformat:"0g" }}</th>
+                                <th class="fs-6 text-end">{{ tr.QTY | floatformat:"0g" }}</th>
+                                <th class="fs-6 text-end">{{ tr.price | floatformat:"0g" }}</th>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    <script>
+                        $(function () {
+                            $('#base').bootstrapTable()
+                        })
+                        function QTYFormatter(data) {
+                            var field = this.field
+                            myTotal = data.map(function (row) {
+                                return +parseFloat(row[field].replace('$', '').replaceAll(',', ''))
+                            }).reduce(function (sum, i) {
+                                return sum + i
+                            }, 0)
+                            return '' + parseInt(myTotal).toLocaleString(undefined, {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 0
+                            }).replaceAll('.', ',');
+                        }
+                    </script>
+                </div>
+            </div>
+        </div>
+        <div class="col col-md-3">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">生產數據匯總</h6>
+                </div>
+                <div class="card-body">
+                    <table data-toggle="table" id="history" data-side-pagination="client" data-page-size="10"
+                           data-show-footer="true" data-filter-control="true" class="table table-sm table-striped">
+                        <thead>
+                        <tr>
+                            <th data-field="fty_text" data-filter-control="select">FTY</th>
+                            <th data-field="group_text" data-filter-control="select">CHUYEN</th>
+                            <th data-field="QTY" data-sortable="true">SL</th>
+                            <th data-field="PCS_H" data-sortable="true" data-sorter="myNumericSorter">IE%</th>
+                        <tr>
+                        </thead>
+                        <tbody>
+                        {% for tr in historyTTL %}
+                            <tr>
+                                <th class="fs-6 ">{{ tr.fty_text }}</th>
+                                <th class="fs-6 ">{{ tr.group_text }}</th>
+                                <th class="fs-6 ">{{ tr.QTY }}</th>
+                                <th class="fs-6 ">{{ tr.PCS_H |floatformat:2 }}%</th>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col col-md-3">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card mb-3 rounded-3 shadow-sm">
+                    <div class="card-header py-3">
+                        <h6 class="my-0 fw-normal">圖片和視頻 </h6>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            {% for tr in style %}
+                                <a href="../../../../../admin/pki/style_fty/{{ tr.id }}/change/">{{ tr.style_text }}</a>
+                                <br>
+                                <a href='/media/{{ tr.photo }}'> <img src='/media/{{ tr.photo }}'
+                                                                      style="height:160px; width: 120px"> </a>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <table data-toggle="table" id="ie_table" class="table table-sm table-striped">
+                                <thead>
+                                <tr>
+                                    <th data-field="column_name" class="fs-8">NAME</th>
+                                    <th data-field="column_value" class="fs-8">IE</th>
+                                <tr>
+                                </thead>
+                                <tbody>
+                                {% for tr in ie_qs %}
+                                    <tr>
+                                        <th class="fs-8 text-end">{{ tr.column_name }}</th>
+                                        <th class="fs-8 text-end">
+                                            {% if tr.column_type == 'percent' %}
+                                                {{ tr.column_value | floatformat:"1" }}%
+
+                                            {% elif tr.column_type == 'number' %}
+                                                {{ tr.column_value | floatformat:"0g" }}
+
+                                            {% else %}
+                                                {{ tr.column_value }}
+
+                                            {% endif %}
+                                        </th>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col col-md-12">
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">貨期</h6>
+                </div>
+                <div class="card-body">
+                    <table data-toggle="table" id="pocrd_qs" data-side-pagination="client" data-pagination="true"
+                           data-page-size="10" data-show-footer="true" data-filter-control="true"
+                           data-show-export="true" data-show-button-text="true" data-show-button-icons="true"
+                           class="table table-sm table-striped">
+                        <thead>
+                        <tr>
+                            {% if request.user|has_group:"DK_ADMIN" %}
+                                <th data-field="operate" data-formatter="operateFormatter" data-events="operateEvents">
+                                    <a href='../../../../../admin/pki/po_outsourcing/' target="_detail">S</a>
+                                </th>
+                            {% endif %}
+                            <th data-field="buy_text" data-filter-control="select">BUY</th>
+                            <th data-field="sea_text" data-filter-control="select">SEASON</th>
+                            <th data-field="ftystyle_text" data-filter-control="select">STYLE</th>
+                            <th data-field="ftyname_text" data-filter-control="select">FAC</th>
+                            <th data-field="mpo_text" data-filter-control="input" data-filter-control="input">MPO
+                            </th>
+                            <th data-field="crd_date" data-sortable="true">CRD</th>
+                            <th data-field="QTY" data-footer-formatter="QTYFormatter">SL</th>
+                            <th data-field="QC" data-footer-formatter="QTYFormatter">QC</th>
+                            <th data-field="KHO" data-footer-formatter="QTYFormatter">KHO</th>
+                            <th data-field="FMaterial_date">布到廠期</th>
+                            <th data-field="prod_date">上線</th>
+                            <th data-field="group_text" data-filter-control="input">班</th>
+                        <tr>
+                        </thead>
+                        <tbody>
+                        {% for tr in pocrd_qs %}
+                            <tr>
+                                {% if request.user|has_group:"DK_ADMIN" %}
+                                    <th class="fs-6"></th>
+                                {% endif %}
+                                <th class="fs-6 ">{{ tr.buy_text }}</th>
+                                <th class="fs-6 ">{{ tr.sea_text }}</th>
+                                <th class="fs-6 ">{{ tr.ftystyle_text }}</th>
+                                <th class="fs-6 ">{{ tr.ftyname_text }}</th>
+                                <th class="fs-6 ">{{ tr.mpo_text }}</th>
+                                <th class="fs-6 ">{{ tr.crd_date | date:"y/m/d" }}</th>
+                                <th class="fs-6 text-end">{{ tr.QTY | floatformat:"0g" }}</th>
+                                <th class="fs-6 text-end">{{ tr.QC | floatformat:"0g" }}</th>
+                                <th class="fs-6 text-end">{{ tr.KHO | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.FMaterial_date | date:"y/m/d" }}</th>
+                                <th class="fs-6 ">{{ tr.prod_date | date:"y/m/d" }}</th>
+                                <th class="fs-6 ">{{ tr.group_text }}</th>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <script>
+                var $table = $('#pocrd_qs')
+                function operateFormatter(value, row, index) {
+                    return [
+                        '<a class="like" href="javascript:void(0)" title="小訂單">',
+                        '<i class="fa fa-heart"></i>',
+                        '</a>  ',
+                        {#'<a class="remove" href="javascript:void(0)" title="Remove">',#}
+                        {#'<i class="fa fa-trash"></i>',#}
+                        {#'</a>'#}
+                    ].join('')
+                }
+                window.operateEvents = {
+                    'click .like': function (e, value, row, index) {
+                        const itemName = "示例项";
+                        const itemDescription = "这是一个示例项的描述。";
+                        // 获取 CSRF token
+                        {% comment %}                            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+                                                    $.ajaxSetup({
+                                                        headers: {
+                                                            'X-CSRFToken': csrftoken
+                                                        }
+                                                    });{% endcomment %}
+                        $.ajax({
+                            //url: '/add-addoutsourcing/',
+                            url: '{% url "pkiapp:addoutsourcing" %}',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({
+                                buy_text: row.buy_text,
+                                style_text: row.style_text,
+                                mpo_text: row.mpo_text,
+                                poqty_int: row.QTY,
+                                pocrd_date: row.crd_date,
+                                ftyname_text: row.planfty_text,
+                                Similar_text: row.Similar_text,
+                                FMaterial_date: row.FMaterial_date,
+                            }),
+                            success: function (response) {
+                                alert("外發回廠添加成功：" + response.item_id);
+                                console.log('项目成功添加！: ' + response.item_id);
+                            },
+                            error: function (xhr, status, error) {
+                                alert("外發回廠添加出错:" + error);
+                                console.error('添加项目时出错: ' + error);
+                            }
+                        });
+                        //alert('You click like action, row: ' + JSON.stringify(row))
+                        //console.log(row.sea_text)
+                    },
+                    {% comment %}                           'click .remove': function (e, value, row, index) {
+                                                 $table.bootstrapTable('remove', {
+                                                   field: 'id',
+                                                   values: [row.id]
+                                                 })
+                                               }{% endcomment %}
+                }
+            </script>
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">同類款</h6>
+                </div>
+                <div class="card-body">
+                    <table data-toggle="table" id="simstyle" data-pagination="true" data-page-size="10"
+                           class="table table-sm table-striped">
+                        <thead>
+                        <tr>
+                            <th data-field="Similar_text">SIM</th>
+                            <th data-field="season_text_id">SEASON</th>
+                            <th data-field="factoryname_text_id">XUONG</th>
+                            <th data-field="style_text">STYLE</th>
+                            <th data-field="IE">IE</th>
+                            <th data-field="MDB">MDB</th>
+                            <th data-field="MH">MH</th>
+                            <th data-field="MT">MT</th>
+                            <th data-field="BD">BD</th>
+                            <th data-field="TR">TR</th>
+                            <th data-field="BL">BL</th>
+                        <tr>
+                        </thead>
+                        <tbody>
+                        {% for tr in simstyle %}
+                            <tr>
+                                <th class="fs-6 ">{{ tr.Similar_text }}</th>
+                                <th class="fs-6 ">{{ tr.season_text_id }}</th>
+                                <th class="fs-6 ">{{ tr.factoryname_text_id }}</th>
+                                <th class="fs-6 "><a class="nav-link"
+                                                     href={% url 'pkiapp:polist_style_detail' tr.style_text tr.season_text_id %}>{{ tr.style_text }}</a>
+                                </th>
+                                <th class="fs-6 ">{{ tr.IE | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.MDB | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.MH | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.MT | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.BD | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.TR | floatformat:"0g" }}</th>
+                                <th class="fs-6 ">{{ tr.BL | floatformat:"0g" }}</th>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card mb-3 rounded-3 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">生產數據</h6>
+                </div>
+                <div class="card-body">
+                    <table data-toggle="table" id="historyTTL" data-side-pagination="client" data-pagination="true"
+                           data-page-size="10" data-show-footer="true" data-filter-control="true"
+                           class="table table-sm table-striped">
+                        <thead>
+                        <tr>
+                            <th data-field="style_text" data-filter-control="select">STYLE</th>
+                            <th data-field="fty_text" data-filter-control="select">FTY</th>
+                            <th data-field="group_text" data-filter-control="select">CHUYEN</th>
+                            <th data-field="prod_date">DATE</th>
+                            <th data-field="QTY">SL</th>
+                            <th data-field="mpo_text" data-filter-control="input">MPO</th>
+                        <tr>
+                        </thead>
+                        <tbody>
+                        {% for tr in history %}
+                            <tr>
+                                <th class="fs-6 ">{{ tr.style_text }}</th>
+                                <th class="fs-6 ">{{ tr.fty_text }}</th>
+                                <th class="fs-6 ">{{ tr.group_text }}</th>
+                                <th class="fs-6 ">{{ tr.prod_date }}</th>
+                                <th class="fs-6 ">{{ tr.QTY }}</th>
+                                <th class="fs-6 ">{{ tr.mpo_text }}</th>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.myNumericSorter = function (a, b) {
+            return parseFloat(a) - parseFloat(b);
+        };
+    </script>
+{% endblock %}
+
+
+
+
+
+
+
+

@@ -1,0 +1,29 @@
+{% extends "basePRD.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4 text-primary">
+        <i class="fas fa-dollar-sign me-2"></i> FOB 相關功能儀表板
+    </h2>
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+        {% for link in fob_links %}
+        <div class="col">
+            <div class="card h-100 shadow-sm border-primary">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title text-dark">{{ link.label }}</h5>
+                    <p class="card-text text-muted">點擊進入相關數據頁面</p>
+                </div>
+                <div class="card-footer bg-light">
+                    {# 💡 使用 |unpack 過濾器將 link.args (e.g., ('ALL', 10)) 解包為單獨的參數 #}
+                    <a href="{% url link.url_name link.kwargs|unpack %}" class="btn btn-primary btn-sm stretched-link">
+                        前往 <i class="fas fa-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock content %}

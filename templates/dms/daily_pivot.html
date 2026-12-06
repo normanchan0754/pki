@@ -1,0 +1,291 @@
+{% extends "basePRD.html" %}
+{% load pki_tag %}
+{% load core_tags_filters %}
+{% block content %}
+    <style>
+        /* 極致化縮小樣式 */
+        .compact-table {
+            font-size: 0.75rem;
+        }
+
+        .compact-table th, .compact-table td {
+            padding: 0.1rem 0.2rem !important;
+            line-height: 1.2;
+        }
+
+        .compact-table thead th {
+            font-size: 0.7rem;
+            background-color: #f8f9fa;
+        }
+
+        .card-body-compact {
+            padding: 0.25rem !important;
+        }
+
+        /* 橫向滾動條優化 */
+        .table-responsive::-webkit-scrollbar {
+            height: 4px;
+        }
+
+        .table-responsive::-webkit-scrollbar-thumb {
+            background: #ced4da;
+            border-radius: 10px;
+        }
+    </style>
+
+    <div class="container-fluid mt-2">
+        <div class="card mb-2 border-0 shadow-sm">
+            <div class="card-body p-2 bg-white rounded">
+                <form method="GET" class="row g-2 align-items-end">
+                    <div class="col-auto">
+                        <label class="small fw-bold mb-1 d-block text-muted">
+                            {% if view_type == 'table' %} 基準日期(往前7天) {% else %} 查詢日期 {% endif %}
+                        </label>
+                        <input type="date" name="start_date" class="form-control form-control-sm border-primary"
+                               value="{{ start_date }}" onchange="this.form.submit()" style="width: 140px;">
+                    </div>
+                    <div class="col-auto px-1">
+                        <div class="vr h-100"></div>
+                    </div>
+                    <div class="col-auto" style="min-width: 150px;">
+                        <label class="small fw-bold mb-1 d-block text-primary">類別 (WebKW)</label>
+                        <select name="web_kw" class="form-select form-select-sm border-primary"
+                                onchange="this.form.submit()">
+                            {% for opt in all_web_kws %}
+                                <option value="{{ opt }}"
+                                        {% if selected_web_kw == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-auto" style="min-width: 120px;">
+                        <label class="small fw-bold mb-1 d-block text-muted">名稱 (Name)</label>
+                        <select name="name" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">全部</option>
+                            {% for opt in all_names %}
+                                <option value="{{ opt }}"
+                                        {% if selected.name == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-auto" style="min-width: 120px;">
+                        <label class="small fw-bold mb-1 d-block text-muted">關鍵字 (KW)</label>
+                        <select name="kw" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">全部</option>
+                            {% for opt in all_kws %}
+                                <option value="{{ opt }}"
+                                        {% if selected.kw == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <!-- 右側按鈕區域改成垂直排列 -->
+                    <div class="col-auto ms-auto d-flex flex-row gap-1 align-items-end">
+                        <!-- 新增的 Setting 按鈕（放在最上面） -->
+                        <a href="{% url 'pkiapp:dmssetting' %}"
+                           class="btn btn-sm btn-primary border-0 text-decoration-none">
+                            <i class="fas fa-cog me-1"></i>設定
+                        </a>
+
+                        <!-- 原有的重置 + 查詢，保持水平 -->
+                        <div class="d-flex gap-2">
+                            <a href="?" class="btn btn-danger btn-sm border-0 text-decoration-none">
+                                <i class="fas fa-ban me-1"></i> 重置
+                            </a>
+                            <button type="submit" class="btn btn-sm btn-primary px-3" hidden>查詢</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% if view_type == 'table' %}
+            <div class="card shadow-sm border-0">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center py-1">
+                        <div class="small d-flex align-items-center">
+                            <i class="bi bi-table me-2"></i>
+                            <span>明細模式: {{ selected.name|default:"全部" }} / {{ selected.kw|default:"全部" }}</span>
+                            <span class="badge bg-light text-dark ms-3" style="font-size: 0.7rem;">
+                    範圍：{{ search_start_label }} ~ {{ search_end_label }}
+                </span>
+                        </div>
+
+                        <a href="?{{ current_filters_query }}&view_type=card"
+                           class="btn btn-xs btn-outline-light" style="font-size: 0.7rem;">
+                            <i class="bi bi-grid-3x3-gap"></i> 返回卡片視圖
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered mb-0 compact-table">
+                            <thead class="table-light">
+                            <tr>
+                                <th>日期</th>
+                                <th>項目 (Item)</th>
+                                {% get_all_periods cards.0.masters as head_periods %}
+                                {% for p in head_periods %}
+                                    <th>{{ p }}</th>
+                                {% endfor %}
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for card in cards %}
+                                {% for d in card.dates %}
+                                    {% get_all_items card.masters as all_items %}
+                                    {% for it in all_items %}
+                                        <tr>
+                                            {% if forloop.first %}
+                                                <td rowspan="{{ all_items|length }}" class="align-middle bg-white">
+                                                    <strong>{{ d|date:"m/d" }}</strong>
+                                                </td>
+                                            {% endif %}
+                                            <td class="text-start ps-3">{{ it }}</td>
+                                            {% get_all_periods card.masters as row_periods %}
+                                            {% for p in row_periods %}
+                                                <td>
+                                                    {% get_value_from_group card.masters d p it as val %}
+                                                    <span class=" {% if not val %}text-muted opacity-25{% endif %}">{{ val|default:'-'}}</span>
+                                                </td>
+                                            {% endfor %}
+                                        </tr>
+                                    {% endfor %}
+                                {% endfor %}
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="row row-cols-1 row-cols-xl-2 row-cols-xxl-3 g-2">
+                {% for card in cards %}
+                    <div class="col">
+                        <div class="card h-100 shadow-sm border-0">
+                            <div class="card-header bg-dark text-white py-1 px-2 d-flex align-items-center">
+                                <div style="width: 40px;" class="flex-shrink-0">
+                                    <div class="dropdown">
+                                        <button class="btn btn-link text-white p-0" type="button"
+                                                data-bs-toggle="dropdown">
+                                            <i class="fa fa-list"></i>
+                                        </button>
+                                        <ul class="dropdown-menu shadow">
+                                            <li>
+                                                <a class="dropdown-item small"
+                                                   href="?web_kw={{ card.info.web_kw }}&name={{ card.info.name }}&kw={{ card.info.kw }}&start_date={{ start_date }}&view_type=table">
+                                                    <i class="fa fa-zap me-2"></i>查詢明細 (表格)
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <hr class="dropdown-divider">
+                                            </li>
+                                            <li>
+                                                {% if request.user|has_group:"DK_ADMIN" %}
+                                                    <button class="dropdown-item small text-danger"
+                                                            onclick="deleteCardGroup('{{ card.info.web_kw }}', '{{ card.info.name }}', '{{ card.info.kw }}')">
+                                                        <i class="fa fa-trash me-2"></i>刪除此組合
+                                                    </button>
+                                                {% endif %}
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="flex-fill text-start" style="flex-basis: 0;">
+                                    <span class="fw-bold small">{{ card.info.name }}</span>
+                                    <span class="badge bg-primary bg-opacity-50 ms-1"
+                                          style="font-size: 0.6rem;">{{ card.info.web_kw }}</span>
+                                </div>
+                                <div class="flex-fill text-center" style="flex-basis: 0;">
+                            <span class="text-warning"
+                                  style="font-size: 1.0rem; padding: 1px 6px; font-weight: 900;">
+                                {{ card.info.kw }}
+                            </span>
+                                </div>
+                                <div class="flex-fill text-end" style="flex-basis: 0;">
+                                    <small style="font-size: 0.6rem; opacity: 0.6;">{{ card.info.last_desc }}</small>
+                                </div>
+
+                            </div>
+
+                            <div class="card-body card-body-compact">
+                                <div class="table-responsive">
+                                    <table class="table table-hover table-sm table-bordered mb-0 align-middle text-center compact-table">
+                                        <thead class="table-light">
+                                        <tr>
+                                            <th class="bg-light"></th>
+
+                                            {% for d in card.dates %}
+                                                {% get_all_periods card.masters as all_periods %}
+                                                {# 最後一個日期 colspan 加 1，覆蓋 TOTAL 上方空間 #}
+                                                <th colspan="
+                                                        {% if forloop.last %}{{ all_periods|length|add:1 }}{% else %}{{ all_periods|length }}{% endif %}"
+                                                    class="bg-light text-muted" style="font-size: 0.7rem;">
+                                                    {{ d|date:"m/d" }}
+                                                </th>
+                                            {% endfor %}
+                                        </tr>
+
+                                        <tr>
+                                            <th class="text-start bg-light">Item</th>
+                                            {% for d in card.dates %}
+                                                {% get_all_periods card.masters as all_periods %}
+                                                {% for p in all_periods %}
+                                                    <th class="fw-normal text-muted"
+                                                        style="font-size: 0.65rem;">{{ p }}</th>
+                                                {% endfor %}
+                                            {% endfor %}
+                                            <th class="bg-light text-muted" style="font-size: 0.7rem;">TOTAL</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        {% get_all_items card.masters as all_items %}
+                                        {% for it in all_items %}
+                                            <tr>
+                                                <td class="fw-bold bg-light text-start">{{ it }}</td>
+                                                {% for d in card.dates %}
+                                                    {% get_all_periods card.masters as all_periods %}
+                                                    {% for p in all_periods %}
+                                                        <td>
+                                                            {% get_value_from_group card.masters d p it as val %}
+                                                            <span class="{% color_2 val card.info.lasttarget %} {% if not val %}text-muted opacity-25{% endif %}">{{ val|default:"-" }}</span>
+                                                        </td>
+                                                    {% endfor %}
+                                                {% endfor %}
+
+                                                <td class="fw-bold text-dark bg-light">
+                                                    {% get_row_total card.masters it as row_total %}
+                                                    {{ row_total|default:"0" }}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+    </div>
+    <script>
+        function deleteCardGroup(web_kw, name, kw) {
+            if (confirm(`確定要刪除此組合嗎？\n類別: ${web_kw}\n名稱: ${name}\n關鍵字: ${kw}\n(警告：這將刪除所有日期的關聯資料)`)) {
+                // 使用 Fetch API 發送刪除請求
+                fetch("{% url 'pkiapp:delete_daily_group' %}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `web_kw=${encodeURIComponent(web_kw)}&name=${encodeURIComponent(name)}&kw=${encodeURIComponent(kw)}`
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert('刪除成功');
+                            location.reload(); // 重新整理頁面
+                        } else {
+                            alert('刪除失敗：' + data.message);
+                        }
+                    });
+            }
+        }
+    </script>
+{% endblock %}

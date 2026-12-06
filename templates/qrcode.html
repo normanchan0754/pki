@@ -1,0 +1,191 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>成品出庫單掃描</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- ZXing 庫 -->
+    <script src="https://unpkg.com/@zxing/library@latest/umd/index.min.js"></script>
+    <style>
+        #video {
+            display: none; /* 預設隱藏 */
+            width: 100%; /* 寬度佔滿父容器 */
+            max-width: 400px; /* 最大寬度限制為 400px */
+            height: auto; /* 高度自動適應，保持比例 */
+        }
+        tr.clickable:hover {
+            background-color: #f5f5f5;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="container my-4">
+    <p id="qrCount" class="text-center mb-4">已掃描 QR 碼數量: 0</p>
+    <div class="text-center mb-4">
+        <button id="startButton" class="btn btn-primary mx-1">開始</button>
+        <button id="stopButton" class="btn btn-danger mx-1" disabled>結束</button>
+        <button id="sendToBackend" class="btn btn-success mx-1">傳送到後端</button>
+        <button id="switchCamera" class="btn btn-secondary mx-1">切換攝像頭</button>
+        <button id="resetButton" class="btn btn-warning mx-1">重置</button>
+    </div>
+    <div class="row justify-content-center">
+        <video id="video" class="img-fluid" autoplay playsinline></video>
+    </div>
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <table class="table table-bordered text-center mt-4">
+                <thead>
+                <tr>
+                    <th scope="col">序號</th>
+                    <th scope="col">部分 1</th>
+                    <th scope="col">部分 2</th>
+                    <th scope="col">部分 3</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="qrTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <!-- 使用本機音效文件 -->
+    <audio id="scanSound" preload="auto">
+        <source src="{% static 'audio/BEEP.wav' %}" type="audio/mpeg">
+{#        您的瀏覽器不支持音頻播放。#}
+    </audio>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const video = document.getElementById('video');
+    const qrTableBody = document.getElementById('qrTableBody');
+    const qrCount = document.getElementById('qrCount');
+    const startButton = document.getElementById('startButton');
+    const stopButton = document.getElementById('stopButton');
+    const sendButton = document.getElementById('sendToBackend');
+    const switchButton = document.getElementById('switchCamera');
+    const resetButton = document.getElementById('resetButton');
+    const scanSound = document.getElementById('scanSound');
+    let qrCodes = [];
+    let facingMode = 'environment';
+    let stream = null;
+    let codeReader = null;
+
+    function startCamera() {
+        codeReader = new ZXing.BrowserMultiFormatReader();
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } })
+            .then(mediaStream => {
+                stream = mediaStream;
+                video.srcObject = stream;
+                video.style.display = 'block';
+                video.play().catch(err => console.error("播放失敗: ", err));
+
+                codeReader.decodeFromVideoDevice(null, 'video', (result, err) => {
+                    if (result) {
+                        const qrData = result.text;
+                        playScanSound(); // 每次成功掃描都播放音效
+                        if (qrData.includes('#') && !qrCodes.includes(qrData)) {
+                            qrCodes.push(qrData);
+                            updateTable();
+                        }
+                    }
+                    if (err && !(err instanceof ZXing.NotFoundException)) {
+                        console.error(err);
+                    }
+                }, { multi: true });
+
+                startButton.disabled = true;
+                stopButton.disabled = false;
+            })
+            .catch(err => alert("無法訪問攝像頭: " + err));
+    }
+
+    function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            video.srcObject = null;
+            video.style.display = 'none';
+            if (codeReader) {
+                codeReader.reset();
+                codeReader = null;
+            }
+            startButton.disabled = false;
+            stopButton.disabled = true;
+        }
+    }
+
+    function resetScan() {
+        stopCamera();
+        qrCodes = [];
+        updateTable();
+    }
+
+    function playScanSound() {
+        scanSound.currentTime = 0;
+        scanSound.play().catch(err => console.error("音效播放失敗: ", err));
+    }
+
+    startButton.addEventListener('click', startCamera);
+    stopButton.addEventListener('click', stopCamera);
+    resetButton.addEventListener('click', resetScan);
+
+    switchButton.addEventListener('click', () => {
+        if (stream) {
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            stopCamera();
+            startCamera();
+        }
+    });
+
+    function updateTable() {
+        qrTableBody.innerHTML = '';
+        qrCodes.forEach((qr, index) => {
+            const row = document.createElement('tr');
+            row.classList.add('clickable');
+            const parts = qr.startsWith('#') ? qr.substring(1).split('#') : qr.split('#');
+
+            row.innerHTML = `
+                <td>${index + 1}</td>
+                <td>${parts[0] || ''}</td>
+                <td>${parts[1] || ''}</td>
+                <td>${parts[2] || ''}</td>
+                <td><button class="btn btn-sm btn-danger" onclick="deleteRow(${index}); event.stopPropagation();">刪除</button></td>
+            `;
+            row.addEventListener('click', () => {
+                alert(`完整 QR Code: ${qr}`);
+            });
+            qrTableBody.appendChild(row);
+        });
+        qrCount.textContent = '已掃描 QR 碼數量: ' + qrCodes.length;
+    }
+
+    function deleteRow(index) {
+        qrCodes.splice(index, 1);
+        updateTable();
+    }
+
+    sendButton.addEventListener('click', function () {
+        if (qrCodes.length === 0) {
+            alert('錯誤: 沒有掃描到任何 QR 碼');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('qr_codes', JSON.stringify(qrCodes));
+        fetch('{% url "pkiapp:scanqrcoderesult" %}', {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.status === '成功' ? '後端驗證成功: ' + data.message : '後端錯誤: ' + data.message);
+            })
+            .catch(err => alert('傳送失敗: ' + err));
+    });
+</script>
+</body>
+</html>

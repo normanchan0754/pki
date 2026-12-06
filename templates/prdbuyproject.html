@@ -1,0 +1,92 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+
+    </div>
+
+    <div class="mx-auto col-lg-12 table-responsive text-nowrap">
+        <ul class="list-unstyled">
+            <div class="row">
+                <table id="tablepolist"
+                       data-toolbar="#toolbar"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       class="table table-sm w-auto table-striped"
+{#                       table-striped #}
+                       data-filter-control="true"
+                       data-show-search-clear-button="true"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+                <script>
+                    $(document).ready(function () {
+                        myurl = "{{ dataurl }}"
+
+                        $("#tablepolist").bootstrapTable({
+
+                            ajax: function (request) {
+                                $.ajax({
+                                    url: myurl,
+                                    type: "get",
+                                    dataType: "json",
+
+                                    success: function (data) {
+                                        var columns = JSON.stringify(data[0]);
+                                        var columnsArray = [];
+                                        for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                            var property = (Object.keys(data[0]))[i];//id   username
+                                            columnsArray.push({
+                                                "title": property,
+                                                "field": property,
+                                                "class": "text-end th-sm",
+                                                "sortable": "true",
+                                                "filterControl": "input",
+                                            });
+                                        }
+                                        $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                            data: data,
+                                            columns: columnsArray,
+                                            striped: true,
+                                            search: true,
+                                            exportTypes: ['excel']
+                                        })
+
+
+                                    }
+                                })
+                            }
+                        });
+
+                    })
+
+                    function QTYFormatter(data) {
+                        var field = this.field
+                        return data.map(function (row) {
+                            return +row[field]
+                        }).reduce(function (sum, i) {
+                            return sum + i
+                        }, 0)
+                    }
+                </script>
+            </div>
+
+        </ul>
+    </div>
+
+
+
+{% endblock %}
+
+
+
+
+
+
+

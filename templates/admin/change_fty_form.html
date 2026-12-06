@@ -1,0 +1,12 @@
+<!-- templates/admin/change_fty_form.html -->
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">OK</button>
+    <a href="{% url 'admin:pki_polist_changelist' %}">Cancel</a>
+  </form>
+{% endblock %}

@@ -1,0 +1,46 @@
+
+{% load  matrix_tars %}
+{% block content %}
+    <div class="container mt-4">
+        <h2>col & Size 矩陣</h2>
+        <form method="POST">
+            {% csrf_token %}
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead>
+                    <tr>
+                        <th>Style \ Size</th>
+                        {% for size in sizes %}
+                            <th>{{ size }}</th>
+                        {% endfor %}
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for col in cols %}
+                        <tr>
+                            <td>{{ col }}</td>
+                            {% for size in sizes %}
+                                <td>
+                                    <input type="number"
+                                           name="matrix_{{ col.id }}_{{ size.id }}"
+                                           value="{{ matrix|get_matrix_value:col.id|add:':'|add:size.id }}"
+                                           class="form-control">
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn btn-primary">保存更改</button>
+        </form>
+    </div>
+{% endblock %}
+
+{% block extra_css %}
+    <style>
+        .table input.form-control {
+            width: 80px;
+        }
+    </style>
+{% endblock %} 

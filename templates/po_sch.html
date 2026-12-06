@@ -1,0 +1,19 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<table border="1px">
+	<tr>
+		{% for data in fobqty_fac_table %}
+			<th>{{ data }}</th>
+		{% endfor %}
+
+		{% for _, record in fobqty_fac_table.iterrows %}
+			<tr>
+				{% for value in record %}
+					<td>{{ value }}</td>
+				{% endfor %}
+			</tr>
+		{% endfor %}
+	</tr>
+</table>
+
+{% endblock %}

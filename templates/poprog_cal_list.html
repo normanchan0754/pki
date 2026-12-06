@@ -1,0 +1,192 @@
+{% extends 'basePRD26.html' %}
+{% load static %}
+{% block content %}
+    <body class="bg-light">
+
+    <div class="container mt-4">
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-primary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-search"></i> 出貨欠數與產能推算查詢</h5>
+            </div>
+            <div class="card-body">
+                <form id="searchForm" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">FAC</label>
+                        <select class="form-select" id="fac_filter" name="fac">
+                            {#                            <option value="A" selected>A</option>#}
+                            {% for fty in fty_list %}
+                                <option value="{{ fty }}">{{ fty }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Within days</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="lt_filter" name="lt" value="15" min="1">
+                            <span class="input-group-text">days</span>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3 mb-2">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="hide_zero_filter" name="hide_zero"
+                                   checked>
+                            <label class="form-check-label fw-semibold" for="hide_zero_filter">HIDE ZERO</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-primary w-100" id="btnSearch">
+                            <i class="bi bi-funnel-fill"></i> QUERY
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-secondary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-table"></i> TOTAL LIST</h5>
+            </div>
+
+            <div id="toolbar" class="d-flex align-items-center justify-content-between w-100 py-2">
+                <div class="d-flex align-items-center gap-2"></div>
+                <div id="summary-info" class="d-flex align-items-center text-center p-2 rounded border gap-3"
+                     style="min-width: 850px;">
+                    <div class="px-4 border-end" style="flex: 1;">
+                        <div class="text-muted small fw-semibold text-uppercase text-nowrap">PO COUNT</div>
+                        <h4 class="mb-0 text-secondary fw-bold mt-1" id="sum_total_wo">0</h4>
+                    </div>
+                    <div class="px-4 border-end" style="flex: 1;">
+                        <div class="text-muted small fw-semibold text-uppercase text-nowrap">BALANCE</div>
+                        <h4 class="mb-0 text-warning fw-bold mt-1" id="sum_original_shortage">0</h4>
+                    </div>
+                    <div class="px-4 border-end" style="flex: 1;">
+                        <div class="text-muted small fw-semibold text-uppercase text-nowrap">PLANED QTY</div>
+                        <h4 class="mb-0 text-info fw-bold mt-1" id="sum_plan_qty">0</h4>
+                    </div>
+                    <div class="px-4 border-end" style="flex: 1;">
+                        <div class="text-muted small fw-semibold text-uppercase text-nowrap">CAL QTY</div>
+                        <h4 class="mb-0 text-success fw-bold mt-1" id="sum_forecast_qty">0</h4>
+                    </div>
+                    <div class="px-4" style="flex: 1;">
+                        <div class="text-muted small fw-semibold text-uppercase text-nowrap">SHORT QTY</div>
+                        <h4 class="mb-0 text-danger fw-bold mt-1" id="sum_final_shortage">0</h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <table
+                        id="table"
+                        data-toolbar="#toolbar"
+                        data-show-export="true"
+                        data-export-data-type="all"
+                        class="table table-bordered table-hover table-striped">
+                    <thead>
+                    <tr>
+{#                        <th data-field="工廠" data-sortable="true">FAC</th>#}
+{#                        <th data-field="客戶" data-sortable="true">CUSTOMER</th>#}
+{#                        <th data-field="季別">SEASON</th>#}
+{#                        <th data-field="BUY">BUY</th>#}
+                        <th data-field="STYLE" data-sortable="true">STYLE</th>
+                        <th data-field="CRD" data-sortable="true">CRD</th>
+                        <th data-field="BAL" data-formatter="numberFormatter">BALANCE</th>
+                        <th data-field="PLAN" data-formatter="numberFormatter">PLANED</th>
+                        <th data-field="CAL" data-formatter="numberFormatter" class="table-success">CAL</th>
+                        <th data-field="S_PCS" data-formatter="numberFormatter" class="table-danger">SHORT QTY</th>
+                    </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script>
+        // 對接您的新後端視圖 URL (請確認您 urls.py 中的命名空間空間與名稱)
+        var dataApiUrl = "{% url 'pkiapp:json_poprog_cal2' %}";
+        $(document).ready(function () {
+            $('#hide_zero_filter').change(function () {
+                // 直接觸發表格刷新，這時 queryParams 會自動抓取新的 hide_zero 狀態傳給後端
+                $('#table').bootstrapTable('refresh');
+            });
+            // 初始化表格
+            $('#table').bootstrapTable({
+                url: dataApiUrl,
+                queryParams: queryParams,
+                pagination: true,
+                sidePagination: 'client',
+                exportTypes: ['excel'],
+                exportOptions: {
+                    preventInjection: false,
+                    fileName: 'SHORTAGE_FORECAST_' + new Date().toISOString().slice(0, 10),
+                    worksheetName: 'SHORT'
+                },
+                pageSize: 20,
+                pageList: [20, 50, 100],
+
+                // 當後端數據成功加載後，計算加總並塞入上方看板
+                onLoadSuccess: function (data) {
+                    let totalCount = 0;
+                    let totalOriginalShortage = 0;
+                    let totalPlanQty = 0;
+                    let totalForecastQty = 0;
+                    let totalFinalShortage = 0;
+
+                    if (data && Array.isArray(data)) {
+                        totalCount = data.length;
+
+                        data.forEach(function (row) {
+                            totalOriginalShortage += parseInt(row.BAL) || 0;
+                            totalPlanQty += parseInt(row.PLAN) || 0;
+                            totalForecastQty += parseInt(row.CAL) || 0;
+                            totalFinalShortage += parseInt(row.S_PCS) || 0;
+                        });
+                    }
+
+                    // 更新上方儀表板，並套用千分位格式
+                    $('#sum_total_wo').text(totalCount.toLocaleString());
+                    $('#sum_total_original').text(totalOriginalShortage.toLocaleString());
+                    $('#sum_plan_qty').text(totalPlanQty.toLocaleString());
+                    $('#sum_forecast_qty').text(totalForecastQty.toLocaleString());
+                    $('#sum_final_shortage').text(totalFinalShortage.toLocaleString());
+                }
+            });
+        });
+
+        // 組裝傳送給後端的參數 (將 FAC 與 LT 傳遞給 view)
+        function queryParams(params) {
+            return {
+                fac: $('#fac_filter').val(),
+                lt: $('#lt_filter').val(),
+                // 💡 新增：將是否勾選傳送給後端 (勾選傳 1，沒勾選傳 0)
+                hide_zero: $('#hide_zero_filter').is(':checked') ? '1' : '0'
+            };
+        }
+
+        // 點擊查詢按鈕重新載入表格
+        // 查詢按鈕檢查
+        $('#btnSearch').click(function () {
+            let fac = $('#fac_filter').val();
+            let lt = $('#lt_filter').val();
+
+            // 💡 修正這裡：單選字串直接判斷有沒有值即可
+            if (!fac || fac.trim() === "") {
+                alert("請選擇工廠 (FAC)！");
+                return;
+            }
+            if (!lt) {
+                alert("請輸入前置天數 (LT)！");
+                return;
+            }
+            $('#table').bootstrapTable('refresh');
+        });
+
+        // 數值千分位格式化工具
+        function numberFormatter(value, row, index) {
+            if (value === undefined || value === null || value === '') return 0;
+            return parseInt(value).toLocaleString();
+        }
+    </script>
+    </body>
+{% endblock %}

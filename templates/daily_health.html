@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>PKI Weather</title>
+
+
+<style>
+
+    * {
+        box-sizing: border-box;
+    }
+
+
+    html,
+    body {
+
+        margin: 0;
+        padding: 0;
+
+        width: 1200px;
+        height: 675px;
+
+    }
+
+
+    body {
+
+        font-family:
+            "Segoe UI",
+            "Helvetica Neue",
+            Arial,
+            sans-serif;
+
+        background: #eef1f4;
+
+        color: #202124;
+
+    }
+
+
+    /* ==================================================
+       CARD
+    ================================================== */
+
+    .card {
+
+        position: relative;
+
+        width: 1200px;
+        height: 675px;
+
+        overflow: hidden;
+
+        background:
+            linear-gradient(
+                180deg,
+                #ffffff 0%,
+                #fafbfc 100%
+            );
+
+    }
+
+
+    /* ==================================================
+       BACKGROUND DECORATION
+    ================================================== */
+
+    .sun-glow {
+
+        position: absolute;
+
+        width: 480px;
+        height: 480px;
+
+        right: -170px;
+        top: -250px;
+
+        border-radius: 50%;
+
+        background:
+            radial-gradient(
+                circle,
+                #fff8dc 0%,
+                #fffdf5 45%,
+                transparent 70%
+            );
+
+        pointer-events: none;
+
+    }
+
+
+    .circle {
+
+        position: absolute;
+
+        width: 220px;
+        height: 220px;
+
+        left: -120px;
+        bottom: -120px;
+
+        border-radius: 50%;
+
+        background: #f5f7f8;
+
+        pointer-events: none;
+
+    }
+
+
+    /* ==================================================
+       HEADER
+    ================================================== */
+
+    .header {
+
+        position: absolute;
+
+        top: 42px;
+
+        left: 60px;
+        right: 60px;
+
+        height: 24px;
+
+        display: flex;
+
+        justify-content:
+            space-between;
+
+        align-items:
+            center;
+
+    }
+
+
+    .brand {
+
+        font-size: 18px;
+
+        font-weight: 700;
+
+        letter-spacing: 3px;
+
+        color: #27323d;
+
+    }
+
+
+    .brand span {
+
+        font-weight: 400;
+
+        color: #9aa2aa;
+
+    }
+
+
+    .time {
+
+        font-size: 16px;
+
+        font-weight: 600;
+
+        color: #697581;
+
+    }
+
+
+    /* ==================================================
+       MAIN
+    ================================================== */
+
+    .main {
+
+        position: absolute;
+
+        top: 108px;
+
+        left: 60px;
+        right: 60px;
+
+        bottom: 82px;
+
+    }
+
+
+    /* ==================================================
+       TITLE
+    ================================================== */
+
+    .title-row {
+
+        height: 45px;
+
+        display: flex;
+
+        justify-content:
+            space-between;
+
+        align-items:
+            flex-end;
+
+    }
+
+
+    .title {
+
+        font-size: 38px;
+
+        line-height: 1;
+
+        font-weight: 700;
+
+        letter-spacing: -1px;
+
+        color: #202124;
+
+    }
+
+
+    .date-text {
+
+        padding-bottom: 3px;
+
+        font-size: 15px;
+
+        color: #9aa0a6;
+
+    }
+
+
+    /* ==================================================
+       CURRENT WEATHER
+    ================================================== */
+
+    .current-weather {
+
+        margin-top: 18px;
+
+        height: 178px;
+
+        display: flex;
+
+        align-items: center;
+
+    }
+
+
+    /* ==================================================
+       CURRENT ICON
+    ================================================== */
+
+    .current-icon {
+
+        width: 155px;
+        height: 155px;
+
+        flex-shrink: 0;
+
+        display: flex;
+
+        align-items: center;
+
+        justify-content: center;
+
+    }
+
+
+    .weather-svg {
+
+        display: block;
+
+        width: 135px;
+        height: 135px;
+
+    }
+
+
+    /* ==================================================
+       TEMPERATURE
+    ================================================== */
+
+    .temperature-block {
+
+        margin-left: 5px;
+
+        width: 275px;
+
+        flex-shrink: 0;
+
+    }
+
+
+    .temperature {
+
+        font-size: 72px;
+
+        line-height: 0.95;
+
+        font-weight: 500;
+
+        letter-spacing: -4px;
+
+        color: #202124;
+
+        white-space: nowrap;
+
+    }
+
+
+    .temperature-unit {
+
+        font-size: 30px;
+
+        vertical-align: top;
+
+        margin-left: 5px;
+
+        color: #5f6368;
+
+    }
+
+
+    .feels-like {
+
+        margin-top: 12px;
+
+        font-size: 15px;
+
+        color: #80868b;
+
+    }
+
+
+    /* ==================================================
+       HIGH / LOW
+    ================================================== */
+
+    .high-low {
+
+        margin-top: 9px;
+
+        font-size: 16px;
+
+        line-height: 1.2;
+
+    }
+
+
+    .high {
+
+        color: #d97706;
+
+        font-weight: 600;
+
+    }
+
+
+    .low {
+
+        margin-left: 18px;
+
+        color: #4285f4;
+
+        font-weight: 600;
+
+    }
+
+
+    /* ==================================================
+       WEATHER INFORMATION
+    ================================================== */
+
+    .weather-info {
+
+        height: 150px;
+
+        margin-left: 20px;
+
+        padding-left: 35px;
+
+        padding-top: 8px;
+
+        border-left:
+            1px solid #e5e7eb;
+
+        flex: 1;
+
+        min-width: 0;
+
+    }
+
+
+    .weather-description {
+
+        font-size: 22px;
+
+        line-height: 1.2;
+
+        font-weight: 600;
+
+        color: #3c4043;
+
+    }
+
+
+    .weather-detail {
+
+        margin-top: 12px;
+
+        font-size: 15px;
+
+        line-height: 1.75;
+
+        color: #70757a;
+
+    }
+
+
+    .weather-detail strong {
+
+        color: #4b5563;
+
+        font-weight: 600;
+
+    }
+
+
+    /* ==================================================
+       FORECAST TITLE
+    ================================================== */
+
+    .forecast-title {
+
+        margin-top: 12px;
+
+        height: 24px;
+
+        font-size: 17px;
+
+        line-height: 24px;
+
+        font-weight: 600;
+
+        color: #3c4043;
+
+    }
+
+
+    /* ==================================================
+       FORECAST DAYS
+    ================================================== */
+
+    .forecast-days {
+
+        display: flex;
+
+        gap: 8px;
+
+        margin-top: 9px;
+
+        width: 100%;
+
+    }
+
+
+    /* ==================================================
+       DAY CARD
+    ================================================== */
+
+    .day {
+
+        flex: 1;
+
+        min-width: 0;
+
+        height: 128px;
+
+        padding-top: 11px;
+
+        border-radius: 16px;
+
+        text-align: center;
+
+        background:
+            rgba(
+                245,
+                247,
+                249,
+                0.82
+            );
+
+        border:
+            1px solid #eef0f2;
+
+        box-shadow:
+            0 1px 2px
+            rgba(
+                0,
+                0,
+                0,
+                0.02
+            );
+
+    }
+
+
+    /* ==================================================
+       TODAY
+    ================================================== */
+
+    .day.active {
+
+        background: #f1f3f4;
+
+        border:
+            1px solid #e0e3e7;
+
+        box-shadow:
+            inset 0 0 0 1px
+            rgba(
+                255,
+                255,
+                255,
+                0.6
+            );
+
+    }
+
+
+    /* ==================================================
+       DAY NAME
+    ================================================== */
+
+    .day-name {
+
+        height: 19px;
+
+        font-size: 14px;
+
+        line-height: 19px;
+
+        font-weight: 600;
+
+        color: #5f6368;
+
+    }
+
+
+    .day.active .day-name {
+
+        color: #202124;
+
+    }
+
+
+    /* ==================================================
+       DAY ICON
+    ================================================== */
+
+    .day-icon {
+
+        height: 57px;
+
+        margin-top: 2px;
+
+        display: flex;
+
+        align-items: center;
+
+        justify-content: center;
+
+    }
+
+
+    .day-svg {
+
+        display: block;
+
+        width: 55px;
+        height: 55px;
+
+    }
+
+
+    /* ==================================================
+       DAY TEMPERATURE
+    ================================================== */
+
+    .day-temp {
+
+        height: 20px;
+
+        margin-top: 3px;
+
+        font-size: 15px;
+
+        line-height: 20px;
+
+        white-space: nowrap;
+
+    }
+
+
+    .day-high {
+
+        color: #3c4043;
+
+        font-weight: 600;
+
+    }
+
+
+    .day-low {
+
+        margin-left: 7px;
+
+        color: #9aa0a6;
+
+    }
+
+
+    .day.active .day-high {
+
+        color: #202124;
+
+    }
+
+
+    .day.active .day-low {
+
+        color: #8b949e;
+
+    }
+
+
+    /* ==================================================
+       RAIN PROBABILITY
+    ================================================== */
+
+    .day-rain {
+
+        height: 17px;
+
+        margin-top: 3px;
+
+        font-size: 11px;
+
+        line-height: 17px;
+
+        color: #4285f4;
+
+    }
+
+
+    .day.active .day-rain {
+
+        color: #4285f4;
+
+    }
+
+
+    /* ==================================================
+       FOOTER
+    ================================================== */
+
+    .footer {
+
+        position: absolute;
+
+        left: 60px;
+        right: 60px;
+
+        bottom: 28px;
+
+        height: 28px;
+
+        display: flex;
+
+        align-items: flex-end;
+
+        justify-content:
+            space-between;
+
+        padding-top: 11px;
+
+        border-top:
+            1px solid #edf0f2;
+
+    }
+
+
+    .footer-left {
+
+        font-size: 11px;
+
+        line-height: 16px;
+
+        letter-spacing: 1px;
+
+        color: #a0a7ae;
+
+    }
+
+
+    .footer-right {
+
+        font-size: 11px;
+
+        line-height: 16px;
+
+        color: #a0a7ae;
+
+    }
+
+
+</style>
+
+</head>
+
+
+<body>
+
+
+<div
+    id="dailyhealth"
+    class="card"
+>
+
+
+    <div class="sun-glow"></div>
+
+    <div class="circle"></div>
+
+
+    <!-- ==================================================
+         HEADER
+    ================================================== -->
+
+    <div class="header">
+
+        <div class="brand">
+
+            PKI
+            <span>WEATHER</span>
+
+        </div>
+
+
+        <div class="time">
+
+            {{ time }}
+
+        </div>
+
+    </div>
+
+
+    <!-- ==================================================
+         MAIN
+    ================================================== -->
+
+    <div class="main">
+
+
+        <!-- TITLE -->
+
+        <div class="title-row">
+
+            <div class="title">
+
+                Thời tiết
+
+            </div>
+
+
+            <div class="date-text">
+
+                {{ date }}
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================================================
+             CURRENT WEATHER
+        ================================================== -->
+
+        <div class="current-weather">
+
+
+            <!-- ICON -->
+
+            <div class="current-icon">
+
+                <div
+                    id="currentWeatherIcon"
+                ></div>
+
+            </div>
+
+
+            <!-- TEMPERATURE -->
+
+            <div class="temperature-block">
+
+                <div class="temperature">
+
+                    {{ weather.temperature }}
+
+                    <span
+                        class="temperature-unit"
+                    >
+                        °C
+                    </span>
+
+                </div>
+
+
+                <div class="feels-like">
+
+                    Cảm giác như
+                    {{ weather.apparent_temperature }}°C
+
+                </div>
+
+
+                <div class="high-low">
+
+                    <span class="high">
+
+                        H
+                        {{ weather.high }}°C
+
+                    </span>
+
+
+                    <span class="low">
+
+                        L
+                        {{ weather.low }}°C
+
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <!-- DETAILS -->
+
+            <div class="weather-info">
+
+
+                <div class="weather-description">
+
+                    {{ weather.description }}
+
+                </div>
+
+
+                <div class="weather-detail">
+
+                    <div>
+
+                        <strong>
+                            Khả năng mưa:
+                        </strong>
+
+                        {{ weather.rain_probability }}%
+
+                    </div>
+
+
+                    <div>
+
+                        <strong>
+                            Độ ẩm:
+                        </strong>
+
+                        {{ weather.humidity }}%
+
+                    </div>
+
+
+                    <div>
+
+                        <strong>
+                            Gió:
+                        </strong>
+
+                        {{ weather.wind_speed }}
+                        km/h
+
+                    </div>
+
+
+                    <div>
+
+                        <strong>
+                            Địa điểm:
+                        </strong>
+
+                        {{ weather.city }}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================================================
+             FORECAST
+        ================================================== -->
+
+        <div class="forecast-title">
+
+            Dự báo 7 ngày
+
+        </div>
+
+
+        <div class="forecast-days">
+
+
+            {% for day in weather.daily %}
+
+
+            <div
+                class="day
+                {% if forloop.first %}
+                    active
+                {% endif %}"
+            >
+
+
+                <div class="day-name">
+
+                    {{ day.name }}
+
+                </div>
+
+
+                <div class="day-icon">
+
+                    <div
+                        class="daily-weather-icon"
+                        data-code="{{ day.weather_code }}"
+                    ></div>
+
+                </div>
+
+
+                <div class="day-temp">
+
+                    <span class="day-high">
+
+                        {{ day.high }}°
+
+                    </span>
+
+
+                    <span class="day-low">
+
+                        {{ day.low }}°
+
+                    </span>
+
+                </div>
+
+
+                <div class="day-rain">
+
+                    Mưa
+                    {{ day.rain_probability }}%
+
+                </div>
+
+
+            </div>
+
+
+            {% endfor %}
+
+        </div>
+
+
+    </div>
+
+
+    <!-- ==================================================
+         FOOTER
+    ================================================== -->
+
+    <div class="footer">
+
+        <div class="footer-left">
+
+            PKI DAILY WEATHER
+
+        </div>
+
+
+        <div class="footer-right">
+
+            {{ weather.city }}
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+
+<script>
+
+/* ==================================================
+   WEATHER SVG ICONS
+================================================== */
+
+function weatherIcon(
+    code,
+    size = "normal"
+) {
+
+    const className =
+        size === "small"
+            ? "day-svg"
+            : "weather-svg";
+
+
+    const defs = `
+
+        <defs>
+
+
+            <radialGradient
+                id="sunGradient"
+                cx="35%"
+                cy="30%"
+            >
+
+                <stop
+                    offset="0%"
+                    stop-color="#FFE58A"
+                />
+
+                <stop
+                    offset="55%"
+                    stop-color="#FFC928"
+                />
+
+                <stop
+                    offset="100%"
+                    stop-color="#F9A825"
+                />
+
+            </radialGradient>
+
+
+            <linearGradient
+                id="cloudGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+            >
+
+                <stop
+                    offset="0%"
+                    stop-color="#F8F9FA"
+                />
+
+                <stop
+                    offset="55%"
+                    stop-color="#E5E7EB"
+                />
+
+                <stop
+                    offset="100%"
+                    stop-color="#C9CDD2"
+                />
+
+            </linearGradient>
+
+
+            <linearGradient
+                id="cloudDarkGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+            >
+
+                <stop
+                    offset="0%"
+                    stop-color="#D9DDE2"
+                />
+
+                <stop
+                    offset="100%"
+                    stop-color="#AEB4BA"
+                />
+
+            </linearGradient>
+
+
+            <linearGradient
+                id="rainGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+            >
+
+                <stop
+                    offset="0%"
+                    stop-color="#75B9FF"
+                />
+
+                <stop
+                    offset="100%"
+                    stop-color="#4285F4"
+                />
+
+            </linearGradient>
+
+
+            <linearGradient
+                id="lightningGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+            >
+
+                <stop
+                    offset="0%"
+                    stop-color="#FFD95A"
+                />
+
+                <stop
+                    offset="100%"
+                    stop-color="#F9AB00"
+                />
+
+            </linearGradient>
+
+
+        </defs>
+
+    `;
+
+
+    /* ==================================================
+       CLEAR
+    ================================================== */
+
+    if (code === 0) {
+
+        return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+
+            <g
+                stroke="#F9AB00"
+                stroke-width="6"
+                stroke-linecap="round"
+            >
+
+                <line
+                    x1="60"
+                    y1="7"
+                    x2="60"
+                    y2="20"
+                />
+
+                <line
+                    x1="60"
+                    y1="100"
+                    x2="60"
+                    y2="113"
+                />
+
+                <line
+                    x1="7"
+                    y1="60"
+                    x2="20"
+                    y2="60"
+                />
+
+                <line
+                    x1="100"
+                    y1="60"
+                    x2="113"
+                    y2="60"
+                />
+
+                <line
+                    x1="22"
+                    y1="22"
+                    x2="31"
+                    y2="31"
+                />
+
+                <line
+                    x1="89"
+                    y1="89"
+                    x2="98"
+                    y2="98"
+                />
+
+                <line
+                    x1="98"
+                    y1="22"
+                    x2="89"
+                    y2="31"
+                />
+
+                <line
+                    x1="31"
+                    y1="89"
+                    x2="22"
+                    y2="98"
+                />
+
+            </g>
+
+
+            <circle
+                cx="60"
+                cy="60"
+                r="31"
+                fill="url(#sunGradient)"
+            />
+
+
+        </svg>
+
+        `;
+    }
+
+
+    /* ==================================================
+       PARTLY SUNNY
+    ================================================== */
+
+    if (
+        code === 1 ||
+        code === 2
+    ) {
+
+        return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+
+            <circle
+                cx="72"
+                cy="40"
+                r="25"
+                fill="url(#sunGradient)"
+            />
+
+
+            <g
+                stroke="#F9AB00"
+                stroke-width="5"
+                stroke-linecap="round"
+            >
+
+                <line
+                    x1="72"
+                    y1="6"
+                    x2="72"
+                    y2="15"
+                />
+
+                <line
+                    x1="72"
+                    y1="65"
+                    x2="72"
+                    y2="73"
+                />
+
+                <line
+                    x1="38"
+                    y1="40"
+                    x2="29"
+                    y2="40"
+                />
+
+                <line
+                    x1="106"
+                    y1="40"
+                    x2="97"
+                    y2="40"
+                />
+
+            </g>
+
+
+            <path
+                d="
+                    M 19 82
+                    C 19 68 30 59 44 59
+                    C 48 49 58 43 68 47
+                    C 77 50 82 58 81 66
+                    C 91 66 98 73 98 82
+                    C 98 92 90 98 79 98
+                    L 30 98
+                    C 18 98 11 91 11 83
+                    C 11 82 14 82 19 82
+                "
+                fill="url(#cloudGradient)"
+            />
+
+        </svg>
+
+        `;
+    }
+
+
+    /* ==================================================
+       CLOUDY
+    ================================================== */
+
+    if (
+        code === 3 ||
+        code === 45 ||
+        code === 48
+    ) {
+
+        return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+
+            <path
+                d="
+                    M 17 66
+                    C 17 55 26 48 37 48
+                    C 41 39 49 34 58 37
+                    C 66 39 71 46 70 53
+                    C 79 53 85 59 85 67
+                    L 20 67
+                    Z
+                "
+                fill="url(#cloudDarkGradient)"
+            />
+
+
+            <path
+                d="
+                    M 21 82
+                    C 21 68 32 59 45 59
+                    C 49 49 59 43 69 47
+                    C 78 50 82 58 81 66
+                    C 91 66 98 73 98 82
+                    C 98 92 90 98 79 98
+                    L 31 98
+                    C 19 98 12 91 12 83
+                    C 12 82 16 82 21 82
+                "
+                fill="url(#cloudGradient)"
+            />
+
+
+        </svg>
+
+        `;
+    }
+
+
+    /* ==================================================
+       RAIN
+    ================================================== */
+
+    if (
+        code === 51 ||
+        code === 53 ||
+        code === 55 ||
+        code === 56 ||
+        code === 57 ||
+        code === 61 ||
+        code === 63 ||
+        code === 65 ||
+        code === 66 ||
+        code === 67 ||
+        code === 80 ||
+        code === 81 ||
+        code === 82
+    ) {
+
+        return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+
+            <path
+                d="
+                    M 18 63
+                    C 18 50 29 42 42 42
+                    C 46 32 56 27 66 31
+                    C 75 34 80 42 79 50
+                    C 89 50 97 57 97 66
+                    C 97 76 89 82 78 82
+                    L 30 82
+                    C 18 82 11 75 11 67
+                    C 11 65 14 64 18 63
+                "
+                fill="url(#cloudGradient)"
+            />
+
+
+            <!-- DROP 1 -->
+
+            <path
+                d="
+                    M 31 91
+                    C 31 87 36 82 36 82
+                    C 36 82 41 87 41 91
+                    C 41 95 39 98 36 98
+                    C 33 98 31 95 31 91
+                    Z
+                "
+                fill="url(#rainGradient)"
+            />
+
+
+            <!-- DROP 2 -->
+
+            <path
+                d="
+                    M 55 91
+                    C 55 87 60 82 60 82
+                    C 60 82 65 87 65 91
+                    C 65 95 63 98 60 98
+                    C 57 98 55 95 55 91
+                    Z
+                "
+                fill="url(#rainGradient)"
+            />
+
+
+            <!-- DROP 3 -->
+
+            <path
+                d="
+                    M 79 91
+                    C 79 87 84 82 84 82
+                    C 84 82 89 87 89 91
+                    C 89 95 87 98 84 98
+                    C 81 98 79 95 79 91
+                    Z
+                "
+                fill="url(#rainGradient)"
+            />
+
+        </svg>
+
+        `;
+    }
+
+
+    /* ==================================================
+       SNOW
+    ================================================== */
+
+    if (
+        code === 71 ||
+        code === 73 ||
+        code === 75 ||
+        code === 77 ||
+        code === 85 ||
+        code === 86
+    ) {
+
+        return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+
+            <path
+                d="
+                    M 18 63
+                    C 18 50 29 42 42 42
+                    C 46 32 56 27 66 31
+                    C 75 34 80 42 79 50
+                    C 89 50 97 57 97 66
+                    C 97 76 89 82 78 82
+                    L 30 82
+                    C 18 82 11 75 11 67
+                    C 11 65 14 64 18 63
+                "
+                fill="url(#cloudGradient)"
+            />
+
+
+            <circle
+                cx="34"
+                cy="94"
+                r="5"
+                fill="#8AB4F8"
+            />
+
+
+            <circle
+                cx="60"
+                cy="94"
+                r="5"
+                fill="#8AB4F8"
+            />
+
+
+            <circle
+                cx="86"
+                cy="94"
+                r="5"
+                fill="#8AB4F8"
+            />
+
+
+        </svg>
+
+        `;
+    }
+
+
+    /* ==================================================
+       THUNDERSTORM
+    ================================================== */
+
+    if (
+        code === 95 ||
+        code === 96 ||
+        code === 99
+    ) {
+
+        return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+
+            <path
+                d="
+                    M 17 61
+                    C 17 48 28 40 41 40
+                    C 45 31 55 26 65 30
+                    C 74 33 79 41 78 49
+                    C 89 49 97 56 97 65
+                    C 97 75 89 81 78 81
+                    L 28 81
+                    C 17 81 10 74 10 66
+                    C 10 64 13 62 17 61
+                "
+                fill="url(#cloudDarkGradient)"
+            />
+
+
+            <polygon
+                points="
+                    59,57
+                    43,81
+                    54,81
+                    47,108
+                    76,72
+                    63,72
+                    70,57
+                "
+                fill="url(#lightningGradient)"
+            />
+
+
+        </svg>
+
+        `;
+    }
+
+
+    /* ==================================================
+       DEFAULT
+    ================================================== */
+
+    return `
+
+        <svg
+            class="${className}"
+            viewBox="0 0 120 120"
+            xmlns="http://www.w3.org/2000/svg"
+        >
+
+            ${defs}
+
+            <circle
+                cx="60"
+                cy="60"
+                r="27"
+                fill="#BDC1C6"
+            />
+
+        </svg>
+
+    `;
+
+}
+
+
+/* ==================================================
+   CURRENT WEATHER ICON
+================================================== */
+
+const currentWeatherIcon =
+    document.getElementById(
+        "currentWeatherIcon"
+    );
+
+
+if (currentWeatherIcon) {
+
+    currentWeatherIcon.innerHTML =
+        weatherIcon(
+            Number(
+                "{{ weather.weather_code }}"
+            )
+        );
+
+}
+
+
+/* ==================================================
+   DAILY WEATHER ICONS
+================================================== */
+
+document
+    .querySelectorAll(
+        ".daily-weather-icon"
+    )
+    .forEach(
+        element => {
+
+            const code =
+                Number(
+                    element.dataset.code
+                );
+
+
+            element.innerHTML =
+                weatherIcon(
+                    code,
+                    "small"
+                );
+
+        }
+    );
+
+
+</script>
+
+
+</body>
+
+</html>

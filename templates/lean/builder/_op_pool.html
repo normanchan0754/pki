@@ -1,0 +1,56 @@
+<div id="opPoolPanel" class="col-3">
+    <div id="opPoolHeader" class="op-pool-header">
+        <div class="op-pool-title-row">
+            <span class="op-pool-title-text">OP POOL</span>
+
+            <div class="ms-auto d-flex align-items-center gap-1">
+                <span id="opPoolCount" class="op-pool-count">
+                    {{ operations|length }}
+                </span>
+
+                <span id="togglePoolBtn"
+                      class="op-pool-toggle"
+                      onclick="toggleOpPool()">
+                    ◀
+                </span>
+            </div>
+        </div>
+
+        <div class="op-pool-search-row">
+            <input id="opSearch"
+                   class="form-control form-control-sm op-pool-search"
+                   placeholder="Search OP...">
+        </div>
+    </div>
+
+    <div id="operationPool" class="operation-pool">
+        {% for op in operations %}
+            <div class="operation-card"
+                 data-id="{{ op.id }}"
+                 data-name="{{ op.op_name }}"
+                 data-code="{{ op.op_code }}"
+                 data-ie="{{ op.ie_time }}"
+                 data-machine="{{ op.machine_type }}"
+                 data-machine-model-id=""
+                 data-detail-id="">
+
+                <span class="section-tag sewing"></span>
+
+                <span class="op-machine"
+                      title="點擊選擇 Machine Model"
+                      onclick="showMachinePicker(this)">
+                    {{ op.machine_type|slice:":3" }}
+                </span>
+
+                <span class="op-code">{{ op.op_code }}</span>
+
+                <span class="op-name"
+                      title="{{ op.op_name }}">
+                    {{ op.op_name }}
+                </span>
+
+                <span class="op-ie">{{ op.ie_time }}</span>
+            </div>
+        {% endfor %}
+    </div>
+</div>

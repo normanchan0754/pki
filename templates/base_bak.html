@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Production Line Table Heatmap</title>
+    <!-- 載入 Google Charts 庫 -->
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+    <script type="text/javascript">
+        google.charts.load('current', {'packages': ['table']});
+        google.charts.setOnLoadCallback(drawTable);
+
+        function drawTable() {
+            // 準備數據，不顯示具體日期標題
+            var data = new google.visualization.DataTable();
+            data.addColumn('string', 'Line'); // 第一列是生產線名稱
+            data.addColumn('number', '');     // Day 1
+            data.addColumn('number', '');     // Day 2
+            data.addColumn('number', '');     // Day 3
+            data.addColumn('number', '');     // Day 4
+            data.addColumn('number', '');     // Day 5
+            data.addColumn('number', '');     // Day 6
+            data.addColumn('number', '');     // Day 7
+            data.addColumn('number', '');     // Day 8
+            data.addColumn('number', '');     // Day 9
+            data.addColumn('number', '');     // Day 10
+            data.addColumn('number', '');     // Day 11
+            data.addColumn('number', '');     // Day 12
+            data.addColumn('number', '');     // Day 13
+            data.addColumn('number', '');     // Day 14
+            data.addColumn('number', '');     // Day 15
+
+            // 添加數據行
+            data.addRows([
+                ['A01', 0.29, 0.4, 0.39, 0.5, 0.5, 0.55, 0.62, 0.69, 0.61, 0.51, 0.56, 0.58, 0.54, 0.51, 0.54],
+                ['A02', 0.61, 0.68, 0.36, null, null, null, 0.86, 0.98, 0.99, 1.0, 0.97, 1.0, 0.99, 0.91, 0.94],
+                ['A03', 0.76, 0.73, 0.73, 0.84, 0.81, 0.8, 0.82, 0.84, 0.89, 0.84, 0.94, 0.79, 0.79, 0.35, 0.0],
+                ['A04', 0.17, 0.23, 0.37, 0.37, 0.37, 0.56, 0.57, 0.51, 0.52, 0.52, 0.51, 0.51, 0.47, 0.51, 0.52],
+                ['A05', 0.52, 0.58, 0.71, 0.76, 0.65, 0.74, 0.66, 0.76, 0.85, 0.74, 0.75, 0.74, 0.67, 0.79, 0.87],
+                ['A06', 0.26, 0.33, 0.34, 0.4, 0.61, 0.7, 0.67, 0.52, 0.72, 0.66, 0.73, 0.74, 0.45, 0.58, 0.9],
+                ['A07', null, null, null, 0.01, 0.03, 0.09, 0.08, 0.11, 0.21, 0.25, 0.25, 0.27, 0.37, 0.42, 0.42],
+                ['A08', null, null, null, null, null, null, null, null, null, 0.26, 0.36, 0.38, 0.41, 0.61, null],
+                ['A09', null, null, null, null, null, null, null, null, null, null, null, null, 0.12, 0.27, null],
+                ['A10', 0.32, 0.41, 0.44, 0.46, 0.49, 0.6, 0.61, 0.63, 0.59, 0.63, 0.58, 0.55, 0.49, 0.54, 0.6],
+                ['A11', 0.73, 0.77, 0.77, 0.8, 0.88, 1.0, 1.0, 0.93, 0.98, 1.01, 0.93, 0.94, 0.7, 1.0, 0.85],
+                ['A12', 0.34, 0.43, 0.5, 0.62, 0.69, 0.72, 0.74, 0.77, 0.81, 0.76, 0.77, 0.78, 0.68, 0.65, 0.83],
+                ['A13', null, null, null, null, null, 0.03, 0.11, 0.21, 0.26, 0.29, 0.37, 0.26, 0.51, 0.49, 0.51],
+                ['A14', null, null, 0.23, 0.39, 0.42, 0.44, 0.45, 0.46, 0.48, 0.48, 0.49, 0.51, 0.54, 0.57, 0.55],
+                ['A15', 0.63, 0.67, 0.73, 0.74, 0.72, 0.81, 0.77, 0.77, 0.77, 0.77, 0.88, 0.68, 0.73, 0.69, 0.67],
+                ['A16', null, null, null, null, null, null, null, null, null, null, null, 0.02, 0.08, 0.15, null],
+                ['A17', 0.5, 0.71, 0.77, 0.77, 0.77, 0.78, 0.61, 0.77, 0.77, 0.77, 0.77, 0.81, 0.79, 0.71, 0.61],
+                ['A18', 0.77, 0.88, 0.83, 0.68, 1.04, 0.92, 0.96, 0.88, 0.94, 0.95, 0.72, 0.92, 0.96, 0.97, 0.91]
+            ]);
+
+            // 自定義顏色格式化函數（模擬 Excel 熱圖：紅 -> 白 -> 藍）
+            var formatter = new google.visualization.ColorFormat();
+            formatter.addGradientRange(0, 0.52, 'black', '#F8696B', '#FFFFFF'); // 紅到白（0到中值）
+            formatter.addGradientRange(0.52, 1.04, 'black', '#FFFFFF', '#78C47D'); // 白到藍（中值到最大值）
+            formatter.addRange(null, null, 'background-color: #D3D3D3', ''); // 缺失值為灰色
+            for (var i = 1; i < data.getNumberOfColumns(); i++) {
+                formatter.format(data, i);
+            }
+
+            // 圖表選項
+            var options = {
+                title: 'Production Line Heatmap',
+                width: 600,
+                height: 400,
+                allowHtml: true,
+                cssClassNames: {
+                    tableCell: 'cell-style',
+                    headerCell: 'header-cell'
+                }
+            };
+
+            // 創建並繪製表格
+            var table = new google.visualization.Table(document.getElementById('table_div'));
+            table.draw(data, options);
+        }
+    </script>
+    <style>
+        .cell-style {
+            text-align: center;
+            padding: 5px 0; /* 垂直 padding 保留，水平設為 0 */
+            border: none; /* 無邊框 */
+            margin: 0; /* 移除外邊距 */
+            width: 5px; /* 固定寬度，確保格子緊貼 */
+        }
+
+        .header-cell {
+            text-align: center;
+            padding: 5px 0;
+            border: none;
+            background-color: #f0f0f0;
+            font-weight: bold;
+            margin: 0;
+            width: 60px; /* 標頭列稍寬 */
+        }
+
+        .row-style {
+            margin: 0; /* 移除行間距 */
+            padding: 0;
+        }
+
+        /* 移除表格本身的間距 */
+        #table_div table {
+            border-collapse: collapse;
+            border-spacing: 0;
+        }
+    </style>
+</head>
+<body>
+<!-- 圖表容器 -->
+<div id="table_div"></div>
+</body>
+</html>

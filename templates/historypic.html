@@ -1,0 +1,83 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="mx-auto col-lg-12">
+        <h5>顯示圖片的中排程(按周為單位)</h5>
+    </div>
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+
+        <form action="{% url 'pkiapp:historypic' %}" method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+
+    </div>
+    <div>
+        <ul class="list-unstyled">
+            <div class="row">
+                <table id="tablemaster"
+                       data-toggle="table"
+                       data-key-events="true"
+                       data-toolbar="#toolbar"
+                       data-search="true"
+                       data-fixed-columns="true"
+                       data-fixed-number="1"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       data-filter-control="true"
+                       data-show-pagination-switch="true"
+                       data-pagination="true"
+                       data-page-size="18"
+                       data-page-list="[50, 100, all]"
+                       class="table table-sm table-striped">
+                    <!--                       data-id-field="最新交期"-->
+                    <!--                       data-response-handler="responseHandler"-->
+                    <thead>
+                    <tr>
+                        {% for thead in theads %}
+                            <th data-sortable="true" data-formatter="showpic"> {{ thead }}</th>
+                        {% endfor %}
+
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for tr in trows %}
+                        <tr>
+                            {% for k,v in tr.items %}
+                                <td class="text-end" >{{ v }}</td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <script>
+                    $(function () {
+                        $('#tablemaster').bootstrapTable({
+                                            exportDataType: $(this).val(),
+                                            exportTypes: ['excel', 'pdf',],
+
+                        })
+
+                    })
+
+                    function showpic(value, row, index) {
+                        if (value.length > 3) {
+                            return '<a >' +
+                                {#'<a href="/media/' + value + '.jpg">' +#}
+                                '<a href="../poliststylesearch/style_text/?q=' + value + '">' +
+                                '<img src="/media/' + value + '.jpg" style="height:80x; width: 60px"></a>' + value + '</div>'
+                        } else {
+                            return value;
+                        }
+                        ;
+
+                    }
+                </script>
+            </div>
+
+        </ul>
+    </div>
+
+
+
+{% endblock %}

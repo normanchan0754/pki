@@ -1,0 +1,300 @@
+{% extends "basePRD.html" %}
+{% load static %}
+{% load core_tags_filters %}
+{% load pki_tag %}
+<script src="{% static 'js/bootstrap-table/dist/extensions/page-jump-to/bootstrap-table-page-jump-to.min.js' %}"></script>
+{% block content %}
+    <!-- Main Menu Section -->
+    {% comment %}    <div class="toolbar">
+{#        <button id="button">#}
+{#            <a class="fa fa-download nav-link" href="{% url 'pkiapp:polist_pic_excel' %}"> PIC XLXS</a>#}
+{#        </button>#}
+        <button id="button" >
+{#            <a class="fa fa-download nav-link"  href="{% url 'pkiapp:polist_pic_excel' 'photo'  %}"> PIC XLXS</a>#}
+        {% if request.GET.name %}
+            <a class="fa fa-download nav-link"  href="{% url 'pkiapp:polist_pic_excel' request.GET.name  %}"> PIC XLSX</a>
+        {% else %}
+            <a class="fa fa-download nav-link"  href="{% url 'pkiapp:polist_pic_excel' 'photo'  %}"> PIC XLXS</a>
+        {% endif %}
+        </button>
+        <button id="buttonCLEAR" >
+            <a class="fa fa-broom nav-link" href="javascript:void(0)"
+                           onclick="getAjax('{% url 'pkiapp:clearcart' %}', '已移除', 'true');"
+                           class="product-remove">CLEAR</a>
+
+{#            #onclick="clearcart()"#}
+        </button>
+    </div>{% endcomment %}
+    <div class="mx-auto col-lg-12 ">
+        <table
+                data-toggle="table"
+                data-toolbar=".toolbar"
+                data-show-columns="true"
+                id="table"
+                data-side-pagination="client"
+                data-pagination="true"
+                data-page-size="20"
+                data-show-footer="false"
+                data-filter-control="true"
+                {#                data-show-export="true"#}
+                data-show-button-text="true"
+                data-show-button-icons="true"
+                data-buttons="buttons"
+
+                {#                data-show-jump-to="true"#}
+                {#                dist/extensions/page-jump-to/bootstrap-table-page-jump-to.min.js#}
+                data-use-row-attr-func="true"
+                data-reorderable-rows="true"
+                data-search="true"
+                class="table table-sm table-striped ">
+            <thead>
+            <tr>
+                {#                                <th class="" >PIC</th>#}
+                {#                <th class="" data-checkbox="true">ID</th>#}
+                <th class="">PIC
+                    {% comment %}                    <div>
+                        <a href="#" onclick="changephoto('name','photo')" class="fas fa-camera nav-link">照相</a>
+                        <a href="#" onclick="changephoto('name','photolarge')" class="fas fa-image nav-link">圖形</a>
+                    </div>{% endcomment %}
+                </th>
+                <th class="">ID</th>
+                <th class="fs-6 text-end" data-sortable="true" data-filter-control="select">SEASON</th>
+                <th class="" data-sortable="true" data-filter-control="select">STYLE</th>
+                <th class="" data-sortable="true" data-filter-control="select">SIM</th>
+                <th class="" data-sortable="true" data-filter-control="select">BASE</th>
+                <th class="" data-sortable="true" data-filter-control="select">FTY</th>
+                <th class="">ACTION</th>
+                <th data-checkbox="true">SELECT</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for product_id, product in product_dict.items %}
+                <tr>
+                    {#                  <th class="fs-6" data-field="id">{{ product.product.id }}</th>#}
+                    <th class="fs-6 ">
+                        <a class="thumbnail pull-left" href="{{ product.product.photo.url }}">
+                            <img class="media-object" src="{{ product.product.photo.url }}"
+                                 style="width: 72px; height: 72px;"/>
+
+                        </a>
+                        <a class="thumbnail pull-left" href="{{ product.product.photolarge.url }}">
+                            <img class="media-object" src="{{ product.product.photolarge.url }}"
+                                 style="width: 72px; height: 72px;"/>
+                        </a>
+                    </th>
+                    <th class="fs-6">{{ product_id }}</th>
+                    <th class="fs-6">{{ product.product.season_text }}</th>
+                    <th class="fs-6">{{ product.product.style_text }}</th>
+                    <th class="fs-6">{{ product.product.Similar_text }}</th>
+                    <th class="fs-6">{{ product.product.basestyle_text }}</th>
+                    <th class="fs-6">{{ product.product.factoryname_text }}</th>
+                    <th><a class="fa fa-trash" href="javascript:void(0)"
+                           onclick="getAjax('{% url 'pkiapp:delcart' product_id %}', 'HELLO', 'true');"
+                           class="product-remove"></a></th>
+                    <th class="fs-6"></th>
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+    </div>
+
+    {% comment %}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#myModal">
+    打开模态框
+</button>{% endcomment %}
+    <!-- The Modal -->
+    <div class="modal fade" id="myModal" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="myModalLabel">設置同款</h5>
+                </div>
+                <DIV class="modal-body">
+                    <div class="mb-3">
+                        <h6 class="modal-style" class="col-form-label">ID:</h6>
+                    </div>
+                    <div >
+                        <label for="similar" class="col-form-label">同款</label>
+                        <input type="text" class="form-control" id="similar">
+                    </div>
+{% comment %}                    <div>
+                        <label for="similar" class="col-form-label">工廠</label>
+                        <select class="form-select" aria-label="select FAC">
+                            <option selected>FAC</option>
+                            <option value="A">A</option>
+                            <option value="B">B</option>
+                            <option value="C">C</option>
+                            <option value="LA">LA</option>
+                            <option value="OM">OM</option>
+                        </select>
+                    </div>{% endcomment %}
+                </DIV>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="simsave">提交</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'js/jquery-cookie-1.4.1.js' %}"></script>
+    {#                             <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>#}
+    <script>
+        var csrftoken = $.cookie('csrftoken');
+        var $table = $('#table')
+        var sim = ''
+        var idlist = []
+
+        function clearcart() {
+            alert("I am an alert box!");
+        }
+
+        function getAjax(url, msg, reload) {
+            $.get(url, function (data, status) {
+                location.reload()
+            });
+        }
+
+        function getUrlParam(name) {
+            var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+            var r = window.location.search.substr(1).match(reg);
+            if (r != null) return unescape(r[2]);
+            return null;
+        }
+
+
+        {#$('#button').on('click', function (e, row, $element) #}
+        $('#myModal').on('shown.bs.modal', function () {
+            var modal = $(this)
+            modal.find('.modal-style').text('STYLE ID:' + idlist)
+            modal.find('.modal-body input').val(sim)
+            $('#simsave').click(function () {
+                var select_value = $("#similar")[0].value;
+                //var pklist = idlist.map(String).toString();
+                {#var url = '{% url 'pkiapp:change_field' model="Style_fty" field="Similar_text" simvalue="change_value"  pklist="change_pk" %}';#}
+                // 将数据转换为json格式
+                var jsonData = JSON.stringify({
+                    "model": "Style_fty",
+                    "field": "Similar_text",
+                    "pklist": idlist,
+                    "simvalue": select_value
+                })
+                console.log("本次提交数据：", jsonData);
+                var url = '{% url 'pkiapp:change_field'  %}';
+                {#document.location.href = url#}
+                $('#myModal').modal('hide');
+
+                try {
+                    const response = fetch(url, {
+                        method: 'POST',
+                        body: jsonData,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrftoken,
+                        },
+                    })
+                        .then((res) => {
+                            // return Promise
+                            return res.json();
+                        })
+                        .then((data) => {
+                            // log JSON data
+                            if (data.status==200){
+                                alert('UPDATE OK!')
+                                $table.bootstrapTable('uncheckAll')
+                                window.location.url = '{% url 'pkiapp:cart' %}'
+                                window.location.reload()
+                            }
+                            console.log(data.status);
+                        });
+{% comment %}                    console.log(response.json())
+                    if (response.json() === 200) {
+                        console.log("ok");
+                    } else {
+                        console.log("error");
+                    }{% endcomment %}
+                } catch (error) {
+                    console.log(error);
+                }
+
+              });
+        })
+
+        function buttons() {
+            return {
+                btnExcel: {
+                    text: 'PIC EXCEL',
+                    icon: 'fa-download',
+                    event: function () {
+                        {#alert('')#}
+                        document.location.href = "{% url 'pkiapp:polist_pic_excel'  %}"
+                        {#getAjax('{% url 'pkiapp:polist_pic_excel' %}', '同款', 'true');#}
+                    },
+                    attributes: {
+                        title: 'SAVE TO EXCEL'
+                    }
+                },
+                btnClear: {
+                    text: 'CLEAR',
+                    icon: 'fa-broom',
+                    event: function () {
+                        {#alert('')#}
+                        getAjax('{% url 'pkiapp:clearcart' %}', '同款', 'true');
+                    },
+                    attributes: {
+                        title: 'CLEAR CART'
+                    }
+                },
+                btnSelect: {
+                    text: 'SIM',
+                    icon: 'fa fa-venus-double',
+                    event: function () {
+                        {#let list=JSON.stringify($table.bootstrapTable('getSelections'));#}
+                        let list = $table.bootstrapTable('getSelections');
+                        for (var i in list) {
+                            if (list[i]["1"].length > 0) {
+                                sim = list[i]["4"];
+                            }
+                            ;
+                            idlist.push([list[i]["1"]]);
+                        }
+                        ;
+                        if (idlist.length > 0) {
+                            $('#myModal').modal('show')
+                        }
+                        {#alert(list[1]["1"])#}
+                        {#alert('getSelections: ' + JSON.stringify($table.bootstrapTable('getSelections')));#}
+                    },
+                    attributes: {
+                        title: 'SIM'
+                    }
+                }
+            }
+        }
+
+        function changephoto(name, myval) {
+            var thisURL = location.href
+            console.log(name, myval)
+            if (thisURL.indexOf(name + '=') > 0) {
+                var v = getUrlParam(name);
+                if (v != null) {
+                    // 是否包含参数
+                    thisURL = thisURL.replace(name + '=' + v, name + '=' + myval);
+                } else {
+                    thisURL = thisURL.replace(name + '=', name + '=' + myval);
+                }
+            } else {
+                if (thisURL.indexOf("?") > 0) {
+                    thisURL = thisURL + "&" + name + "=" + myval;
+                } else {
+                    thisURL = thisURL + "?" + name + "=" + myval;
+                }
+            }
+            {#console.log(myval)#}
+            console.log(thisURL)
+
+            location.href = thisURL;
+        };
+    </script>
+
+{% endblock content %}

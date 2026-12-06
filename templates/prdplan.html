@@ -1,0 +1,99 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="row row-cols-1 row-cols-md-8 mb-8 text-center">
+        <div class="col">
+            <div class="card mb-8 rounded-8 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">{{ title }}</h6>
+                </div>
+                <div class="card-body">
+                    <div>
+                        <form id="form_polist" method="POST" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            {{ form_polist.halfyear_choice.errors }}
+                            <span id='halfyear'
+                                  for="{{ form_polist.halfyear_choice.id_for_label }}">選擇半年度: {{ form_polist.halfyear_choice }}</span>
+                            {{ form_polist.fac_choice.errors }}
+                            <span id='facs'
+                                  for="{{ form_polist.fac_choice.id_for_label }}">工廠:{{ form_polist.fac_choice }}</span>
+                            {{ form_polist.fobonly_choice.errors }}
+                            <span id='fobonly'
+                                  for="{{ form_polist.fobonly_choice.id_for_label }}">FOB: {{ form_polist.fobonly_choice }} </span>
+
+                            {{ form_polist.showfac_boolean.errors }}
+                            <span id='showfac'
+                                  for="{{ form_polist.showfac_boolean.id_for_label }}">顯示工廠: {{ form_polist.showfac_boolean }} </span>
+                            {{ form_polist.showcst_boolean.errors }}
+                            <span id='showcst'
+                                  for="{{ form_polist.showcst_boolean.id_for_label }}">顯示客戶: {{ form_polist.showcst_boolean }} </span>
+                            <input id="polist" class="btn btn-sm btn-outline-primary" type="submit" name="polist"
+                                   value="查詢訂單">
+                        </form>
+                    </div>
+                    <table id="tablepolist"
+                           data-show-export="true"
+                           data-show-columns="true"
+                           class="table table-sm table-striped"
+                           data-toggle="table"
+                           data-filter-control="true">
+                        <thead>
+                        <th></th>
+                        </thead>
+                    </table>
+
+                    <script>
+                        $(document).ready(function () {
+                            // var fac_choice = document.getElementById('facs').innerHTML;
+                            var fac_choice = document.getElementById('id_polist-fac_choice').value;
+                            var halfyear_choice = document.getElementById('id_polist-halfyear_choice').value;
+                            var fobonly_choice = document.getElementById('id_polist-fobonly_choice').value;
+                            var showfac_choice = document.getElementById('id_polist-showfac_boolean').checked;
+                            var showcst_choice = document.getElementById('id_polist-showcst_boolean').checked;
+
+                            // {{ get_fac_choice_display }}
+                            console.log(halfyear_choice)
+                            myurl = "{{ tabledataurl }}".replace('111', fac_choice).replace('222', halfyear_choice).replace('333', fobonly_choice).replace('444', showfac_choice).replace('555', showcst_choice);
+                            {#myurl = "{% url 'pkiapp:json_po_sch' fac='111' halfyear='222' fobonly=333  %}".replace('111', fac_choice).replace('222', halfyear_choice).replace('333', fobonly_choice);#}
+                                $("#tablepolist").bootstrapTable({
+                                ajax: function (request) {
+                                    $.ajax({
+                                        url: myurl,
+                                        type: "get",
+                                        dataType: "json",
+                                        success: function (data) {
+                                            var columns = JSON.stringify(data[0]);
+                                            var columnsArray = [];
+                                            // columnsArray.push({field: "state", checkbox: true});
+                                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                var property = (Object.keys(data[0]))[i];//id   username
+                                                columnsArray.push({
+                                                    "title": property,
+                                                    "field": property,
+                                                    "class": "text-end",
+                                                    "sortable": "true",
+                                                    "filterControl": "input",
+                                                });
+                                            }
+                                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                                data: data,
+                                                columns: columnsArray,
+                                                search: true,
+                                                striped: true,
+                                                exportTypes: ['excel']
+                                            })
+                                        }
+                                    })
+                                }
+                            });
+                        })
+                    </script>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+{% endblock %}
+
+

@@ -1,0 +1,89 @@
+{% extends "baseMC.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post" id="id_form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="{{ form.type_choice.id_for_label }}">类型:</label>
+                {{ form.type_choice }}
+                {% if form.type_choice.errors %}
+                    <span class="error">{{ form.type_choice.errors }}</span>
+                {% endif %}
+
+                <label for="{{ form.mon1_choice.id_for_label }}">START:</label>
+                {{ form.mon1_choice }}
+                {% if form.mon1_choice.errors %}
+                    <span class="error">{{ form.mon1_choice.errors }}</span>
+                {% endif %}
+
+                <label for="{{ form.mon2_choice.id_for_label }}">END:</label>
+                {{ form.mon2_choice }}
+                {% if form.mon2_choice.errors %}
+                    <span class="error">{{ form.mon1_choice.errors }}</span>
+                {% endif %}
+                <label for="{{ form.showstyle.id_for_label }}">包括款號</label>
+                {{ form.showstyle }}
+                <button type="submit">QUERY</button>
+            </div>
+        </form>
+    </div>
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <table id="tablepolist" style="width: 100%;"
+                       data-toolbar="#toolbar"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       class="table table-striped"
+                       data-filter-control="true"
+                       data-show-search-clear-button="true"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var myurl = "{{ dataurl }}"
+        $(document).ready(function () {
+            $("#tablepolist").bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+                        success: function (data) {
+                            var columnsArray = [];
+                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                var property = (Object.keys(data[0]))[i];//id   username
+                                columnsArray.push({
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm",
+                                    "sortable": "true",
+
+                                });
+                            }
+                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                exportTypes: ['excel'],
+                                exportOptions: {
+                                    //type: ['excel', 'pdf'],
+                                    preventInjection: false
+                                },
+                            })
+                        }
+                    })
+                }
+            });
+        })
+    </script>
+{% endblock content %}

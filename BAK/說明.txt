@@ -1,0 +1,7 @@
+poplanaps1.py   3/4
+poplanaps1.py   向量化計算
+POPLANAPS3.PY  SWITCH TIME
+POPLANAPS3.PY  比較完美了
+POPLANAPS5.PY  加入了轉款時間
+POPLANAPS6.PY  PIORITY有多條線
+POPLANAPS6.PY  拆單

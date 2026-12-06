@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+    <title>越南寶仁</title>
+    <style>
+        .table-responsive {
+            margin: 20px 0;
+        }
+
+        .table th {
+            background-color: #e9ecef;
+        }
+
+        .card {
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .navbar {
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+<body>
+<div class="container mx-auto col-lg-12 py-4">
+    <main>
+        <nav class="navbar navbar-expand-lg navbar-light bg-light rounded">
+            <div class="container-fluid">
+                <a class="navbar-brand" href="#">PKI</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#navbarsExample09"
+                        aria-controls="navbarsExample09" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarsExample09">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'pkiapp:dashboard' %}">厂部</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'pkiapp:po_master_list' typetext='MAY TUI' %}">特機</a>
+                        </li>
+                        <li><a class="nav-link" href="{% url 'pkiapp:dmsview' %}">DAILY</a></li>
+                                                <li><a class="nav-link" href="{% url 'pkiapp:gc_homepage' %}">GC</a></li>
+                        <li class="nav-item dropdown">
+                            <a class="fas fa-tools nav-link dropdown-toggle" data-bs-toggle="dropdown"
+                               href='#' role="button"
+                               aria-expanded="false">CONG CU</a>
+                            <ul class="dropdown-menu">
+                                <li><a class="nav-link" href="{% url 'pkiapp:project_show' 'SMS' %}">H 項目跟蹤</a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="../admin">ADMIN</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </main>
+</div>
+<script src="{% static 'js/bootstrap.min.js' %}"></script>
+</body>
+</html>

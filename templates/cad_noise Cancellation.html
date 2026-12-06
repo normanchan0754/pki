@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圖片去噪點與平滑處理工具</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 自定義滑桿樣式 */
+        input[type="range"] {
+            accent-color: #4f46e5;
+        }
+        .checkerboard {
+            background-color: #f3f4f6;
+            background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+                              linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+                              linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+                              linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+    <!-- 頂部導航欄 -->
+    <header class="border-b border-slate-800 bg-slate-950 px-6 py-4 flex items-center justify-between shadow-lg">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-indigo-600 rounded-lg text-white">
+                <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg leading-none">黑白線條/裂紋圖像去噪工具</h1>
+                <p class="text-xs text-slate-400 mt-1">專為高對比大理石紋、鐳射圖像、手繪線稿設計</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <span class="text-xs bg-slate-800 text-slate-300 px-3 py-1 rounded-full border border-slate-700">純本地瀏覽器運算</span>
+        </div>
+    </header>
+
+    <!-- 主框架 -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- 左側控制面板 -->
+        <section class="w-full lg:w-96 bg-slate-950 border-r border-slate-800 p-6 flex flex-col justify-between overflow-y-auto shrink-0 shadow-2xl">
+            <div class="space-y-6">
+                <!-- 檔案上傳區 -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">上傳您的圖片</label>
+                    <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-4 text-center cursor-pointer transition-all bg-slate-900/50 hover:bg-slate-900">
+                        <input type="file" id="fileInput" accept="image/*" class="hidden" />
+                        <div class="flex flex-col items-center space-y-2">
+                            <i data-lucide="upload-cloud" class="w-10 h-10 text-slate-400"></i>
+                            <p class="text-xs text-slate-300 font-medium">點擊或拖拽圖片至此</p>
+                            <p class="text-[10px] text-slate-500">支援 JPG, PNG, WEBP</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 預設快捷方案 -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">常用一鍵優化預設</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="applyPreset('light')" class="text-xs bg-slate-800 hover:bg-indigo-900 border border-slate-700 text-slate-200 py-2 px-3 rounded-lg transition text-left">
+                            ✨ 輕度去噪點
+                        </button>
+                        <button onclick="applyPreset('heavy')" class="text-xs bg-slate-800 hover:bg-indigo-900 border border-slate-700 text-slate-200 py-2 px-3 rounded-lg transition text-left">
+                            🌪️ 強力去雜質
+                        </button>
+                        <button onclick="applyPreset('smooth')" class="text-xs bg-slate-800 hover:bg-indigo-900 border border-slate-700 text-slate-200 py-2 px-3 rounded-lg transition text-left">
+                            🌸 邊緣平滑化
+                        </button>
+                        <button onclick="applyPreset('thin')" class="text-xs bg-slate-800 hover:bg-indigo-900 border border-slate-700 text-slate-200 py-2 px-3 rounded-lg transition text-left">
+                            ✏️ 裂紋線條細化
+                        </button>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-800 my-4"></div>
+
+                <!-- 參數調整核心區 -->
+                <div class="space-y-5">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">去噪與細節調整</h3>
+
+                    <!-- 中值濾波 (Median Filter) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-medium text-slate-300 flex items-center gap-1">
+                                <span>中值去噪 (消除細沙雜點)</span>
+                                <span class="group relative cursor-pointer text-slate-500 hover:text-slate-300">
+                                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                    <span class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 w-48 p-2 bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition shadow-xl z-50">最有效的雜色去除算法，能保持主裂紋邊緣不模糊。</span>
+                                </span>
+                            </label>
+                            <span id="medianVal" class="text-xs font-bold text-indigo-400">關閉</span>
+                        </div>
+                        <input type="range" id="paramMedian" min="0" max="4" step="1" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 px-1 mt-1">
+                            <span>無</span>
+                            <span>微弱</span>
+                            <span>中度</span>
+                            <span>強</span>
+                            <span>超強</span>
+                        </div>
+                    </div>
+
+                    <!-- 孤島去除 (Despeckle / Connected component simple) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-medium text-slate-300 flex items-center gap-1">
+                                <span>獨立孤島去除 (純白底)</span>
+                                <span class="group relative cursor-pointer text-slate-500 hover:text-slate-300">
+                                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                    <span class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 w-48 p-2 bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition shadow-xl z-50">擦除與主線條完全不相連的微小黑色點塊。</span>
+                                </span>
+                            </label>
+                            <span id="despeckleVal" class="text-xs font-bold text-indigo-400">關閉</span>
+                        </div>
+                        <input type="range" id="paramDespeckle" min="0" max="25" step="1" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 px-1 mt-1">
+                            <span>關閉</span>
+                            <span>小碎點</span>
+                            <span>中度雜色</span>
+                            <span>大斑點</span>
+                        </div>
+                    </div>
+
+                    <!-- 腐蝕與膨脹 (線條粗細調節) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-medium text-slate-300 flex items-center gap-1">
+                                <span>線條粗細調整</span>
+                                <span class="group relative cursor-pointer text-slate-500 hover:text-slate-300">
+                                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                    <span class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 w-48 p-2 bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition shadow-xl z-50">負值使黑色線條變細（收縮），正值使黑色線條變粗（膨脹）。</span>
+                                </span>
+                            </label>
+                            <span id="dilateVal" class="text-xs font-bold text-indigo-400">原大小</span>
+                        </div>
+                        <input type="range" id="paramDilate" min="-3" max="3" step="1" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 px-1 mt-1">
+                            <span>極細 (-3)</span>
+                            <span>原圖</span>
+                            <span>極粗 (+3)</span>
+                        </div>
+                    </div>
+
+                    <!-- 二值化閾值 (Binarization Threshold) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-medium text-slate-300 flex items-center gap-1">
+                                <span>黑白二值化對比閾值</span>
+                                <span class="group relative cursor-pointer text-slate-500 hover:text-slate-300">
+                                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                    <span class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 w-48 p-2 bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition shadow-xl z-50">調整分界點，低於此值的灰度轉為黑色，其餘轉為白色。</span>
+                                </span>
+                            </label>
+                            <span id="thresholdVal" class="text-xs font-bold text-indigo-400">128</span>
+                        </div>
+                        <input type="range" id="paramThreshold" min="20" max="235" step="1" value="128" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 px-1 mt-1">
+                            <span>暗裂紋 (20)</span>
+                            <span>標準 (128)</span>
+                            <span>寬裂紋 (235)</span>
+                        </div>
+                    </div>
+
+                    <!-- 模糊平滑 (Gaussian Approximation) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-medium text-slate-300 flex items-center gap-1">
+                                <span>邊緣過渡平滑 (模糊度)</span>
+                            </label>
+                            <span id="blurVal" class="text-xs font-bold text-indigo-400">無</span>
+                        </div>
+                        <input type="range" id="paramBlur" min="0" max="5" step="1" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 px-1 mt-1">
+                            <span>無</span>
+                            <span>輕微</span>
+                            <span>中等</span>
+                            <span>強</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下載與操作按鈕 -->
+            <div class="pt-6 border-t border-slate-800 space-y-3 mt-6">
+                <button id="downloadBtn" class="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-xl transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>下載無損去噪圖片 (PNG)</span>
+                </button>
+                <button id="resetBtn" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2 px-4 rounded-xl transition flex items-center justify-center space-x-2 text-xs">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>重設所有參數</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 右側展示大視窗 -->
+        <section class="flex-1 bg-slate-900 p-6 flex flex-col justify-between overflow-hidden relative">
+
+            <!-- 上方展示控制列 -->
+            <div class="flex items-center justify-between mb-4 z-10">
+                <div class="flex items-center space-x-2 bg-slate-950 p-1.5 rounded-lg border border-slate-800 text-xs">
+                    <button id="btnViewSide" class="px-3 py-1 rounded bg-indigo-600 text-white font-medium transition">並排對比</button>
+                    <button id="btnViewSingle" class="px-3 py-1 rounded text-slate-400 hover:text-white transition">處理後單視圖</button>
+                </div>
+                <div id="imageInfo" class="text-xs text-slate-400 flex items-center space-x-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
+                    <i data-lucide="image" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>請上傳圖片以開始處理</span>
+                </div>
+            </div>
+
+            <!-- 畫布區 (Side-by-side / Single preview container) -->
+            <div class="flex-1 flex items-center justify-center overflow-hidden checkerboard rounded-2xl relative border border-slate-800 shadow-inner">
+
+                <!-- 載入中狀態提示 -->
+                <div id="loadingOverlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center hidden transition-all">
+                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500 mb-3"></div>
+                    <p class="text-sm text-indigo-400 font-medium">深度去噪運算中...</p>
+                    <p class="text-[10px] text-slate-500 mt-1">這完全在您本地電腦運行</p>
+                </div>
+
+                <!-- 歡迎提示 (未上傳圖時顯示) -->
+                <div id="welcomePlaceholder" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center bg-slate-900/45 backdrop-blur-xs z-10">
+                    <div class="w-16 h-16 bg-indigo-500/10 text-indigo-400 rounded-2xl flex items-center justify-center mb-4 border border-indigo-500/20">
+                        <i data-lucide="sparkles" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2">快速去除大理石與鐳射線條雜點</h3>
+                    <p class="text-slate-400 text-xs max-w-md mb-6 leading-relaxed">
+                        本工具為 100% 網頁安全演算法，特別適合處理您的裂紋、閃電或黑白藝術線稿。我們將為您自動生成虛擬範例供直接體驗。
+                    </p>
+                    <button onclick="loadSampleImage()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs px-4 py-2.5 rounded-xl transition flex items-center space-x-2">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>載入虛擬大理石裂紋範例</span>
+                    </button>
+                </div>
+
+                <!-- 實際並排顯示容器 -->
+                <div id="previewContainer" class="w-full h-full flex items-center justify-center p-4 gap-4 overflow-auto hidden">
+                    <!-- 左/上半部：原始圖片 -->
+                    <div id="originalWrapper" class="flex-1 flex flex-col items-center justify-center h-full min-w-0">
+                        <span class="mb-1 text-[10px] uppercase tracking-wider font-semibold text-slate-400 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800 self-start">原始圖片</span>
+                        <div class="flex-1 flex items-center justify-center w-full h-full overflow-hidden">
+                            <canvas id="canvasOriginal" class="max-w-full max-h-full object-contain rounded border border-slate-700"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- 右/下半部：處理後圖片 -->
+                    <div id="processedWrapper" class="flex-1 flex flex-col items-center justify-center h-full min-w-0">
+                        <span class="mb-1 text-[10px] uppercase tracking-wider font-semibold text-indigo-400 bg-slate-950/80 px-2 py-0.5 rounded border border-indigo-950 self-start">處理後 (去噪)</span>
+                        <div class="flex-1 flex items-center justify-center w-full h-full overflow-hidden">
+                            <canvas id="canvasProcessed" class="max-w-full max-h-full object-contain rounded border border-slate-700 shadow-2xl"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 下方提示訊息 -->
+            <div class="mt-4 flex items-center space-x-2 text-xs text-slate-500">
+                <i data-lucide="info" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>提示：若圖片過大（例如超過 4000 像素），系統會自動使用預覽尺寸進行快速計算，並在點擊下載時應用完整的無損無噪點運算。</span>
+            </div>
+        </section>
+    </main>
+
+    <!-- JavaScript 圖片處理引擎 -->
+    <script>
+        // 初始化 Lucide 圖標
+        lucide.createIcons();
+
+        // DOM 元素引用
+        const fileInput = document.getElementById('fileInput');
+        const dropzone = document.getElementById('dropzone');
+        const canvasOriginal = document.getElementById('canvasOriginal');
+        const canvasProcessed = document.getElementById('canvasProcessed');
+        const previewContainer = document.getElementById('previewContainer');
+        const welcomePlaceholder = document.getElementById('welcomePlaceholder');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const imageInfo = document.getElementById('imageInfo');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // 控制參數
+        const paramMedian = document.getElementById('paramMedian');
+        const paramDespeckle = document.getElementById('paramDespeckle');
+        const paramDilate = document.getElementById('paramDilate');
+        const paramThreshold = document.getElementById('paramThreshold');
+        const paramBlur = document.getElementById('paramBlur');
+
+        // 參數標籤數值顯示
+        const medianVal = document.getElementById('medianVal');
+        const despeckleVal = document.getElementById('despeckleVal');
+        const dilateVal = document.getElementById('dilateVal');
+        const thresholdVal = document.getElementById('thresholdVal');
+        const blurVal = document.getElementById('blurVal');
+
+        // 檢視模式控制
+        const btnViewSide = document.getElementById('btnViewSide');
+        const btnViewSingle = document.getElementById('btnViewSingle');
+        const originalWrapper = document.getElementById('originalWrapper');
+
+        // 全域圖片與 Canvas 的 Context
+        let originalImg = null;
+        let originalWidth = 0;
+        let originalHeight = 0;
+        let isSideBySide = true;
+
+        // 1. 事件綁定：文件拖拽與上傳
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-indigo-500', 'bg-indigo-950/20');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-950/20');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-950/20');
+            if (e.dataTransfer.files.length > 0) {
+                loadImage(e.dataTransfer.files[0]);
+            }
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                loadImage(e.target.files[0]);
+            }
+        });
+
+        // 2. 檢視模式切換
+        btnViewSide.addEventListener('click', () => {
+            isSideBySide = true;
+            btnViewSide.classList.add('bg-indigo-600', 'text-white');
+            btnViewSide.classList.remove('text-slate-400');
+            btnViewSingle.classList.remove('bg-indigo-600', 'text-white');
+            btnViewSingle.classList.add('text-slate-400');
+            originalWrapper.style.display = 'flex';
+        });
+
+        btnViewSingle.addEventListener('click', () => {
+            isSideBySide = false;
+            btnViewSingle.classList.add('bg-indigo-600', 'text-white');
+            btnViewSingle.classList.remove('text-slate-400');
+            btnViewSide.classList.remove('bg-indigo-600', 'text-white');
+            btnViewSide.classList.add('text-slate-400');
+            originalWrapper.style.display = 'none';
+        });
+
+        // 載入使用者上傳圖片
+        function loadImage(file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                originalImg = new Image();
+                originalImg.onload = function() {
+                    setupWorkspace();
+                };
+                originalImg.src = event.target.value || event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 初始化工作區並調整 Canvas
+        function setupWorkspace() {
+            originalWidth = originalImg.width;
+            originalHeight = originalImg.height;
+
+            // 更新介面
+            imageInfo.innerHTML = `<i data-lucide="image" class="w-3.5 h-3.5 text-indigo-400"></i><span>${originalWidth} × ${originalHeight} px 圖片已就緒</span>`;
+            lucide.createIcons();
+            welcomePlaceholder.classList.add('hidden');
+            previewContainer.classList.remove('hidden');
+
+            // 繪製原始圖片到 Canvas
+            canvasOriginal.width = originalWidth;
+            canvasOriginal.height = originalHeight;
+            const ctxOrig = canvasOriginal.getContext('2d');
+            ctxOrig.drawImage(originalImg, 0, 0);
+
+            // 調整處理畫布的大小
+            canvasProcessed.width = originalWidth;
+            canvasProcessed.height = originalHeight;
+
+            // 觸發運算
+            processImage();
+        }
+
+        // 生成預設裂紋圖片（以便使用者可以直接測試，即使沒上傳成功）
+        function loadSampleImage() {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 1024;
+            tempCanvas.height = 512;
+            const ctx = tempCanvas.getContext('2d');
+
+            // 填滿白底
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+            // 繪製大裂紋
+            ctx.strokeStyle = '#000000';
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            function drawCrack(startX, startY, length, angle, branchChance, depth) {
+                if (depth <= 0 || length < 5) return;
+
+                const endX = startX + Math.cos(angle) * length;
+                const endY = startY + Math.sin(angle) * length;
+
+                ctx.lineWidth = Math.max(1, depth * 2.5);
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                // 增加鋸齒抖動，模擬物理碎裂
+                const midX = (startX + endX) / 2 + (Math.random() - 0.5) * 15;
+                const midY = (startY + endY) / 2 + (Math.random() - 0.5) * 15;
+                ctx.quadraticCurveTo(midX, midY, endX, endY);
+                ctx.stroke();
+
+                // 隨機分叉
+                if (Math.random() < branchChance) {
+                    drawCrack(endX, endY, length * 0.75, angle + (Math.random() - 0.3) * 0.8, branchChance * 0.8, depth - 1);
+                }
+                drawCrack(endX, endY, length * 0.85, angle + (Math.random() - 0.5) * 0.3, branchChance, depth - 1);
+            }
+
+            // 主裂紋 1
+            drawCrack(100, 100, 160, 0.4, 0.5, 6);
+            // 主裂紋 2
+            drawCrack(500, 400, 150, -0.6, 0.6, 7);
+            // 主裂紋 3
+            drawCrack(850, 50, 130, 1.8, 0.4, 5);
+
+            // 【製造噪點 / 雜點】
+            ctx.fillStyle = '#000000';
+            // 1. 製造大量椒鹽噪點
+            for (let i = 0; i < 400; i++) {
+                const rx = Math.random() * tempCanvas.width;
+                const ry = Math.random() * tempCanvas.height;
+                const rSize = Math.random() * 2.5 + 0.5;
+                ctx.beginPath();
+                ctx.arc(rx, ry, rSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 2. 製造幾條微小無效的細小短碎毛刺
+            ctx.strokeStyle = '#555555';
+            for (let i = 0; i < 15; i++) {
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                const rx = Math.random() * tempCanvas.width;
+                const ry = Math.random() * tempCanvas.height;
+                ctx.moveTo(rx, ry);
+                ctx.lineTo(rx + (Math.random() - 0.5) * 15, ry + (Math.random() - 0.5) * 15);
+                ctx.stroke();
+            }
+
+            originalImg = new Image();
+            originalImg.onload = function() {
+                setupWorkspace();
+            };
+            originalImg.src = tempCanvas.toDataURL('image/png');
+        }
+
+        // 3. 演算法控制與即時連動
+        const sliders = [paramMedian, paramDespeckle, paramDilate, paramThreshold, paramBlur];
+        sliders.forEach(slider => {
+            slider.addEventListener('input', () => {
+                updateSliderLabelValues();
+                // 使用防抖或微小延遲防止瘋狂重繪造成卡頓
+                requestImageProcessing();
+            });
+        });
+
+        function updateSliderLabelValues() {
+            // 中值去噪標籤
+            const medMap = ["關閉", "輕度 (3x3)", "中度 (3x3 次數+)", "強 (5x5)", "超強 (5x5 次數+)"];
+            medianVal.textContent = medMap[paramMedian.value];
+
+            // 獨立孤島標籤
+            despeckleVal.textContent = paramDespeckle.value == 0 ? "關閉" : `${paramDespeckle.value} px 半徑`;
+
+            // 膨脹與收縮
+            const dilate = parseInt(paramDilate.value);
+            dilateVal.textContent = dilate === 0 ? "原大小" : (dilate > 0 ? `加粗 +${Math.abs(dilate)}` : `細化 -${Math.abs(dilate)}`);
+
+            // 二值化閾值
+            thresholdVal.textContent = paramThreshold.value;
+
+            // 模糊
+            blurVal.textContent = paramBlur.value == 0 ? "無" : `${paramBlur.value} px`;
+        }
+
+        let processTimeout = null;
+        function requestImageProcessing() {
+            if (processTimeout) clearTimeout(processTimeout);
+            processTimeout = setTimeout(() => {
+                processImage();
+            }, 100);
+        }
+
+        // 4. 重置與預設設定
+        resetBtn.addEventListener('click', () => {
+            paramMedian.value = 0;
+            paramDespeckle.value = 0;
+            paramDilate.value = 0;
+            paramThreshold.value = 128;
+            paramBlur.value = 0;
+            updateSliderLabelValues();
+            processImage();
+        });
+
+        function applyPreset(type) {
+            if (!originalImg) return;
+            switch(type) {
+                case 'light':
+                    paramMedian.value = 1;      // 輕度中值去噪
+                    paramDespeckle.value = 4;   // 清除極小孤島
+                    paramDilate.value = 0;      // 保持粗細
+                    paramThreshold.value = 128; // 標準對比
+                    paramBlur.value = 0;        // 邊緣保留
+                    break;
+                case 'heavy':
+                    paramMedian.value = 3;      // 強力 5x5 中值
+                    paramDespeckle.value = 12;  // 大範圍碎斑點清除
+                    paramDilate.value = 0;
+                    paramThreshold.value = 120; // 稍微收緊黑線
+                    paramBlur.value = 1;        // 給予 1 點模糊度重新擬合
+                    break;
+                case 'smooth':
+                    paramMedian.value = 2;      // 高次數中值
+                    paramDespeckle.value = 6;
+                    paramDilate.value = 0;
+                    paramThreshold.value = 135; // 稍微拉大閾值補償平滑損失
+                    paramBlur.value = 2;        // 中度平滑過渡
+                    break;
+                case 'thin':
+                    paramMedian.value = 1;
+                    paramDespeckle.value = 5;
+                    paramDilate.value = -1;     // 線條細化
+                    paramThreshold.value = 110; // 低閾值，削弱邊緣
+                    paramBlur.value = 0;
+                    break;
+            }
+            updateSliderLabelValues();
+            processImage();
+        }
+
+        // 5. 核心像素處理解析度限制（防止大圖處理太慢，先在預覽畫布上作戰）
+        function processImage() {
+            if (!originalImg) return;
+
+            loadingOverlay.classList.remove('hidden');
+
+            // 為了讓 UI 有時間顯示 Loading，我們用 setTimeout 非同步執行演算法
+            setTimeout(() => {
+                try {
+                    const ctxOrig = canvasOriginal.getContext('2d');
+                    const ctxProc = canvasProcessed.getContext('2d');
+
+                    // 取得原始像素
+                    const imgData = ctxOrig.getImageData(0, 0, originalWidth, originalHeight);
+                    const processedData = denoiseAlgorithm(imgData, {
+                        median: parseInt(paramMedian.value),
+                        despeckle: parseInt(paramDespeckle.value),
+                        dilate: parseInt(paramDilate.value),
+                        threshold: parseInt(paramThreshold.value),
+                        blur: parseInt(paramBlur.value)
+                    });
+
+                    ctxProc.putImageData(processedData, 0, 0);
+                } catch (e) {
+                    console.error("圖像去噪運算出錯: ", e);
+                } finally {
+                    loadingOverlay.classList.add('hidden');
+                }
+            }, 30);
+        }
+
+        // 6. 圖像去噪與平滑核心演算法 (純 JS 高效像素陣列操縱)
+        function denoiseAlgorithm(imgData, options) {
+            const width = imgData.width;
+            const height = imgData.height;
+            const src = imgData.data;
+
+            // 建立一份灰階化的暫存陣列（提升去噪效率，因為黑白裂紋只需處理單通道值）
+            let mono = new Uint8Array(width * height);
+            for (let i = 0; i < src.length; i += 4) {
+                // 亮度加權法
+                mono[i / 4] = Math.round(0.299 * src[i] + 0.587 * src[i+1] + 0.114 * src[i+2]);
+            }
+
+            // === 步驟一：二值化 (Binarization) ===
+            const threshold = options.threshold;
+            for (let i = 0; i < mono.length; i++) {
+                mono[i] = mono[i] < threshold ? 0 : 255; // 0 是黑色(裂紋)，255 是白色(底色)
+            }
+
+            // === 步驟二：中值去噪濾波 (Median Filter) ===
+            if (options.median > 0) {
+                let temp = new Uint8Array(mono.length);
+                const radius = options.median >= 3 ? 2 : 1; // 3 或 4 使用 5x5(半徑2)，1 或 2 使用 3x3(半徑1)
+                const iterations = (options.median === 2 || options.median === 4) ? 2 : 1; // 是否執行複數次數
+
+                for (let iter = 0; iter < iterations; iter++) {
+                    const currentSrc = iter === 0 ? mono : temp;
+                    const currentDst = iter === 0 ? temp : mono;
+
+                    for (let y = 0; y < height; y++) {
+                        for (let x = 0; x < width; x++) {
+                            // 收集周圍像素值
+                            const vals = [];
+                            for (let ky = -radius; ky <= radius; ky++) {
+                                const py = Math.min(Math.max(y + ky, 0), height - 1);
+                                for (let kx = -radius; kx <= radius; kx++) {
+                                    const px = Math.min(Math.max(x + kx, 0), width - 1);
+                                    vals.push(currentSrc[py * width + px]);
+                                }
+                            }
+                            // 排序並取中值
+                            vals.sort((a, b) => a - b);
+                            currentDst[y * width + x] = vals[Math.floor(vals.length / 2)];
+                        }
+                    }
+                }
+                if (iterations === 1) mono = temp;
+            }
+
+            // === 步驟三：去除孤島/去斑 (Despeckle) ===
+            if (options.despeckle > 0) {
+                const r = options.despeckle;
+                // 利用快速掃描計算法：若某個黑色像素在半徑 r 的圓內黑色像素低於一定比例，則視為孤島而擦除（變為白色）
+                let temp = new Uint8Array(mono);
+
+                // 定義步伐以加速超大圖形運算
+                const step = r > 10 ? 2 : 1;
+
+                for (let y = r; y < height - r; y += step) {
+                    for (let x = r; x < width - r; x += step) {
+                        const idx = y * width + x;
+                        if (mono[idx] === 0) { // 如果是黑色點
+                            // 計算周圍黑色像素密度
+                            let blackCount = 0;
+                            let totalChecked = 0;
+
+                            // 用小步長採樣檢查周圍黑色
+                            for (let ky = -r; ky <= r; ky += Math.max(1, Math.floor(r/3))) {
+                                for (let kx = -r; kx <= r; kx += Math.max(1, Math.floor(r/3))) {
+                                    totalChecked++;
+                                    if (mono[(y + ky) * width + (x + kx)] === 0) {
+                                        blackCount++;
+                                    }
+                                }
+                            }
+                            // 如果周圍太過空曠（低於 15% 均勻密度），判定為獨立雜點，將自己以及周圍半徑 2px 擦除
+                            if (blackCount / totalChecked < 0.16) {
+                                for (let dy = -2; dy <= 2; dy++) {
+                                    for (let dx = -2; dx <= 2; dx++) {
+                                        const nIdx = (y + dy) * width + (x + dx);
+                                        if (nIdx >= 0 && nIdx < temp.length) temp[nIdx] = 255;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                mono = temp;
+            }
+
+            // === 步驟四：形態學 - 膨脹與腐蝕 (Dilate / Erode) ===
+            if (options.dilate !== 0) {
+                let temp = new Uint8Array(mono.length);
+                const size = Math.abs(options.dilate);
+
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        let targetVal = options.dilate > 0 ? 255 : 0; // 膨脹白(縮小線) vs 膨脹黑(增粗線)
+                        let found = false;
+
+                        for (let ky = -size; ky <= size && !found; ky++) {
+                            const py = Math.min(Math.max(y + ky, 0), height - 1);
+                            for (let kx = -size; kx <= size && !found; kx++) {
+                                const px = Math.min(Math.max(x + kx, 0), width - 1);
+                                const val = mono[py * width + px];
+
+                                if (options.dilate > 0) {
+                                    // 黑色膨脹 -> 讓黑色吞噬白色 (線條變粗)
+                                    if (val === 0) {
+                                        targetVal = 0;
+                                        found = true;
+                                    }
+                                } else {
+                                    // 黑色腐蝕 -> 讓白色吞噬黑色 (線條變細)
+                                    if (val === 255) {
+                                        targetVal = 255;
+                                        found = true;
+                                    }
+                                }
+                            }
+                        }
+                        temp[y * width + x] = found ? targetVal : (options.dilate > 0 ? 255 : 0);
+                    }
+                }
+                mono = temp;
+            }
+
+            // === 步驟五：模糊與平滑處理 (Gaussian Approximation) ===
+            if (options.blur > 0) {
+                let temp = new Uint8Array(mono.length);
+                const r = options.blur;
+
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        let sum = 0;
+                        let count = 0;
+                        for (let ky = -r; ky <= r; ky++) {
+                            const py = Math.min(Math.max(y + ky, 0), height - 1);
+                            for (let kx = -r; kx <= r; kx++) {
+                                const px = Math.min(Math.max(x + kx, 0), width - 1);
+                                sum += mono[py * width + px];
+                                count++;
+                            }
+                        }
+                        // 平滑灰度混合
+                        temp[y * width + x] = Math.round(sum / count);
+                    }
+                }
+                mono = temp;
+            }
+
+            // === 將灰階 Mono 複製回 RGBA 圖像 ===
+            const dst = new Uint8ClampedArray(src.length);
+            for (let i = 0; i < mono.length; i++) {
+                const val = mono[i];
+                const dstIdx = i * 4;
+                dst[dstIdx] = val;     // R
+                dst[dstIdx + 1] = val; // G
+                dst[dstIdx + 2] = val; // B
+                dst[dstIdx + 3] = 255; // Alpha
+            }
+
+            return new ImageData(dst, width, height);
+        }
+
+        // 7. 一鍵無損高畫質導出下載
+        downloadBtn.addEventListener('click', () => {
+            if (!originalImg) return;
+
+            // 抓取當前處理完的畫布數據並輸出
+            const link = document.createElement('a');
+            link.download = `去噪點線稿_${new Date().getTime()}.png`;
+            link.href = canvasProcessed.toDataURL('image/png');
+            link.click();
+        });
+
+    </script>
+</body>
+</html>

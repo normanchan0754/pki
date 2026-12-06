@@ -1,0 +1,26 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+
+{% block content %}
+
+
+
+
+    <div class="row row-cols-4 row-cols-sm-6 row-cols-md-6">
+        {% for item in data %}
+
+            <div class="thumbnail">
+                <a href='/media/{{ item.STY }}'>
+                    <img src='/media/{{ item.STY }}.jpg' style="height:160px; width: 120px">
+                </a>
+                <div class="lh-1"><small>{{ item.group_text }} / {{ item.STY }}</small></div>
+            </div>
+        {% endfor %}
+
+    </div>
+
+
+{% endblock %}
+
+
+

@@ -1,0 +1,3503 @@
+{% extends 'basePRD26.html' %}
+{% block content %}
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.23.5/dist/bootstrap-table.min.css">
+    <script>
+        if (!window.jQuery) {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"><\/script>');
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.23.5/dist/bootstrap-table.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <div class="container-fluid mt-3 pmp-wrap">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div><h4 class="mb-1"><i class="bi bi-calendar3"></i> PROCESS & MACHINE PLANNING</h4><small
+                    class="text-muted">Machine capacity / MODEL / SIZE-level Daily Matrix</small></div>
+        </div>
+        <div id="notice" class="alert alert-info py-2" role="status">Loading…</div>
+        <ul class="nav nav-tabs mb-3" id="pmpMainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="pmp-global-tab" data-bs-toggle="tab" data-bs-target="#pmp-global"
+                        type="button" role="tab" aria-controls="pmp-global" aria-selected="true">
+                    <i class="bi bi-speedometer2"></i> GLOBAL MACHINE
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pmp-planning-tab" data-bs-toggle="tab" data-bs-target="#pmp-planning"
+                        type="button" role="tab" aria-controls="pmp-planning" aria-selected="false">
+                    <i class="bi bi-calendar-check"></i> PMP PLANNING
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pmp-lock-tab" data-bs-toggle="tab" data-bs-target="#pmp-lock" type="button"
+                        role="tab" aria-controls="pmp-lock" aria-selected="false">
+                    <i class="bi bi-lock"></i> MACHINE DATE LOCK
+                </button>
+            </li>
+        </ul>
+        <div class="tab-content" id="pmpMainTabContent">
+            <div class="tab-pane fade show active" id="pmp-global" role="tabpanel" aria-labelledby="pmp-global-tab"
+                 tabindex="0">
+                <!-- GLOBAL APS SCHEDULE PREVIEW -->
+                <div class="card shadow-sm mb-3" id="globalApsScheduleCard">
+                    <div class="card-header">
+                        <div class="mb-2">
+                            <strong><i class="bi bi-calendar2-range"></i> GLOBAL APS SCHEDULE PREVIEW</strong>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-end">
+                            <div style="min-width:150px;">
+                                <label class="small mb-1" for="globalApsProcess">PROCESS</label> <select
+                                    id="globalApsProcess" class="form-select form-select-sm">
+                                <option value="">ALL</option>
+                            </select>
+                            </div>
+                            <div>
+                                <label class="small mb-1" for="globalApsDateFrom">APS DATE FROM</label> <input
+                                    type="date" id="globalApsDateFrom" class="form-control form-control-sm">
+                            </div>
+                            <div>
+                                <label class="small mb-1" for="globalApsDateTo">APS DATE TO</label> <input type="date"
+                                                                                                           id="globalApsDateTo"
+                                                                                                           class="form-control form-control-sm">
+                            </div>
+                            <button id="globalRescheduleBtn" type="button" class="btn btn-outline-danger btn-sm"
+                                    disabled>
+                                <i class="bi bi-arrow-repeat"></i> Global Reschedule
+                            </button>
+                            <button type="button" class="btn btn-primary btn-sm" id="globalApsPreviewBtn">
+                                <i class="bi bi-eye"></i> Preview Schedule
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="small text-muted mb-2" id="globalApsSummary">
+                            Select PROCESS and click Preview
+                        </div>
+                        <!-- SUMMARY -->
+<div class="d-flex flex-wrap gap-3 mb-3 small" id="globalApsStats">
+    <span>Plans <b id="globalApsPlanCount">—</b></span>
+    <span>Machines <b id="globalApsMachineCount">—</b></span>
+    <span>Scheduled Qty <b id="globalApsScheduledQty">—</b></span>
+    <span>Locked Tasks <b id="globalApsLockedCount">—</b></span>
+</div>
+                        <!-- GLOBAL APS GANTT -->
+                        <div id="globalApsGanttPanel" class="border rounded p-2"
+                             style="max-height:68vh; overflow:auto;">
+                            <div id="globalApsGanttContent" class="small text-muted">
+                                Click Preview Schedule to load global GANTT
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-2">
+            <span class="me-3">
+                <i class="bi bi-square-fill text-success"></i> Scheduled
+            </span> <span class="me-3">
+                <i class="bi bi-square-fill text-warning"></i> Locked
+            </span> <span class="me-3">
+                <i class="bi bi-square-fill text-secondary"></i> Unscheduled
+            </span> GANTT tasks will support drag-and-drop rescheduling. Locked tasks remain fixed.
+                        </div>
+                    </div>
+                </div>
+                <!-- END GLOBAL APS SCHEDULE PREVIEW -->
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header">
+                        <strong class="d-block mb-2"><i class="bi bi-speedometer2"></i> GLOBAL MACHINE
+                            MANAGEMENT</strong>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2">
+                                <label class="form-label mb-1">PROCESS</label> <select id="globalProcess"
+                                                                                       class="form-select form-select-sm">
+                                <option value="">ALL</option>
+                            </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1">DATE FROM</label> <input type="date" id="globalDateFrom"
+                                                                                        class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1">DATE TO</label> <input type="date" id="globalDateTo"
+                                                                                      class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label mb-1" for="globalGridSearch">SEARCH</label> <input
+                                    type="search" id="globalGridSearch" class="form-control form-control-sm"
+                                    placeholder="Search GRID...">
+                            </div>
+                            <div class="col-md-2 text-end">
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="globalLoadBtn">
+                                    <i class="bi bi-arrow-clockwise"></i> Refresh
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <ul class="nav nav-tabs mb-3" id="globalMachineTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="globalMachineGridTab" data-bs-toggle="tab"
+                                        data-bs-target="#globalMachineGridPane" type="button" role="tab"
+                                        aria-controls="globalMachineGridPane" aria-selected="true">GRID
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="globalMachineMatrixTab" data-bs-toggle="tab"
+                                        data-bs-target="#globalMachineMatrixPane" type="button" role="tab"
+                                        aria-controls="globalMachineMatrixPane" aria-selected="false">DAILY MATRIX GRID
+                                </button>
+                            </li>
+                        </ul>
+                        <div class="d-flex justify-content-end mb-2" id="globalMachineExcelActions">
+                            <button type="button" id="exportGlobalLoadExcel" class="btn btn-outline-success btn-sm"><i
+                                    class="bi bi-file-earmark-excel"></i> Excel
+                            </button>
+                            <button type="button" id="exportGlobalMatrixExcel"
+                                    class="btn btn-outline-success btn-sm d-none"><i
+                                    class="bi bi-file-earmark-excel"></i> Excel
+                            </button>
+                        </div>
+                        <div class="tab-content" id="globalMachineTabContent">
+                            <div class="tab-pane fade show active" id="globalMachineGridPane" role="tabpanel"
+                                 aria-labelledby="globalMachineGridTab">
+                                <div class="table-responsive mb-4">
+                                    <table class="table table-sm table-bordered table-hover align-middle"
+                                           id="globalLoadTable">
+                                        <thead class="table-light">
+                                        <tr>
+                                            <th data-sortable="true">PROCESS</th>
+                                            <th data-sortable="true">MACHINE</th>
+                                            <th data-sortable="true">DATE</th>
+                                            <th class="text-end" data-sortable="true">QTY</th>
+                                            <th class="text-end" data-sortable="true">PRODUCTION H</th>
+                                            <th class="text-end" data-sortable="true">CHANGEOVER H</th>
+                                            <th class="text-end" data-sortable="true">USED / AVAILABLE H</th>
+                                            <th class="text-end" data-sortable="true">LOAD</th>
+                                            <th data-sortable="true">STATUS</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody id="globalLoadBody">
+                                        <tr>
+                                            <td colspan="9" class="text-center text-muted">Click Refresh Global Load
+                                            </td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="globalMachineMatrixPane" role="tabpanel"
+                                 aria-labelledby="globalMachineMatrixTab">
+                                <div id="globalApsMatrixPanel" class="border rounded">
+                                    <table class="table table-sm table-bordered table-hover align-middle mb-0"
+                                           id="globalApsTable">
+                                        <thead class="table-light"></thead>
+                                        <tbody>
+                                        <tr>
+                                            <td class="text-center text-muted py-4">Click Refresh to load DAILY MATRIX
+                                                GRID
+                                            </td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div> <!-- pmp-global -->
+            <div class="tab-pane fade" id="pmp-lock" role="tabpanel" aria-labelledby="pmp-lock-tab" tabindex="0">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header">
+                        <strong><i class="bi bi-lock"></i> MACHINE DATE LOCK</strong>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-md-2">
+                                <label class="form-label">PROCESS</label> <select id="lockProcess"
+                                                                                  class="form-select form-select-sm"
+                                                                                  required>
+                                <option value="">Select PROCESS</option>
+                            </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">MACHINE</label> <select id="lockMachine"
+                                                                                  class="form-select form-select-sm"
+                                                                                  required>
+                                {#            <option value="">Select MACHINE</option>#}
+                                <option value="ALL">ALL MACHINES</option>
+                            </select>
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label">SEARCH</label>
+                                <button type="button" id="lockSearchBtn" class="btn btn-primary btn-sm w-100">
+                                    <i class="bi bi-search"></i> Search
+                                </button>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">DATE FROM</label> <input id="lockDateFrom" type="date"
+                                                                                   class="form-control form-control-sm"
+                                                                                   required>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">DATE TO</label> <input id="lockDateTo" type="date"
+                                                                                 class="form-control form-control-sm"
+                                                                                 required>
+                            </div>
+                        </div>
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">NOTE</label> <input id="lockNote"
+                                                                              class="form-control form-control-sm"
+                                                                              maxlength="200" placeholder="Optional">
+                            </div>
+                            <div class="col-md-6 d-flex gap-2">
+                                <button type="button" id="globalLockBtn" class="btn btn-danger btn-sm">
+                                    <i class="bi bi-lock"></i> Lock Date
+                                </button>
+                                <button type="button" id="globalUnlockBtn" class="btn btn-outline-secondary btn-sm">
+                                    <i class="bi bi-unlock"></i> Unlock Date
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>PROCESS</th>
+                                    <th>MACHINE</th>
+                                    <th>DATE</th>
+                                    <th>STATUS</th>
+                                    <th>NOTE</th>
+                                    <th>LOCKED BY</th>
+                                    <th>UPDATED</th>
+                                    <th>ACTION</th>
+                                </tr>
+                                </thead>
+                                <tbody id="globalLockBody">
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted">No data loaded</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="pmp-planning" role="tabpanel" aria-labelledby="pmp-planning-tab"
+                 tabindex="0">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <strong><i class="bi bi-calendar-check"></i> PMP PLANNING</strong>
+                            <div class="d-flex gap-2 flex-wrap justify-content-end" id="pmpPlanningActions">
+                                <button type="button" class="btn btn-success btn-sm" id="newPlanBtn"><i
+                                        class="bi bi-plus-circle"></i> NEW PLAN
+                                </button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" id="deletePlanBtn" disabled>
+                                    <i class="bi bi-trash"></i> Delete Plan
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="reallocatePlanBtn">
+                                    <i class="bi bi-arrow-repeat"></i> Reallocate
+                                </button>
+                                <button type="button" class="btn btn-success btn-sm" id="confirmPlanBtn" disabled><i
+                                        class="bi bi-check-circle"></i> Confirm Plan
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2"><label class="form-label mb-1">PROCESS</label><select
+                                    id="processFilter" class="form-select form-select-sm">
+                                <option value="">ALL</option>
+                            </select></div>
+                            <div class="col-md-3">
+                                <label class="form-label mb-1">PLAN</label> <select id="planSelect"
+                                                                                    class="form-select form-select-sm"></select>
+                            </div>
+                            <div class="col-md-3"><label class="form-label mb-1" for="demandSearch">SEARCH</label><input
+                                    id="demandSearch" class="form-control form-control-sm"
+                                    placeholder="WD / STYLE / PART / SIZE / MODEL"></div>
+                            <div class="col-md-1">
+                                <label class="form-label mb-1">&nbsp;</label>
+                                <button type="button" id="planSettingsBtn"
+                                        class="btn btn-outline-secondary btn-sm w-100" disabled>
+                                    <i class="bi bi-gear"></i> Settings
+                                </button>
+                            </div>
+                            <span id="planInfo" hidden></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="newPlanModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header"><h5 class="modal-title">NEW PROCESS PLAN</h5>
+                                <button class="btn-close" type="button" data-bs-dismiss="modal"
+                                        aria-label="Close"></button>
+                            </div>
+                            <form id="createForm">
+                                <div class="modal-body">
+                                    <div class="row g-3">
+                                        <div class="col-md-5">
+                                            <label class="form-label">PROCESS</label> <select id="process"
+                                                                                              class="form-select"
+                                                                                              required>
+                                            <option value="">Select Process1</option>
+                                            <option>MAY TUI</option>
+                                            <option>MAY THEU</option>
+                                            <option>MAY DOSO</option>
+                                        </select>
+                                        </div>
+                                        <div class="col-md-7">
+                                            <label class="form-label">DAILY PLAN</label> <select id="sourcePlan"
+                                                                                                 class="form-select"
+                                                                                                 required disabled>
+                                            <option value="">Please select PROCESS first</option>
+                                        </select>
+                                        </div>
+                                        <div class="col-12"><label class="form-label">Auto Plan Name</label><input
+                                                id="generatedName" class="form-control" readonly></div>
+                                        <div class="col-md-6"><label class="form-label">Earliest Start Date
+                                            (Editable)</label><input id="startDate" type="date" class="form-control"
+                                                                     required>
+                                        </div>
+                                        <div class="col-md-6"><label class="form-label">Early Workdays</label><input
+                                                id="earlyDays" type="number" min="0" max="365" value="3"
+                                                class="form-control" required></div>
+                                        <div class="col-md-6"><label class="form-label">Changeover Hours
+                                            (H)</label><input id="changeoverHours" type="number" min="0" max="99.99"
+                                                              step="0.25" value="4" class="form-control" required></div>
+                                    </div>
+                                    <p class="small text-muted mt-3 mb-0">Creates the plan, imports demand and runs
+                                        Reallocate. Machine schedules are saved only after confirmation. A Daily Plan
+                                        and Process pair must be unique.</p>
+                                    <div id="newPlanError" class="alert alert-danger py-2 px-3 mt-3 mb-0" role="alert"
+                                         style="white-space: pre-line" hidden></div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel
+                                    </button>
+                                    <button type="submit" class="btn btn-success" id="createSubmit">Create and Import
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="planSettingsModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">PLAN SETTINGS</h5>
+                                <button class="btn-close" type="button" data-bs-dismiss="modal"
+                                        aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">Earliest Start Date (Editable)</label> <input
+                                        id="settingsStartDate" type="date" class="form-control" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Early Workdays</label> <input id="settingsEarlyDays"
+                                                                                            type="number" min="0"
+                                                                                            max="365"
+                                                                                            class="form-control"
+                                                                                            required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Changeover Hours (H)</label> <input
+                                        id="settingsChangeoverHours" type="number" min="0" max="99.99" step="0.25"
+                                        class="form-control" required>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="settingsSourceOrderDateRequired"
+                                           checked> <label class="form-check-label"
+                                                           for="settingsSourceOrderDateRequired">
+                                    按計劃順序生產 </label>
+                                </div>
+                                <div id="planSettingsError" class="alert alert-danger py-2 mb-0" role="alert"
+                                     hidden></div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" class="btn btn-primary" id="savePlanSettingsBtn">
+                                    Save Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    .pmp-demand-scroll {
+                        max-height: 68vh;
+                        overflow: auto
+                    }
+
+                    #matrixTable, #machineTable {
+                        width: max-content;
+                        min-width: 100%;
+                        font-size: 12px;
+                        white-space: nowrap
+                    }
+
+                    #machineMatrixPanel {
+                        max-height: 68vh;
+                        overflow: auto
+                    }
+
+                    #machineTable thead th {
+                        position: sticky;
+                        top: 0;
+                        background: #eef2f6;
+                        z-index: 3;
+                        vertical-align: middle
+                    }
+
+                    #machineTable .pmp-sticky-name {
+                        position: sticky;
+                        left: 0;
+                        background: #fff;
+                        z-index: 2;
+                        min-width: 95px
+                    }
+
+                    #machineTable thead .pmp-sticky-name {
+                        z-index: 4;
+                        background: #eef2f6
+                    }
+
+                    #matrixTable thead th {
+                        position: sticky;
+                        top: 0;
+                        background: #eef2f6;
+                        z-index: 3;
+                        vertical-align: middle
+                    }
+
+                    #matrixTable .pmp-sticky-name {
+                        position: sticky;
+                        left: 0;
+                        background: #fff;
+                        z-index: 2;
+                        min-width: 100px
+                    }
+
+                    #matrixTable thead .pmp-sticky-name {
+                        z-index: 4;
+                        background: #eef2f6
+                    }
+
+                    #matrixTable .pmp-day-col, #machineTable .pmp-day-col {
+                        width: 56px;
+                        min-width: 56px;
+                        max-width: 56px;
+                        padding-left: 3px;
+                        padding-right: 3px;
+                        white-space: nowrap;
+                        text-align: center
+                    }
+
+                    #matrixTable .pmp-day-off, #machineTable .pmp-day-off {
+                        background: #f8d7da !important;
+                        color: #842029
+                    }
+
+                    #matrixTable .pmp-day-normal, #machineTable .pmp-day-normal {
+                        background: #d1e7dd !important;
+                        color: #0f5132
+                    }
+
+                    #matrixTable .pmp-day-ot, #machineTable .pmp-day-ot {
+                        background: #fff3cd !important;
+                        color: #664d03
+                    }
+
+                    #matrixTable .pmp-sum-row td, #machineTable .pmp-sum-row td {
+                        background: #e9f1fa;
+                        font-weight: 700
+                    }
+
+                    #globalApsMatrixPanel {
+                        height: min(500px, 65vh);
+                        max-height: none;
+                        overflow-y: auto !important;
+                        overflow-x: auto !important;
+                    }
+
+                    /* GLOBAL MACHINE MANAGEMENT - LOCK DATE highlight */
+                    .pmp-wrap #globalLoadTable tbody tr.global-date-locked-row > td,
+                    .pmp-wrap #globalApsTable tbody tr.global-date-locked-row > td {
+                        background-color: #ffe0a3 !important;
+                        color: #664d03 !important;
+                        font-weight: 600;
+                        border-top: 1px solid #e0a52b !important;
+                        border-bottom: 1px solid #e0a52b !important;
+                    }
+                </style>
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="fw-bold"><i class="bi bi-grid-3x3-gap"></i> PROCESS DEMAND</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <div id="demandSummary" class="d-flex flex-wrap gap-3 small"></div>
+                            <button type="button" id="exportDemandExcel" class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-file-earmark-excel"></i> Excel
+                            </button>
+                        </div>
+                        <div class="pmp-demand-scroll border rounded">
+                            <table class="table table-sm table-bordered table-hover align-middle mb-0" id="matrixTable">
+                                <thead></thead>
+                                <tbody>
+                                <tr>
+                                    <td class="text-center text-muted">Select a PMP plan</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="small text-muted mt-2">Daily allocations are read-only.</div>
+                    </div>
+                </div>
+                <div class="card shadow-sm mb-3" hidden>
+                    <div class="card-header fw-bold">MACHINE APS SCHEDULE PREVIEW</div>
+                    <div class="card-body">
+                        <div class="d-flex gap-2 align-items-center mb-2">
+                            <button id="optimizeMachines" type="button" class="btn btn-outline-warning" disabled>
+                                Optimize Preview
+                            </button>
+                            <button id="exportMachineMatrix" type="button" class="btn btn-outline-success" disabled>
+                                Export Matrix Excel
+                            </button>
+                            <button id="exportMachineLoad" type="button" class="btn btn-outline-success" disabled>Export
+                                Daily Load Excel
+                            </button>
+                            <button id="confirmMachines" type="button" class="btn btn-primary d-none" disabled>Confirm
+                                and Save Schedule
+                            </button>
+                            <span id="machineSummary" class="small text-muted"></span>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4">
+                                <div class="border rounded p-2"><small>Machines</small>
+                                    <div id="machineCount" class="fs-4 fw-bold">—</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="border rounded p-2"><small>Scheduled Qty</small>
+                                    <div id="machineQty" class="fs-4 fw-bold">—</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="border rounded p-2"><small>Capacity Shortage</small>
+                                    <div id="machineShortage" class="fs-4 fw-bold">—</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Machine Schedule View">
+                                <button id="machineMatrixView" type="button" class="btn btn-primary">Daily Matrix
+                                </button>
+                                <button id="machineGanttRangeView" type="button" class="btn btn-outline-primary">
+                                    Multi-day GANTT
+                                </button>
+                            </div>
+                            <label class="small mb-0" for="machineGanttDay" id="machineGanttDayLabel">Date</label>
+                            <select id="machineGanttDay" class="form-select form-select-sm" style="width:auto"
+                                    disabled></select> <label class="small mb-0 d-none" id="machineGanttRangeLabel"
+                                                              for="machineGanttRange">Days</label><select
+                                id="machineGanttRange" class="form-select form-select-sm d-none" style="width:auto">
+                            <option value="7">7 Days</option>
+                            <option value="14" selected>14 Days</option>
+                            <option value="30">30 Days</option>
+                        </select><span class="small text-muted">GANTT shows scheduled work, not actual clock time. Drag a bar to another machine/date; click to split. Right-click a task for current merge options, or a cell for Merge All / Unmerge All.</span>
+                        </div>
+                        <div id="machineMatrixPanel" class="pmp-demand-scroll border rounded">
+                            <table class="table table-sm table-bordered table-hover align-middle mb-0"
+                                   id="machineTable">
+                                <thead class="table-light"></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div id="machineGanttPanel" class="d-none border rounded p-2 mb-2" style="overflow-x:auto">
+                            <div id="machineGanttRangeContent" class="d-none small text-muted"></div>
+                        </div>
+                        <div class="small text-muted mb-2">Daily cells show quantity. Changeover is shown separately.
+                            Date headers: green = normal, yellow = overtime, red = rest day (FactoryCalendar).
+                            <button type="button" id="machineAddMissing" class="d-none">＋ Allocate Unscheduled Qty
+                            </button>
+                            <div id="machineGaps" class="small text-danger"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="machineEditModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header"><h5 class="modal-title">Machine Schedule: Move / Split</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label">Production Task</label><select id="machineEditRow"
+                                                                                         class="form-select mb-2"></select>
+                                <label class="form-label">Target Machine</label> <select id="machineEditTarget"
+                                                                                         class="form-select mb-2"
+                                                                                         required></select> <label
+                                    class="form-label">Target Date</label><input id="machineEditDate" type="date"
+                                                                                 class="form-control mb-2"> <label
+                                    class="form-label">Move Quantity (Total demand unchanged)</label><input
+                                    id="machineEditQty" type="number" min="1" step="1" class="form-control mb-2">
+                                <div class="small text-muted">Partial moves retain the remaining source quantity. All
+                                    edits validate compatibility, calendar, changeover and due dates.
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" id="machineEditSave" class="btn btn-primary">Validate and Update
+                                    Draft
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="globalMoveModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header"><h5 class="modal-title">Global Schedule: Move / Split</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label">Schedule (<span id="globalMoveCount">0</span>)</label> <select
+                                    id="globalMoveRow" class="form-select mb-2"></select>
+                                <div class="border rounded p-2 mb-3">
+                                    <div class="row g-2 small">
+                                        <div class="col-6">
+                                            <span class="text-muted">PC</span>
+                                            <div id="globalMovePCGroup" class="fw-semibold">-</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <span class="text-muted">GROUP</span>
+                                            <div id="globalMoveActualGroup" class="fw-semibold">-</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <span class="text-muted">SOURCE DATE</span>
+                                            <div id="globalMoveSourceDate" class="fw-semibold">-</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <span class="text-muted">DUE DATE</span>
+                                            <div id="globalMoveDueDate" class="fw-semibold">-</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <label class="form-label">Target Machine</label> <select id="globalMoveTarget"
+                                                                                         class="form-select mb-2"></select>
+                                <label class="form-label">Target Date</label> <input id="globalMoveDate" type="date"
+                                                                                     class="form-control mb-2"> <label
+                                    class="form-label">Move Quantity</label> <input id="globalMoveQty" type="number"
+                                                                                    min="1" step="1"
+                                                                                    class="form-control mb-2">
+                                <div class="small text-muted">移動數量小於原數量時會拆分：原排程保留剩餘數量，移動的數量成為新排程。
+                                    會驗證設備相容、日曆、產能、全局鎖定及交期。
+                                </div>
+                                <div id="globalMoveInfo" class="alert py-2 px-3 mt-3 mb-0" role="alert" hidden></div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" id="globalMoveSave" class="btn btn-primary">Preview and Move
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="machineMissingModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header"><h5 class="modal-title">Allocate Unscheduled Demand</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label">Unscheduled Task</label><select id="machineMissingTask"
+                                                                                          class="form-select mb-2"></select>
+                                <div id="machineMissingRemain" class="small text-muted mb-2"></div>
+                                <label class="form-label">Machine</label><input id="machineMissingMachine"
+                                                                                class="form-control mb-2"
+                                                                                placeholder="Enter machine name"> <label
+                                    class="form-label">Date</label><input id="machineMissingDate" type="date"
+                                                                          class="form-control mb-2"> <label
+                                    class="form-label">Additional PCS</label><input id="machineMissingQty" type="number"
+                                                                                    min="1" step="1"
+                                                                                    class="form-control">
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" id="machineMissingSave" class="btn btn-primary">Validate
+                                    Allocation
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="machineModuleModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">AVAILABLE MODULE</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div id="machineModuleName" class="fw-semibold mb-2"></div>
+                                <div id="machineModuleList"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div> <!-- pmp-planning -->
+        </div> <!-- pmpMainTabContent -->
+        <div class="modal fade" id="globalRescheduleModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">GLOBAL RESCHEDULE PREVIEW</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="globalRescheduleSummary" class="small mb-3"></div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover align-middle">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>TYPE</th>
+                                    <th>PLAN ID</th>
+                                    <th>TASK</th>
+                                    <th>MACHINE</th>
+                                    <th>MODEL</th>
+                                    <th>DATE</th>
+                                    <th class="text-end">SEQUENCE</th>
+                                    <th class="text-end">QTY</th>
+                                    <th class="text-end">PRODUCTION H</th>
+                                    <th class="text-end">CHANGEOVER H</th>
+                                    <th>STATUS</th>
+                                </tr>
+                                </thead>
+                                <tbody id="globalRescheduleBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3">
+                            <h6>Machine Capacity Summary</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered">
+                                    <thead class="table-light">
+                                    <tr>
+                                        <th>MACHINE</th>
+                                        <th>DATE</th>
+                                        <th class="text-end">AVAILABLE H</th>
+                                        <th class="text-end">USED H</th>
+                                        <th class="text-end">REMAINING H</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody id="globalRescheduleCapacityBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-danger" id="globalRescheduleConfirmBtn" disabled>
+                            Confirm Global Reschedule
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <style>
+            .pmp-range-grid {
+                display: grid;
+                grid-template-columns:145px repeat(var(--days), minmax(115px, 1fr));
+                min-width: max-content;
+                border-top: 1px solid #dee2e6;
+                border-left: 1px solid #dee2e6
+            }
+
+            .pmp-range-head, .pmp-range-machine, .pmp-range-cell {
+                border-right: 1px solid #dee2e6;
+                border-bottom: 1px solid #dee2e6;
+                padding: 6px;
+                min-height: 60px
+            }
+
+            .pmp-range-head {
+                background: #f1f3f5;
+                font-weight: 600;
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                text-align: center;
+                min-height: 42px
+            }
+
+            .pmp-range-machine {
+                position: sticky;
+                left: 0;
+                background: #f8f9fa;
+                z-index: 1;
+                font-weight: 600
+            }
+
+            .pmp-range-cell {
+                background: #fff;
+                min-width: 115px
+            }
+
+            .pmp-range-cell.pmp-range-over {
+                background: #f8d7da
+            }
+
+            .pmp-range-cell.pmp-range-tight {
+                background: #fff3cd
+            }
+
+            .pmp-range-cell.pmp-range-off {
+                background: #e9ecef
+            }
+
+            .pmp-range-bar {
+                display: block;
+                width: 100%;
+                border: 0;
+                border-radius: 3px;
+                padding: 3px 4px;
+                margin-bottom: 3px;
+                color: #fff;
+                background: #3574c7;
+                text-align: left;
+                font-size: 11px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                cursor: pointer
+            }
+
+            .pmp-range-change {
+                height: 5px;
+                background: #e9a33b;
+                border-radius: 2px;
+                margin: 2px 0
+            }
+
+            .pmp-range-meta {
+                font-size: 10px;
+                color: #555;
+                margin-top: 4px
+            }
+
+            .pmp-range-bar[draggable="true"] {
+                cursor: grab
+            }
+
+            .pmp-range-bar.pmp-dragging {
+                opacity: .45
+            }
+
+            .pmp-range-cell.pmp-drop-target {
+                outline: 3px dashed #198754;
+                outline-offset: -4px;
+                background: #d1e7dd
+            }
+
+            .pmp-range-cell.pmp-drop-busy {
+                opacity: .65;
+                pointer-events: none
+            }
+
+            #machineDragHelp {
+                font-size: 12px
+            }
+
+            .pmp-range-head.pmp-day-normal {
+                background: #d1e7dd;
+                color: #0f5132
+            }
+
+            .pmp-range-head.pmp-day-ot {
+                background: #fff3cd;
+                color: #664d03
+            }
+
+            .pmp-range-head.pmp-day-off {
+                background: #f8d7da;
+                color: #842029
+            }
+
+            .pmp-context-menu {
+                position: fixed;
+                z-index: 9999;
+                background: #fff;
+                border: 1px solid #cbd3db;
+                border-radius: 5px;
+                min-width: 185px;
+                padding: 5px;
+                color: #212529
+            }
+
+            .pmp-context-menu[hidden] {
+                display: none
+            }
+
+            .pmp-context-title {
+                font-size: 11px;
+                color: #6c757d;
+                padding: 6px 9px;
+                border-bottom: 1px solid #eee
+            }
+
+            .pmp-context-action {
+                padding: 9px;
+                cursor: pointer;
+                font-size: 13px
+            }
+
+            .pmp-context-action:hover, .pmp-context-action:focus {
+                background: #e9f1ff
+            }
+
+            .global-gantt-table {
+                min-width: 1100px;
+                table-layout: fixed;
+                font-size: 12px;
+            }
+
+            .global-gantt-table th,
+            .global-gantt-table td {
+                vertical-align: top;
+            }
+
+            .global-gantt-table .gantt-machine {
+                position: sticky;
+                left: 0;
+                z-index: 2;
+                width: 130px;
+                min-width: 130px;
+                background: #f8f9fa;
+            }
+
+            .global-gantt-table thead .gantt-machine {
+                z-index: 4;
+            }
+
+            .global-gantt-table .gantt-day {
+                min-width: 130px;
+                width: 130px;
+            }
+
+            .global-gantt-table .gantt-cell {
+                min-width: 130px;
+                width: 130px;
+                height: auto;
+                min-height: 42px;
+                padding: 3px;
+                background: #fff;
+            }
+
+            .global-gantt-task {
+                display: block;
+                width: 100%;
+                cursor: pointer;
+                border: 0;
+                border-radius: 4px;
+                padding: 3px 4px;
+                margin-bottom: 3px;
+                color: #fff;
+                background: #3574c7;
+                text-align: left;
+                font-size: 11px;
+                line-height: 1.4;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .global-gantt-task.draggable {
+                cursor: grab;
+            }
+
+            .global-gantt-task.draggable:active {
+                cursor: grabbing;
+                opacity: 0.65;
+            }
+
+            .global-gantt-task.locked {
+                background: #3574c7;
+                color: #fff;
+                border-left: 4px solid #ffc107;
+            }
+
+            .global-gantt-meta {
+                font-size: 10px;
+                color: #555;
+                margin-top: 4px;
+                text-align: right;
+            }
+        </style>
+        <style>
+            /* PMP overall typography */
+            .pmp-wrap {
+                font-size: 13px;
+            }
+
+            .pmp-wrap .form-label {
+                font-size: 12px;
+                font-weight: 600;
+                margin-bottom: 4px;
+            }
+
+            .pmp-wrap .form-control,
+            .pmp-wrap .form-select,
+            .pmp-wrap .btn {
+                font-size: 12px;
+            }
+
+            .pmp-wrap .card-header {
+                font-size: 13px;
+            }
+
+            /* All PMP GRID tables */
+            .pmp-wrap .table {
+                font-size: 12px;
+                white-space: nowrap;
+                margin-bottom: 0;
+            }
+
+            .pmp-wrap .table th,
+            .pmp-wrap .table td {
+                vertical-align: middle !important;
+            }
+
+            /* Unified GRID row height */
+            .pmp-wrap .table tbody td {
+                height: 32px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+            }
+
+            /* GRID cell spacing */
+            .pmp-wrap .table th,
+            .pmp-wrap .table td {
+                padding: 5px 8px;
+                line-height: 1.3;
+            }
+
+            /* GANTT cells keep compact spacing */
+            .pmp-wrap .global-gantt-table .gantt-cell {
+                padding: 3px;
+            }
+
+            .pmp-wrap .global-gantt-table .gantt-machine {
+                padding: 5px 8px;
+            }
+
+            .pmp-wrap .table thead th {
+                background: #e9eef5 !important;
+                color: #333;
+                font-weight: 600;
+                border-bottom: 1px solid #cbd5e1;
+            }
+
+            .pmp-wrap .table tbody tr:hover > td {
+                background-color: #eef5ff;
+            }
+
+            .pmp-wrap .table-bordered > :not(caption) > * > * {
+                border-color: #dee2e6;
+            }
+
+            /* Unified GRID header */
+            .pmp-wrap .table thead th {
+                height: 34px;
+                padding: 6px 8px;
+                text-align: center;
+                vertical-align: middle !important;
+            }
+
+            /* Numeric columns */
+            .pmp-wrap .table td.text-end,
+            .pmp-wrap .table th.text-end {
+                text-align: right !important;
+            }
+
+            /* Table container */
+            .pmp-wrap .table-responsive {
+                border-radius: 4px;
+            }
+
+            /* Unified GRID container border */
+            .pmp-wrap .table-responsive,
+            .pmp-wrap .pmp-demand-scroll,
+            .pmp-wrap #globalApsMatrixPanel,
+            .pmp-wrap #globalApsGanttPanel {
+                border: 1px solid #dee2e6 !important;
+                border-radius: 4px;
+                overflow: auto;
+            }
+
+            /* Avoid double border */
+            .pmp-wrap .table-responsive > .table,
+            .pmp-wrap .pmp-demand-scroll > .table,
+            .pmp-wrap #globalApsMatrixPanel > .table {
+                margin-bottom: 0;
+            }
+
+            /* Main planning GRID header */
+            #matrixTable thead th,
+            #machineTable thead th,
+            #globalApsTable thead th,
+            #globalLoadTable thead th {
+                height: 36px;
+            }
+
+            /* Main planning GRID */
+            #matrixTable,
+            #machineTable {
+                font-size: 12px;
+                white-space: nowrap;
+            }
+
+            #matrixTable thead th,
+            #machineTable thead th {
+                background: #e9eef5 !important;
+            }
+
+            /* APS GRID */
+            #globalApsTable {
+                font-size: 12px;
+                white-space: nowrap;
+            }
+
+            #globalApsTable thead th {
+                background: #e9eef5 !important;
+            }
+
+            /* GANTT GRID */
+            /* GLOBAL GANTT: machine date locked cell */
+            .pmp-wrap .global-gantt-table td.gantt-cell.date-locked {
+                background-color: #fff0c2 !important;
+            }
+
+            .pmp-wrap .global-gantt-table td.gantt-cell.date-locked:hover {
+                background-color: #ffe6a3 !important;
+            }
+
+            .global-gantt-table thead th {
+                background: #e9eef5 !important;
+            }
+
+            /* GLOBAL GANTT date header colours (same as PMP machine GANTT); must beat the !important header rules above */
+            .pmp-wrap .global-gantt-table thead th.pmp-day-normal {
+                background: #d1e7dd !important;
+                color: #0f5132;
+            }
+
+            .pmp-wrap .global-gantt-table thead th.pmp-day-ot {
+                background: #fff3cd !important;
+                color: #664d03;
+            }
+
+            .pmp-wrap .global-gantt-table thead th.pmp-day-off {
+                background: #f8d7da !important;
+                color: #842029;
+            }
+
+            /* Merged bar in GLOBAL GANTT: light blue */
+            .global-gantt-task.merged {
+                background: #cfe2ff;
+                color: #0a3d8f;
+                border: 1px solid #9ec5fe;
+            }
+
+            .global-gantt-task.merged.locked {
+                background: #cfe2ff;
+                color: #0a3d8f;
+                border-left: 4px solid #ffc107;
+            }
+
+            /* PMP modals are appended to <body>, so they lose the .pmp-wrap rules: repeat the main UI look here */
+            .pmp-modal {
+                font-size: 13px;
+            }
+
+            .pmp-modal .modal-content {
+                border: 1px solid #dee2e6;
+                border-radius: 6px;
+            }
+
+            .pmp-modal .modal-header {
+                background: rgba(33, 37, 41, .03);
+                border-bottom: 1px solid #cbd5e1;
+                padding: 8px 14px;
+            }
+
+            .pmp-modal .modal-title {
+                font-size: 13px;
+                font-weight: 600;
+                color: #333;
+            }
+
+            .pmp-modal .modal-body {
+                padding: 12px 14px;
+            }
+
+            .pmp-modal .modal-footer {
+                padding: 8px 14px;
+                border-top: 1px solid #dee2e6;
+            }
+
+            .pmp-modal .form-label {
+                font-size: 12px;
+                font-weight: 600;
+                margin-bottom: 4px;
+            }
+
+            .pmp-modal .form-control, .pmp-modal .form-select, .pmp-modal .btn {
+                font-size: 12px;
+            }
+
+            .pmp-modal .table {
+                font-size: 12px;
+                white-space: nowrap;
+                margin-bottom: 0;
+            }
+
+            .pmp-modal .table thead th {
+                background: #e9eef5 !important;
+                color: #333;
+                font-weight: 600;
+                border-bottom: 1px solid #cbd5e1;
+                text-align: center;
+            }
+
+            .pmp-modal .table th, .pmp-modal .table td {
+                padding: 5px 8px;
+                line-height: 1.3;
+                vertical-align: middle;
+            }
+
+            /* GLOBAL GANTT: modules already used by the machine, listed under the machine name */
+            .global-gantt-table .global-gantt-used {
+                margin-top: 3px;
+                font-size: 10px;
+                font-weight: 400;
+                color: #0a3d8f;
+                line-height: 1.3;
+            }
+
+            .global-gantt-table .pmp-range-change {
+                height: 5px;
+                background: #e9a33b;
+                border-radius: 2px;
+                margin: 2px 0;
+            }
+
+            .global-gantt-table tbody th.gantt-machine {
+                cursor: help;
+            }
+            /* PMP PLAN SELECT status colors */
+#planSelect option.plan-confirmed {
+    background-color: #d1e7dd;
+    color: #0f5132;
+}
+
+#planSelect option.plan-draft {
+    background-color: #f1f3f5;
+    color: #6c757d;
+}
+        </style>
+    </div>
+
+
+    <script>
+        (() => {
+            const prefix = '/pkiapp/pmp/';
+            const $ = id => document.getElementById(id);
+            const planningActions = $('pmpPlanningActions');
+            ['newPlanModal', 'machineEditModal', 'machineMissingModal', 'machineModuleModal', 'globalMoveModal'].forEach(id => {
+                const modal = $(id);
+                if (modal) {
+                    modal.classList.add('pmp-modal');
+                    document.body.appendChild(modal);
+                }
+            });
+            $('pmp-global-tab').addEventListener('shown.bs.tab', () => {
+                planningActions.hidden = true;
+            });
+            $('pmp-planning-tab').addEventListener('shown.bs.tab', () => {
+                planningActions.hidden = false;
+            });
+            $('pmp-lock-tab').addEventListener('shown.bs.tab', () => {
+                planningActions.hidden = true;
+            });
+            const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+            let currentPlan = null, currentTask = null, matrix = [], machineToken = null, demandCalendar = {};
+            function csrf() {
+                return document.cookie.split('; ').find(s => s.startsWith('csrftoken='))?.split('=')[1] || '{{ csrf_token }}';
+            }
+            async function api(url, body) {
+                const opts = body === undefined ? {} : {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+                    body: JSON.stringify(body)
+                };
+                const resp = await fetch(url, opts);
+                let data;
+                try {
+                    data = await resp.json();
+                } catch {
+                    throw new Error('HTTP ' + resp.status + ': Server did not return JSON');
+                }
+                if (!resp.ok || data.ok === false) throw new Error(data.error || 'HTTP ' + resp.status);
+                return data;
+            }
+            function notice(message, error = false) {
+                $('notice').className = 'alert py-2 ' + (error ? 'alert-danger' : 'alert-info');
+                $('notice').textContent = message;
+            }
+            function initGlobalMachineDates() {
+                const d = new Date();
+                const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+                const from = today.toISOString().slice(0, 10);
+                const end = new Date(today);
+                end.setDate(end.getDate() + 30);
+                $('globalDateFrom').value = from;
+                $('globalDateTo').value = end.toISOString().slice(0, 10);
+                $('globalApsDateFrom').value = from;
+                $('globalApsDateTo').value = end.toISOString().slice(0, 10);
+                $('lockDateFrom').value = from;
+                $('lockDateTo').value = end.toISOString().slice(0, 10);
+            }
+            function globalQueryString() {
+                const p = new URLSearchParams();
+                if ($('globalProcess').value) p.set('process', $('globalProcess').value);
+                if ($('globalDateFrom').value) p.set('date_from', $('globalDateFrom').value);
+                if ($('globalDateTo').value) p.set('date_to', $('globalDateTo').value);
+                return p.toString();
+            }
+            function globalApsQueryString() {
+                const p = new URLSearchParams();
+                if ($('globalApsProcess').value) p.set('process', $('globalApsProcess').value);
+                if ($('globalApsDateFrom').value) p.set('date_from', $('globalApsDateFrom').value);
+                if ($('globalApsDateTo').value) p.set('date_to', $('globalApsDateTo').value);
+                return p.toString();
+            }
+            const hours = n => (Number(n || 0) / 60).toFixed(2);
+            async function loadGlobalMachineLoad() {
+                const data = await api(prefix + 'api/global-machine-load/?' + globalQueryString());
+                const rows = data.rows || [];
+                $('globalLoadBody').innerHTML = rows.map(r => {
+                    const pct = r.load_percent == null ? 'N/A' : Number(r.load_percent).toFixed(1) + '%';
+                    const status = r.is_locked
+                        ? '<span class="badge text-bg-secondary">LOCKED</span>'
+                        : r.overload
+                            ? '<span class="badge text-bg-danger">OVERLOAD</span>'
+                            : Number(r.load_percent || 0) >= 80
+                                ? '<span class="badge text-bg-warning">HIGH LOAD</span>'
+                                : '<span class="badge text-bg-success">OK</span>';
+                    return `<tr class="${r.is_locked ? 'global-date-locked-row' : ''}">
+            <td>${esc(r.process)}</td>
+            <td>${esc(r.machine_text)}</td>
+            <td>${esc(r.prod_date)}</td>
+            <td class="text-end">${Number(r.qty_int || 0).toLocaleString()}</td>
+            <td class="text-end">${hours(r.production_minutes)}</td>
+            <td class="text-end">${hours(r.changeover_minutes)}</td>
+            <td class="text-end">${hours(r.used_minutes)} / ${hours(r.capacity_minutes)} H</td>
+            <td class="text-end">${pct}</td>
+            <td>${status}</td>
+        </tr>`;
+                }).join('') || '<tr><td colspan="9" class="text-center text-muted">No confirmed machine schedules in this range</td></tr>';
+                if (window.jQuery && window.jQuery.fn.bootstrapTable) {
+                    const $table = window.jQuery('#globalLoadTable');
+                    if ($table.data('bootstrap.table')) {
+                        $table.bootstrapTable('destroy');
+                    }
+                    $table.bootstrapTable({sortStable: true});
+                }
+                applyGlobalGridSearch();
+            }
+            async function loadGlobalApsMatrix() {
+                const data = await api(prefix + 'api/global-daily-matrix/?' + globalQueryString());
+                globalApsMatrixRows = data.rows || [];
+                renderGlobalApsMatrix(globalApsMatrixRows);
+            }
+            function applyGlobalGridSearch() {
+                const query = ($('globalGridSearch')?.value || '').trim().toLowerCase();
+                ['globalLoadTable', 'globalApsTable'].forEach(id => {
+                    const table = $(id);
+                    if (!table) return;
+                    table.querySelectorAll('tbody tr').forEach(row => {
+                        row.style.display = !query || row.textContent.toLowerCase().includes(query) ? '' : 'none';
+                    });
+                });
+            }
+            $('globalGridSearch').addEventListener('input', applyGlobalGridSearch);
+            async function loadLockMachines() {
+                const process = $('lockProcess').value;
+                const select = $('lockMachine');
+                {#select.innerHTML = '<option value="">Select MACHINE</option>';#}
+                if (!process) return;
+                const data = await api(
+                    prefix + 'api/machine-options/?process=' + encodeURIComponent(process)
+                );
+                select.innerHTML =
+                    {#'<option value="">Select MACHINE</option>' +#}
+                    '<option value="ALL">ALL MACHINES</option>' +
+                    (data.machines || []).map(name =>
+                        `<option value="${esc(name)}">${esc(name)}</option>`
+                    ).join('');
+            }
+            async function loadGlobalMachineLocks() {
+                const process = $('lockProcess').value;
+                const machine = $('lockMachine').value;
+                const dateFrom = $('lockDateFrom').value;
+                const dateTo = $('lockDateTo').value;
+                if (!process || !machine || !dateFrom || !dateTo) {
+                    notice('Please select PROCESS, MACHINE and DATE RANGE.', true);
+                    return;
+                }
+                if (dateFrom > dateTo) {
+                    notice('DATE FROM cannot be later than DATE TO.', true);
+                    return;
+                }
+                const params = new URLSearchParams({
+                    process,
+                    machine_text: machine,
+                    date_from: dateFrom,
+                    date_to: dateTo
+                });
+                const data = await api(
+                    prefix + 'api/machine-date-locks/?' + params.toString()
+                );
+                const rows = data.rows || [];
+                $('globalLockBody').innerHTML = rows.map(r => `<tr>
+        <td>${esc(r.process)}</td>
+        <td>${esc(r.machine_text)}</td>
+        <td>${esc(r.prod_date)}</td>
+        <td>${r.is_locked
+                        ? '<span class="badge text-bg-danger">LOCKED</span>'
+                        : '<span class="badge text-bg-secondary">UNLOCKED</span>'}</td>
+        <td>${esc(r.note)}</td>
+        <td>${esc(r.locked_by)}</td>
+        <td>${esc(r.locked_at ? r.locked_at.replace('T', ' ').slice(0, 19) : '')}</td>
+        <td>
+            <button type="button" class="btn btn-sm btn-outline-primary"
+                data-lock-process="${esc(r.process)}"
+                data-lock-machine="${esc(r.machine_text)}"
+                data-lock-date="${esc(r.prod_date)}"
+                data-lock-note="${esc(r.note)}">Select</button>
+        </td>
+    </tr>`).join('') ||
+                    '<tr><td colspan="8" class="text-center text-muted">No lock records in this range</td></tr>';
+            }
+            async function refreshGlobalMachineManagement() {
+                try {
+                    await Promise.all([
+                        loadGlobalMachineLoad(),
+                        loadGlobalApsMatrix()
+                    ]);
+                } catch (e) {
+                    notice('Global machine management failed: ' + e.message, true);
+                }
+            }
+            async function setGlobalMachineLock(isLocked) {
+                const process = $('lockProcess').value.trim();
+                const machine_text = $('lockMachine').value.trim();
+                const date_from = $('lockDateFrom').value;
+                const date_to = $('lockDateTo').value;
+                const note = $('lockNote').value.trim();
+                if (!process || !machine_text || !date_from || !date_to) {
+                    notice('Please enter PROCESS, MACHINE and DATE RANGE.', true);
+                    return;
+                }
+                if (date_from > date_to) {
+                    notice('DATE FROM cannot be later than DATE TO.', true);
+                    return;
+                }
+                const action = isLocked ? 'lock' : 'unlock';
+                if (!confirm(
+                    `Confirm to ${action}: ${process} / ${machine_text} / ${date_from} ~ ${date_to}?`
+                )) return;
+                try {
+                    await api(prefix + 'api/machine-date-lock-set/', {
+                        process,
+                        machine_text,
+                        date_from,
+                        date_to,
+                        is_locked: isLocked,
+                        note
+                    });
+                    notice(
+                        `${process} / ${machine_text} / ${date_from} ~ ${date_to}: ${isLocked ? 'LOCKED' : 'UNLOCKED'}`
+                    );
+                    await loadGlobalMachineLocks();
+                    await loadGlobalApsPreview();
+                } catch (e) {
+                    notice('Lock operation failed: ' + e.message, true);
+                }
+            }
+            const updateGlobalMachineExcelButton = () => {
+                const gridActive = $('globalMachineGridTab').classList.contains('active');
+                $('exportGlobalLoadExcel').classList.toggle('d-none', !gridActive);
+                $('exportGlobalMatrixExcel').classList.toggle('d-none', gridActive);
+            };
+            $('globalMachineGridTab').addEventListener(
+                'shown.bs.tab',
+                updateGlobalMachineExcelButton
+            );
+            $('globalMachineMatrixTab').addEventListener('shown.bs.tab', () => {
+                updateGlobalMachineExcelButton();
+                // Tab 顯示後重新渲染 DAILY MATRIX
+                if (globalApsMatrixRows && globalApsMatrixRows.length) {
+                    renderGlobalApsMatrix(globalApsMatrixRows);
+                }
+            });
+            updateGlobalMachineExcelButton();
+            $('globalLoadBtn').addEventListener('click', refreshGlobalMachineManagement);
+            $('globalProcess').addEventListener('change', refreshGlobalMachineManagement);
+            $('globalDateFrom').addEventListener('change', refreshGlobalMachineManagement);
+            $('globalDateTo').addEventListener('change', refreshGlobalMachineManagement);
+            $('lockProcess').addEventListener('change', loadLockMachines);
+            $('lockSearchBtn').addEventListener('click', async () => {
+                try {
+                    await loadGlobalMachineLocks();
+                } catch (e) {
+                    notice('Search failed: ' + e.message, true);
+                }
+            });
+            $('globalLockBtn').addEventListener('click', () => setGlobalMachineLock(true));
+            $('globalUnlockBtn').addEventListener('click', () => setGlobalMachineLock(false));
+            $('globalLockBody').addEventListener('click', async e => {
+                const btn = e.target.closest('button[data-lock-process]');
+                if (!btn) return;
+                $('lockProcess').value = btn.dataset.lockProcess;
+                await loadLockMachines();
+                $('lockMachine').value = btn.dataset.lockMachine;
+                $('lockDateFrom').value = btn.dataset.lockDate;
+                $('lockDateTo').value = btn.dataset.lockDate;
+                $('lockNote').value = btn.dataset.lockNote || '';
+            });
+            initGlobalMachineDates();
+            // Remember PROCESS selections across page refreshes.
+            ['processFilter', 'globalProcess', 'globalApsProcess', 'lockProcess', 'process'].forEach(id => {
+                const select = $(id);
+                if (!select) return;
+                const saved = localStorage.getItem('pmp_process_' + id);
+                if (saved && [...select.options].some(option => option.value === saved)) select.value = saved;
+                select.addEventListener('change', () => {
+                    localStorage.setItem('pmp_process_' + id, select.value);
+                });
+            });
+// ================= GLOBAL APS DAILY MATRIX =================
+            let globalApsRows = [];
+            let globalApsMatrixRows = [];
+            let globalApsCalendar = {};
+            let globalApsCalendarDetails = {};
+            let globalApsMachineLoad = [];
+            let globalApsDateLocks = [];
+            let globalApsMachineModels = {};
+            let globalApsProcessMachines = {};
+            function globalApsModulesFor(machine) {
+                return [...(globalApsMachineModels[machine] || [])].sort();
+            }
+            function renderGlobalApsMatrix(rows) {
+                {#修改欄位的順序#}
+                const table = $('globalApsTable');
+                const columns = [
+                    ['PROCESS', 'process'],
+                    ['DATE', 'prod_date'],
+                    ['WD', 'wd'],
+                    ['STYLE', 'style'],
+                    ['GRP', 'group'],
+                    ['PC', 'pcgroup'],
+                    ['MPO', 'mpo'],
+                    ['CPO', 'cpo'],
+                    ['COL', 'col'],
+                    ['PART', 'part'],
+                    ['SIZE', 'size'],
+                    ['MODEL', 'model_text'],
+                    ['MACHINE', 'machine_text'],
+                    ['QTY', 'qty_int'],
+                    ['PROD MIN', 'production_minutes'],
+                    ['CHANGE MIN', 'changeover_minutes'],
+                    ['LOCK', 'is_locked'],
+                    ['SEQ', 'sequence'],
+                    ['PLAN', 'plan_name'],
+                ];
+                table.querySelector('thead').innerHTML =
+                    '<tr>' + columns.map(([label]) =>
+                        `<th class="text-nowrap" data-sortable="true">${label}</th>`
+                    ).join('') + '</tr>';
+                rows = [...rows].sort((a, b) =>
+                    String(a.prod_date).localeCompare(String(b.prod_date)) ||
+                    String(a.machine_text).localeCompare(String(b.machine_text)) ||
+                    String(a.model_text).localeCompare(String(b.model_text))
+                );
+                table.querySelector('tbody').innerHTML = rows.map(r => {
+                    const locked = r.is_locked || r.schedule_locked || r.date_locked;
+                    const rowClass = r.date_locked
+                        ? 'global-date-locked-row'
+                        : (locked ? 'table-warning' : '');
+                    return `<tr class="${rowClass}">
+            <td>${esc(r.process)}</td>
+            <td class="text-nowrap">${esc(r.prod_date)}</td>
+            <td class="text-nowrap">${esc(r.wd)}</td>
+            <td>${esc(r.style)}</td>
+            <td>${esc(r.group)}</td>
+            <td>${esc(r.pcgroup)}</td>
+            <td>${esc(r.mpo)}</td>
+            <td>${esc(r.cpo)}</td>
+            <td>${esc(r.col)}</td>
+            <td>${esc(r.part)}</td>
+            <td>${esc(r.size)}</td>
+            <td>${esc(r.model_text)}</td>
+            <td>${esc(r.machine_text)}</td>
+            <td class="text-end fw-bold">${Number(r.qty_int || 0).toLocaleString()}</td>
+            <td class="text-end">${Number(r.production_minutes || 0).toFixed(1)}</td>
+            <td class="text-end">${Number(r.changeover_minutes || 0).toFixed(1)}</td>
+            <td class="text-center">${locked ? '<span class="badge text-bg-warning">LOCKED</span>' : '<span class="badge text-bg-success">OPEN</span>'}</td></tr>`;
+                }).join('') || `
+            <tr>
+                <td colspan="${columns.length}" class="text-center text-muted py-4">
+                No confirmed schedules in this date range
+                </td>
+            </tr>
+            <td class="text-nowrap">${esc(r.plan_name)}</td>
+            <td class="text-end">${Number(r.sequence || 0)}</td>
+            `;
+                if (window.jQuery && window.jQuery.fn.bootstrapTable) {
+                    const $table = window.jQuery('#globalApsTable');
+                    if ($table.data('bootstrap.table')) {
+                        $table.bootstrapTable('destroy');
+                    }
+                    $table.bootstrapTable({sortStable: true});
+                }
+                applyGlobalGridSearch();
+            }
+            function globalApsDateAdd(dateText, days) {
+                const d = new Date(dateText + 'T00:00:00');
+                d.setDate(d.getDate() + days);
+                return [
+                    d.getFullYear(),
+                    String(d.getMonth() + 1).padStart(2, '0'),
+                    String(d.getDate()).padStart(2, '0')
+                ].join('-');
+            }
+// GLOBAL APS visual merge state
+            const globalApsVisualMerges = new Set();
+            const globalApsVisualUnmerges = new Set();
+            let globalApsMergeAllVisual = true;
+            let globalApsContextFocus = null;
+            function globalApsMergeKey(machine, day, group) {
+                return JSON.stringify([machine, day, group]);
+            }
+            function globalApsShouldMerge(machine, day, group) {
+                const key = globalApsMergeKey(machine, day, group);
+                return globalApsVisualMerges.has(key) ||
+                    (globalApsMergeAllVisual && !globalApsVisualUnmerges.has(key));
+            }
+            function closeGlobalApsGanttMenu() {
+                const menu = $('globalApsGanttContextMenu');
+                if (menu) menu.hidden = true;
+            }
+            function renderGlobalApsGantt() {
+                const container = $('globalApsGanttContent');
+                const rows = globalApsRows || [];
+                if (!rows.length) {
+                    container.innerHTML =
+                        '<div class="text-center text-muted py-4">No schedule data</div>';
+                    return;
+                }
+                const from = $('globalApsDateFrom').value;
+                const to = $('globalApsDateTo').value;
+                if (!from || !to || from > to) return;
+                const dates = [];
+                let current = from;
+                while (current <= to && dates.length < 366) {
+                    dates.push(current);
+                    current = globalApsDateAdd(current, 1);
+                }
+                const machines = [...new Set(rows.map(r => r.machine_text))].sort();
+                const lockedCellKeys = new Set(
+                    globalApsDateLocks.map(x => `${x.machine_text}|||${x.prod_date}`)
+                );
+                const grouped = {};
+                rows.forEach(r => {
+                    const key = `${r.machine_text}|||${r.prod_date}`;
+                    if (!grouped[key]) grouped[key] = [];
+                    grouped[key].push(r);
+                });
+                const dateHeaders = dates.map(d =>
+                    `<th class="text-center gantt-day pmp-range-head ${calendarClass(d, globalApsCalendarDetails, globalApsCalendar)}">${d.slice(5)}</th>`
+                ).join('');
+                const body = machines.map(machine => {
+                    const cells = dates.map(day => {
+                        const tasks = (grouped[`${machine}|||${day}`] || [])
+                            .slice().sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0));
+                        const groups = [];
+                        for (const r of tasks) {
+                            const groupKey = JSON.stringify([
+                                r.model_text || '',
+                                r.wd || '',
+                                r.group || '',
+                                r.part || ''
+                            ]);
+                            let g = globalApsShouldMerge(machine, day, groupKey)
+                                ? groups.find(x => x.key === groupKey)
+                                : null;
+                            if (!g) {
+                                g = {
+                                    key: groupKey,
+                                    module: r.model_text || '',
+                                    rows: [], qty: 0, prod: 0, change: 0, locked: false
+                                };
+                                groups.push(g);
+                            }
+                            g.rows.push(r);
+                            g.qty += Number(r.qty_int || 0);
+                            g.prod += Number(r.production_minutes || 0);
+                            g.change += Number(r.changeover_minutes || 0);
+                            g.locked = g.locked || r.is_locked ||
+                                r.schedule_locked || r.date_locked;
+                        }
+                        const content = groups.map(g => `
+${g.change ? `<div class="pmp-range-change" title="Changeover ${(g.change / 60).toFixed(2)}H"></div>` : ''}
+<div class="global-gantt-task ${g.rows.length > 1 ? 'merged' : ''} ${g.locked ? 'locked' : ''} ${!g.locked && g.rows.length === 1 ? 'draggable' : ''}"
+         draggable="${!g.locked && g.rows.length === 1 ? 'true' : 'false'}"
+         data-global-schedule-id="${g.rows.length === 1 ? esc(g.rows[0].schedule_id) : ''}"
+         data-global-merge-key="${esc(g.key)}"
+         title="${g.rows.length > 1 ? 'Merged ' + g.rows.length + ' rows\n' : ''}${esc(g.rows[0].wd)} / ${esc(g.rows[0].group)} / PART ${esc(g.rows[0].part)} / ${g.qty.toLocaleString()} PCS / ${(g.prod / 60).toFixed(2)}H${g.locked ? ' / LOCKED' : ''}">
+<span class="fw-bold">${esc(g.module)} · ${g.qty.toLocaleString()} PCS${g.rows.length > 1 ? ' (' + g.rows.length + ')' : ''}</span>
+    </div>
+`).join('');
+                        const loadItems = globalApsMachineLoad.filter(x =>
+                            x.machine_text === machine && x.prod_date === day
+                        );
+                        const usedMinutes = loadItems.reduce(
+                            (sum, x) => sum + Number(x.used_minutes || 0), 0
+                        );
+                        const capacityMinutes = loadItems.reduce(
+                            (sum, x) => sum + Number(x.capacity_minutes || 0), 0
+                        );
+                        const loadPercent = capacityMinutes > 0
+                            ? usedMinutes / capacityMinutes * 100
+                            : null;
+                        const loadText = loadPercent === null
+                            ? ''
+                            : `${(usedMinutes / 60).toFixed(1)} / ${(capacityMinutes / 60).toFixed(1)}H · ${loadPercent.toFixed(0)}%`;
+                        const dateLocked = lockedCellKeys.has(`${machine}|||${day}`);
+                        return `
+    <td class="gantt-cell ${dateLocked ? 'date-locked' : ''}"
+title="${esc(machine)} / ${day}${dateLocked ? ' · DATE LOCKED' : ''} · Used ${(usedMinutes / 60).toFixed(2)}H / Available ${(capacityMinutes / 60).toFixed(2)}H"
+data-global-machine="${esc(machine)}"
+        data-global-date="${day}">
+        ${content}
+        ${loadText ? `<div class="global-gantt-meta">${loadText}</div>` : ''}
+    </td>`;
+                    }).join('');
+                    return `
+            <tr>
+                <th class="gantt-machine" title="${esc(globalApsModulesFor(machine).length ? '可用 Module：\n' + globalApsModulesFor(machine).join('\n') : '目前沒有可顯示的 Module')}">${esc(machine)}${(() => {
+                        const used = [...new Set(rows.filter(r => r.machine_text === machine).map(r => r.model_text).filter(Boolean))].sort();
+                        return used.length ? `<div class="global-gantt-used">${used.map(m => `<div>${esc(m)}</div>`).join('')}</div>` : '';
+                    })()}</th>
+${cells}
+            </tr>`;
+                }).join('');
+                container.innerHTML = `
+        <div class="small text-muted mb-2">
+            ${machines.length} Machines · ${dates.length} Days ·
+            ${rows.length} Tasks
+        </div>
+        <table class="table table-bordered table-sm mb-0 global-gantt-table">
+            <thead class="table-light">
+                <tr>
+                    <th class="gantt-machine">MACHINE</th>
+                    ${dateHeaders}
+                </tr>
+            </thead>
+            <tbody>${body}</tbody>
+        </table>`;
+            }
+// GLOBAL APS GANTT context menu
+            const globalApsContextMenu = document.createElement('div');
+            globalApsContextMenu.id = 'globalApsGanttContextMenu';
+            globalApsContextMenu.hidden = true;
+            globalApsContextMenu.className = 'pmp-context-menu shadow-sm';
+            globalApsContextMenu.innerHTML = `
+    <div class="pmp-context-title"></div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0"
+         data-action="merge-current">Merge Current Task</div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0"
+         data-action="unmerge-current">Unmerge Current Task</div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0"
+         data-action="merge-all">Merge All</div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0"
+         data-action="unmerge-all">Unmerge All</div>`;
+            document.body.appendChild(globalApsContextMenu);
+            $('globalApsGanttContent').addEventListener('contextmenu', e => {
+                const cell = e.target.closest('[data-global-machine][data-global-date]');
+                if (!cell) return;
+                e.preventDefault();
+                const bar = e.target.closest('[data-global-merge-key]');
+                globalApsContextFocus = {
+                    machine: cell.dataset.globalMachine,
+                    date: cell.dataset.globalDate,
+                    group: bar?.dataset.globalMergeKey || null
+                };
+                globalApsContextMenu.querySelector('.pmp-context-title').textContent =
+                    globalApsContextFocus.machine + ' / ' +
+                    globalApsContextFocus.date +
+                    (globalApsContextFocus.group ? ' / Selected Task' : '');
+                globalApsContextMenu.querySelectorAll('[data-action$="current"]')
+                    .forEach(el => {
+                        el.style.opacity = globalApsContextFocus.group ? '1' : '.45';
+                        el.setAttribute('aria-disabled',
+                            String(!globalApsContextFocus.group));
+                    });
+                globalApsContextMenu.style.left =
+                    Math.max(0, Math.min(e.clientX, window.innerWidth - 205)) + 'px';
+                globalApsContextMenu.style.top =
+                    Math.max(0, Math.min(e.clientY, window.innerHeight - 190)) + 'px';
+                globalApsContextMenu.hidden = false;
+            });
+            function performGlobalApsGanttAction(action) {
+                if (!globalApsContextFocus) return;
+                if (action === 'merge-all') {
+                    globalApsMergeAllVisual = true;
+                    globalApsVisualMerges.clear();
+                    globalApsVisualUnmerges.clear();
+                } else if (action === 'unmerge-all') {
+                    globalApsMergeAllVisual = false;
+                    globalApsVisualMerges.clear();
+                    globalApsVisualUnmerges.clear();
+                } else {
+                    if (!globalApsContextFocus.group) return;
+                    const key = globalApsMergeKey(
+                        globalApsContextFocus.machine,
+                        globalApsContextFocus.date,
+                        globalApsContextFocus.group
+                    );
+                    if (action === 'merge-current') {
+                        globalApsVisualUnmerges.delete(key);
+                        globalApsVisualMerges.add(key);
+                    }
+                    if (action === 'unmerge-current') {
+                        globalApsVisualMerges.delete(key);
+                        globalApsVisualUnmerges.add(key);
+                    }
+                }
+                closeGlobalApsGanttMenu();
+                renderGlobalApsGantt();
+            }
+            globalApsContextMenu.addEventListener('click', e => {
+                const action = e.target.closest('[data-action]')?.dataset.action;
+                if (action) performGlobalApsGanttAction(action);
+            });
+            globalApsContextMenu.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    const action = e.target.closest('[data-action]')?.dataset.action;
+                    if (action) performGlobalApsGanttAction(action);
+                }
+            });
+            document.addEventListener('click', e => {
+                if (!globalApsContextMenu.contains(e.target)) {
+                    closeGlobalApsGanttMenu();
+                }
+            });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') closeGlobalApsGanttMenu();
+            });
+            async function loadGlobalApsPreview() {
+                const btn = $('globalApsPreviewBtn');
+                btn.disabled = true;
+                $('globalApsSummary').textContent = 'Loading...';
+                try {
+                    const data = await api(
+                        prefix + 'api/global-aps-preview/?' + globalApsQueryString()
+                    );
+                    globalApsRows = data.rows || [];
+                    globalApsCalendar = data.calendar || {};
+                    globalApsCalendarDetails = data.calendar_details || {};
+                    globalApsMachineLoad = data.machine_load || [];
+                    globalApsDateLocks = data.date_locks || [];
+                    globalApsMachineModels = data.machine_models || {};
+                    globalApsProcessMachines = data.process_machines || {};
+                    $('globalApsPlanCount').textContent = data.plan_count || 0;
+                    $('globalApsMachineCount').textContent = data.machine_count || 0;
+                    $('globalApsScheduledQty').textContent =
+                        Number(data.scheduled_qty || 0).toLocaleString();
+                    $('globalApsLockedCount').textContent = data.locked_count || 0;
+                    $('globalApsSummary').textContent =
+                        `${data.count || 0} tasks loaded`;
+                    renderGlobalApsGantt();
+                    notice('GLOBAL APS Schedule loaded: ' + globalApsRows.length + ' tasks');
+                } catch (e) {
+                    $('globalApsSummary').textContent = 'Load failed';
+                    notice('GLOBAL APS Preview failed: ' + e.message, true);
+                } finally {
+                    btn.disabled = false;
+                }
+            }
+// GLOBAL APS EVENTS
+            $('globalApsPreviewBtn').addEventListener('click', loadGlobalApsPreview);
+// GLOBAL APS DRAG & DROP
+            let globalApsDragScheduleId = null;
+            let globalApsMoveBusy = false;
+            const globalApsGantt = $('globalApsGanttContent');
+// 開始拖動 BAR
+            globalApsGantt.addEventListener('dragstart', e => {
+                const bar = e.target.closest('.global-gantt-task[draggable="true"]');
+                if (!bar) return;
+                globalApsDragScheduleId = bar.dataset.globalScheduleId;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', globalApsDragScheduleId);
+            });
+// 拖動經過目標格子
+            globalApsGantt.addEventListener('dragover', e => {
+                const cell = e.target.closest('[data-global-machine][data-global-date]');
+                if (!cell || !globalApsDragScheduleId || globalApsMoveBusy) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            });
+// 放下 BAR
+            globalApsGantt.addEventListener('drop', async e => {
+                const cell = e.target.closest('[data-global-machine][data-global-date]');
+                if (!cell || !globalApsDragScheduleId || globalApsMoveBusy) return;
+                e.preventDefault();
+                const scheduleId = globalApsDragScheduleId;
+                globalApsDragScheduleId = null;
+                const targetMachine = cell.dataset.globalMachine;
+                const targetDate = cell.dataset.globalDate;
+                const source = globalApsRows.find(
+                    r => String(r.schedule_id) === String(scheduleId)
+                );
+                if (!source) {
+                    notice('找不到原始排程資料，請重新載入。', true);
+                    return;
+                }
+                // 如果目標設備及日期沒有改變，不需要移動
+                if (
+                    source.machine_text === targetMachine &&
+                    source.prod_date === targetDate
+                ) return;
+                globalApsMoveBusy = true;
+                try {
+                    // 先呼叫 Preview API，不寫入資料庫
+                    const preview = await api(
+                        prefix + 'api/global-move-preview/',
+                        {
+                            schedule_id: scheduleId,
+                            machine_text: targetMachine,
+                            prod_date: targetDate
+                        }
+                    );
+                    const message = [
+                        '確認移動這筆排程？',
+                        '',
+                        `PROCESS：${preview.process}`,
+                        `PLAN：${source.plan_name || ''}`,
+                        `MODEL：${preview.model_text}`,
+                        `QTY：${Number(preview.qty_int).toLocaleString()} PCS`,
+                        '',
+                        `原設備：${preview.old_machine}`,
+                        `原日期：${preview.old_date}`,
+                        '',
+                        `新設備：${preview.new_machine}`,
+                        `新日期：${preview.new_date}`,
+                        '',
+                        `目標產能：${(preview.capacity_minutes / 60).toFixed(2)} H`,
+                        `已使用：${(preview.used_minutes / 60).toFixed(2)} H`,
+                        `剩餘：${(preview.remaining_minutes / 60).toFixed(2)} H`,
+                        '',
+                        '按 OK 確認移動，Cancel 則不修改資料庫。'
+                    ].join('\n');
+                    if (!confirm(message)) {
+                        notice('已取消移動，排程沒有變更。');
+                        return;
+                    }
+                    // 確認後才正式寫入資料庫
+                    await api(
+                        prefix + 'api/global-move-confirm/',
+                        {
+                            preview_token: preview.preview_token
+                        }
+                    );
+                    notice('排程移動成功，正在重新載入資料。');
+                    await Promise.all([
+                        loadGlobalApsPreview(),
+                        refreshGlobalMachineManagement()
+                    ]);
+                    notice('排程移動成功。');
+                } catch (err) {
+                    alert('排程移動失敗：\n\n' + err.message);
+                } finally {
+                    globalApsMoveBusy = false;
+                }
+            });
+            globalApsGantt.addEventListener('dragend', () => {
+                globalApsDragScheduleId = null;
+            });
+// END GLOBAL APS DRAG & DROP
+// ===== GLOBAL APS: click bar -> Move / Split dialog (merged bar lists every row) =====
+            let globalMoveRows = [], globalMovePreview = null;
+            function globalMoveMsg(text, type = 'danger') {
+                const box = $('globalMoveInfo');
+                if (!text) {
+                    box.hidden = true;
+                    box.textContent = '';
+                    return;
+                }
+                box.className = 'alert py-2 px-3 mt-3 mb-0 alert-' + type;
+                box.style.whiteSpace = 'pre-line';
+                box.textContent = text;
+                box.hidden = false;
+            }
+            function globalMoveReset() {
+                globalMovePreview = null;
+                globalMoveMsg('');
+                $('globalMoveSave').textContent = 'Preview and Move';
+                $('globalMoveSave').classList.replace('btn-success', 'btn-primary');
+            }
+            function globalMoveFillTargets() {
+                const row = globalMoveRows[Number($('globalMoveRow').value)];
+                // 顯示來源 GROUP 及日期資料（唯讀）
+                $('globalMovePCGroup').textContent = row.pcgroup || '-';
+                $('globalMoveActualGroup').textContent = row.group || '-';
+                $('globalMoveSourceDate').textContent = row.source_date || '-';
+                $('globalMoveDueDate').textContent = row.due_date || '-';
+                if (!row) return;
+                // 只列出同 PROCESS、is_active=True 且支援此 MODEL 的設備
+                const names = Object.entries(globalApsProcessMachines[row.process] || {})
+                    .filter(([, models]) => models.includes(row.model_text))
+                    .map(([name]) => name).sort();
+                $('globalMoveTarget').innerHTML = names.length
+                    ? names.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')
+                    : '<option value="">（沒有支援此 MODEL 的使用中設備）</option>';
+                if (names.includes(row.machine_text)) $('globalMoveTarget').value = row.machine_text;
+                $('globalMoveDate').value = row.prod_date;
+                $('globalMoveQty').value = row.qty_int;
+                $('globalMoveQty').max = row.qty_int;
+                globalMoveReset();
+                if (row.is_locked) globalMoveMsg('此排程已鎖定，不可移動。', 'danger');
+                $('globalMoveSave').disabled = !!row.is_locked;
+            }
+            function showGlobalMoveModal(rows) {
+                globalMoveRows = rows;
+                $('globalMoveCount').textContent = rows.length;
+                $('globalMoveRow').innerHTML = rows.map((r, i) =>
+                    `<option value="${i}">${esc(r.wd)} / PART ${esc(r.part)} / ${esc(r.size)} / ${esc(r.model_text)} / ${Number(r.qty_int).toLocaleString()} PCS${r.is_locked ? ' / LOCKED' : ''}</option>`
+                ).join('');
+                $('globalMoveRow').value = '0';
+                globalMoveFillTargets();
+                bootstrap.Modal.getOrCreateInstance($('globalMoveModal')).show();
+            }
+            $('globalMoveRow').addEventListener('change', globalMoveFillTargets);
+            globalApsGantt.addEventListener('click', e => {
+                const bar = e.target.closest('.global-gantt-task');
+                if (!bar) return;
+                const cell = bar.closest('[data-global-machine][data-global-date]');
+                if (!cell) return;
+                let rows;
+                if (bar.dataset.globalScheduleId) {
+                    rows = globalApsRows.filter(r => String(r.schedule_id) === String(bar.dataset.globalScheduleId));
+                } else {
+                    rows = globalApsRows.filter(r =>
+                        r.machine_text === cell.dataset.globalMachine && r.prod_date === cell.dataset.globalDate &&
+                        JSON.stringify([r.model_text || '', r.wd || '', r.group || '', r.part || '']) === bar.dataset.globalMergeKey)
+                        .sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0));
+                }
+                if (!rows.length) {
+                    notice('找不到排程資料，請重新載入。', true);
+                    return;
+                }
+                showGlobalMoveModal(rows);
+            });
+            ['globalMoveTarget', 'globalMoveDate', 'globalMoveQty'].forEach(id => {
+                $(id).addEventListener('input', globalMoveReset);
+                $(id).addEventListener('change', globalMoveReset);
+            });
+            $('globalMoveModal').addEventListener('hidden.bs.modal', globalMoveReset);
+// Step 1: Preview (shows validation errors / capacity inside this dialog); Step 2: Confirm Move
+            $('globalMoveSave').onclick = async () => {
+                if (globalApsMoveBusy) return;
+                const btn = $('globalMoveSave');
+                if (globalMovePreview) {
+                    globalApsMoveBusy = true;
+                    btn.disabled = true;
+                    try {
+                        const preview = globalMovePreview;
+                        await api(prefix + 'api/global-move-confirm/', {preview_token: preview.preview_token});
+                        bootstrap.Modal.getOrCreateInstance($('globalMoveModal')).hide();
+                        notice('排程已更新，正在重新載入資料。');
+                        await Promise.all([loadGlobalApsPreview(), refreshGlobalMachineManagement()]);
+                        notice(preview.is_split ? '排程拆分並移動成功。' : '排程移動成功。');
+                    } catch (err) {
+                        globalMoveMsg('排程移動失敗：' + err.message, 'danger');
+                        globalMovePreview = null;
+                        btn.textContent = 'Preview and Move';
+                        btn.classList.replace('btn-success', 'btn-primary');
+                    } finally {
+                        globalApsMoveBusy = false;
+                        btn.disabled = false;
+                    }
+                    return;
+                }
+                const row = globalMoveRows[Number($('globalMoveRow').value)];
+                const qty = Number($('globalMoveQty').value);
+                const target = $('globalMoveTarget').value.trim();
+                const day = $('globalMoveDate').value;
+                if (!row || !Number.isSafeInteger(qty) || qty < 1 || qty > row.qty_int || !target || !day) {
+                    globalMoveMsg('請輸入有效的設備、日期及移動數量（數量 1 ~ ' + (row ? row.qty_int : '') + '）。', 'danger');
+                    return;
+                }
+                if (target === row.machine_text && day === row.prod_date) {
+                    globalMoveMsg('目標設備及日期沒有改變。', 'warning');
+                    return;
+                }
+                globalApsMoveBusy = true;
+                btn.disabled = true;
+                globalMoveMsg('');
+                try {
+                    const preview = await api(prefix + 'api/global-move-preview/', {
+                        schedule_id: row.schedule_id, machine_text: target, prod_date: day, qty_int: qty
+                    });
+                    globalMovePreview = preview;
+                    globalMoveMsg([
+                        preview.is_split ? '預覽完成：將拆分並移動，尚未寫入資料庫。' : '預覽完成：將整筆移動，尚未寫入資料庫。',
+                        `MODEL：${preview.model_text}　QTY：${Number(preview.qty_int).toLocaleString()} PCS` +
+                        (preview.is_split ? `（原 ${Number(preview.source_qty_int).toLocaleString()}，剩餘 ${(preview.source_qty_int - preview.qty_int).toLocaleString()}）` : ''),
+                        `${preview.old_machine} / ${preview.old_date}  →  ${preview.new_machine} / ${preview.new_date}`,
+                        `目標產能 ${(preview.capacity_minutes / 60).toFixed(2)} H　已使用 ${(preview.used_minutes / 60).toFixed(2)} H　剩餘 ${(preview.remaining_minutes / 60).toFixed(2)} H`,
+                        '確認無誤請按「Confirm Move」。'
+                    ].join('\n'), 'info');
+                    btn.textContent = 'Confirm Move';
+                    btn.classList.replace('btn-primary', 'btn-success');
+                } catch (err) {
+                    globalMoveMsg(err.message, 'danger');
+                } finally {
+                    globalApsMoveBusy = false;
+                    btn.disabled = false;
+                }
+            };
+// ================= END GLOBAL APS DAILY MATRIX =================
+            let allPlans = [], allSources = [];
+            async function refresh() {
+                const plansResult = await Promise.allSettled([
+                    api(prefix + 'api/plans/')
+                ]);
+                const plans = plansResult[0].status === 'fulfilled'
+                    ? plansResult[0].value : {plans: []};
+                if (plansResult[0].status === 'rejected') {
+                    notice('PMP PLAN Load failed：' + plansResult[0].reason.message, true);
+                }
+                allPlans = plans.plans || [];
+                allSources = [];
+                $('sourcePlan').innerHTML =
+                    '<option value="">Select PROCESS first</option>';
+                $('sourcePlan').disabled = true;
+                const processes = [...new Set(allPlans.map(p => p.process))].sort();
+                const processOptions = processes.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+                $('processFilter').innerHTML = '<option value="">ALL</option>' + processOptions;
+                $('globalProcess').innerHTML = '<option value="">ALL</option>' + processOptions;
+                $('globalApsProcess').innerHTML = '<option value="">ALL</option>' + processOptions;
+                $('lockProcess').innerHTML = '<option value="">Select PROCESS</option>' + processOptions;
+                ['processFilter', 'globalProcess', 'globalApsProcess', 'lockProcess'].forEach(id => {
+                    const select = $(id);
+                    const saved = localStorage.getItem('pmp_process_' + id);
+                    if (saved && [...select.options].some(option => option.value === saved)) {
+                        select.value = saved;
+                    }
+                });
+                await loadLockMachines();
+                renderPlanOptions();
+                updateGeneratedName();
+                if ($('process').value) await loadSourcesForProcess();
+                notice('Loaded ' + allPlans.length + ' PMP Plans');
+            }
+            function clearSelectedPlan() {
+                currentPlan = null;
+                matrix = [];
+                demandCalendar = {};
+                machineToken = null;
+                machineBaseToken = null;
+                machineDraftRows = [];
+                machineTasks = [];
+                machineReportData = null;
+                $('planInfo').textContent = '';
+                $('deletePlanBtn').disabled = true;
+                $('planSettingsBtn').disabled = true;
+                $('confirmPlanBtn').disabled = true;
+                $('confirmMachines').disabled = true;
+                $('exportMachineMatrix').disabled = true;
+                $('exportMachineLoad').disabled = true;
+                renderDemandTable();
+                $('machineTable').querySelector('thead').innerHTML = '';
+                $('machineTable').querySelector('tbody').innerHTML = '';
+                ['machineCount', 'machineQty', 'machineShortage'].forEach(x => $(x).textContent = '—');
+                $('machineSummary').textContent = '';
+                $('machineGaps').textContent = '';
+                $('globalRescheduleBtn').disabled = true;
+            }
+            async function openPlan(id, loadPreview = true) {
+                if (!id) {
+                    clearSelectedPlan();
+                    return;
+                }
+                const data = await api(prefix + id + '/matrix/');
+                currentPlan = id;
+                globalRescheduleToken = null;
+                globalReschedulePlanId = null;
+                $('globalRescheduleBtn').disabled =
+                    data.plan.status !== 'CONFIRMED';
+                $('deletePlanBtn').disabled = data.plan.status !== 'DRAFT';
+                $('planSettingsBtn').disabled = false;
+                matrix = data.tasks;
+                demandCalendar = data.calendar_details || {};
+                machineToken = null;
+                machineBaseToken = null;
+                machineDraftRows = [];
+                machineTasks = [];
+                machineReportData = null;
+                $('exportMachineMatrix').disabled = true;
+                $('exportMachineLoad').disabled = true;
+                $('confirmMachines').disabled = true;
+                $('confirmPlanBtn').disabled = true;
+                $('planInfo').textContent = data.plan.name + ' · ' + data.plan.process + ' · ' + data.plan.status;
+                $('confirmPlanBtn').textContent = data.plan.status === 'CONFIRMED' ? 'Release Plan' : 'Confirm Plan';
+                $('confirmPlanBtn').className = data.plan.status === 'CONFIRMED' ? 'btn btn-outline-warning btn-sm' : 'btn btn-success btn-sm';
+                $('confirmPlanBtn').disabled = false;
+                renderDemandTable();
+                notice('Loaded ' + matrix.length + ' production tasks. Unallocated quantity does not imply completion.');
+                if (data.plan.status === 'CONFIRMED') {
+                    try {
+                        renderMachineMatrix(await api(prefix + id + '/machine-matrix/'));
+                    } catch (err) {
+                        notice(err.message, true);
+                    }
+                } else {
+                    $('machineTable').querySelector('thead').innerHTML = '';
+                    $('machineTable').querySelector('tbody').innerHTML = '';
+                    ['machineCount', 'machineQty', 'machineShortage'].forEach(x => $(x).textContent = '—');
+                    $('machineSummary').textContent = '';
+                    $('machineGaps').textContent = '';
+// Only preview when daily allocations already exist.
+                    if (loadPreview && matrix.some(task => (task.allocations || []).length > 0)) {
+                        await loadMachinePreview();
+                    }
+                }
+            }
+            function renderPlanOptions(preferred) {
+                {#DAILY PLAN 的PLAN SELECT ，#planSelect option.plan-confirmed #planSelect option.plan-draft#}
+                const selected = String(preferred || $('planSelect').value || currentPlan || '');
+                const plans = allPlans.filter(p => !$('processFilter').value || p.process === $('processFilter').value);
+$('planSelect').innerHTML = plans.map(p => {
+    const statusClass = p.status === 'CONFIRMED'
+        ? 'plan-confirmed'
+        : 'plan-draft';
+
+    return `<option value="${p.id}" class="${statusClass}">
+        ${esc(p.name)} · ${esc(p.status)}
+    </option>`;
+}).join('') || '<option value="">No plans</option>';
+                if (plans.some(p => String(p.id) === selected)) $('planSelect').value = selected;
+            }
+            function updateGeneratedName() {
+                const source = allSources.find(x => String(x.id) === $('sourcePlan').value);
+                $('generatedName').value = source ? `PMP-${$('process').value}-${source.label}` : '';
+                const exists = allPlans.find(p => String(p.source_plan_id) === $('sourcePlan').value && p.process === $('process').value);
+                $('createSubmit').textContent = exists ? 'Open Existing Plan' : 'Create and Import';
+                if (source?.default_start_date && !$('startDate').dataset.manual) {
+                    $('startDate').value = source.default_start_date;
+                }
+            }
+            $('sourcePlan').addEventListener('change', () => {
+                delete $('startDate').dataset.manual;
+                updateGeneratedName();
+            });
+            $('startDate').addEventListener('change', () => {
+                $('startDate').dataset.manual = '1';
+            });
+            async function loadSourcesForProcess() {
+                const process = $('process').value;
+                const select = $('sourcePlan');
+                allSources = [];
+                select.innerHTML = '<option value="">Loading DAILY PLAN...</option>';
+                select.disabled = true;
+                delete $('startDate').dataset.manual;
+                updateGeneratedName();
+                if (!process) {
+                    select.innerHTML = '<option value="">Select PROCESS first</option>';
+                    return;
+                }
+                try {
+                    const data = await api(
+                        prefix + 'api/sources/?process=' + encodeURIComponent(process)
+                    );
+                    allSources = data.sources || [];
+                    select.innerHTML = allSources.map(p =>
+                        `<option value="${p.id}">${esc(p.label)}</option>`
+                    ).join('') || '<option value="">No available DAILY PLAN</option>';
+                    select.disabled = allSources.length === 0;
+                    updateGeneratedName();
+                    if (!allSources.length) {
+                        notice('此 PROCESS 沒有可用的 DAILY PLAN', true);
+                    }
+                } catch (err) {
+                    select.innerHTML = '<option value="">Load failed</option>';
+                    select.disabled = true;
+                    notice('DAILY PLAN 載入失敗：' + err.message, true);
+                }
+            }
+            $('process').addEventListener('change', loadSourcesForProcess);
+            function newPlanMsg(text) {
+                const box = $('newPlanError');
+                box.textContent = text || '';
+                box.hidden = !text;
+            }
+            $('newPlanBtn').onclick = () => {
+                newPlanMsg('');
+                bootstrap.Modal.getOrCreateInstance($('newPlanModal')).show();
+                // DAILY PLAN list changes when plans are created / deleted: always reload it
+                if ($('process').value) loadSourcesForProcess();
+            };
+            $('processFilter').onchange = async () => {
+                renderPlanOptions();
+                await openPlan($('planSelect').value)
+            };
+            $('planSelect').onchange = async () => {
+                try {
+                    await openPlan($('planSelect').value)
+                } catch (e) {
+                    notice(e.message, true)
+                }
+            };
+            $('planSettingsBtn').onclick = () => {
+                const id = $('planSelect').value;
+                const plan = allPlans.find(p => String(p.id) === String(id));
+                if (!plan) {
+                    return;
+                }
+                $('settingsStartDate').value = plan.start_date || '';
+                $('settingsEarlyDays').value = plan.early_workdays ?? 1;
+                $('settingsChangeoverHours').value = plan.mold_change_hours ?? 4;
+                $('planSettingsError').hidden = true;
+                $('planSettingsError').textContent = '';
+                bootstrap.Modal.getOrCreateInstance($('planSettingsModal')).show();
+            };
+            $('savePlanSettingsBtn').onclick = async () => {
+                const id = $('planSelect').value;
+                const btn = $('savePlanSettingsBtn');
+                const errorBox = $('planSettingsError');
+                const payload = {
+                    start_date: $('settingsStartDate').value,
+                    early_workdays: $('settingsEarlyDays').value,
+                    mold_change_hours: $('settingsChangeoverHours').value,
+                    source_order_date_required: $('settingsSourceOrderDateRequired').checked
+                };
+                if (!payload.start_date ||
+                    payload.early_workdays === '' ||
+                    payload.mold_change_hours === '') {
+                    errorBox.textContent = '請完整輸入三項設定';
+                    errorBox.hidden = false;
+                    return;
+                }
+                btn.disabled = true;
+                try {
+                    await api(prefix + id + '/settings/', payload);
+                    const plan = allPlans.find(p => String(p.id) === String(id));
+                    if (plan) Object.assign(plan, payload);
+                    bootstrap.Modal.getInstance($('planSettingsModal')).hide();
+                    await openPlan(id, false);
+                    notice('PLAN SETTINGS 已成功儲存');
+                } catch (err) {
+                    errorBox.textContent = err.message;
+                    errorBox.hidden = false;
+                } finally {
+                    btn.disabled = false;
+                }
+            };
+            $('reallocatePlanBtn').onclick = () => {
+                runReallocate($('planSelect').value, true);
+            };
+            $('deletePlanBtn').onclick = async () => {
+                const id = $('planSelect').value;
+                const plan = allPlans.find(p => String(p.id) === String(id));
+                if (!plan) {
+                    notice('Please first select a plan to delete', true);
+                    return;
+                }
+                if (!plan) return;
+                const entered = prompt(`Permanently delete PMP plan "${plan.name}" and all related demands, daily allocations and machine schedules?\nThis cannot be undone and will release confirmed machine occupancy.\n\nEnter the full plan name to confirm:`);
+                if (entered === null) return;
+                if (entered !== plan.name) {
+                    notice('Plan name mismatch. Deletion canceled.', true);
+                    return;
+                }
+                $('settingsSourceOrderDateRequired').checked = plan.source_order_date_required !== false;
+                $('deletePlanBtn').disabled = true;
+                try {
+                    await api(prefix + id + '/delete/', {confirm_name: entered});
+                    clearSelectedPlan();
+                    await refresh();
+                    const next = $('planSelect').value;
+                    if (next) await openPlan(next);
+                    notice(`Deleted PMP plan：${plan.name}（#${id}）`);
+                } catch (e) {
+                    notice('Delete failed：' + e.message, true);
+                    $('deletePlanBtn').disabled = false;
+                }
+            };
+            async function releaseCurrentPlan() {
+                const id = $('planSelect').value;
+                const plan = allPlans.find(p => String(p.id) === String(id));
+                if (!plan || plan.status !== 'CONFIRMED') {
+                    alert('Select a confirmed plan to release.');
+                    return;
+                }
+                try {
+                    let result = await api(prefix + id + '/release/', {});
+                    while (result.needs_confirmation) {
+                        const lockedDates = result.locked_dates || [];
+                        const details = lockedDates.length
+                            ? lockedDates.map(item =>
+                                `${item.process} / ${item.machine_text} / ${item.prod_date}`
+                            ).join('\n')
+                            : '(目前已沒有全局鎖定日期)';
+                        const message =
+                            `PLAN：${plan.name}\n\n` +
+                            `以下排程位於全局鎖定的機器日期：\n\n${details}\n\n` +
+                            `若繼續，將刪除此 PLAN 的全部機器排程，` +
+                            `包括個別鎖定的排程列，並將 PLAN 改回 DRAFT。\n\n` +
+                            `是否確認釋放？`;
+                        if (!confirm(message)) {
+                            notice('Release canceled. No changes were made.');
+                            return;
+                        }
+                        result = await api(prefix + id + '/release/', {
+                            confirm: true,
+                            confirmed_locked_dates: lockedDates
+                        });
+                    }
+                    await refresh();
+                    await openPlan(id, false);
+                    notice('Plan released to DRAFT. Machine schedule preview is available.');
+                } catch (e) {
+                    alert('Release failed: ' + e.message);
+                    $('confirmPlanBtn').disabled = false;
+                }
+            }
+            $('createForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                newPlanMsg('');
+                try {
+                    const exists = allPlans.find(p => String(p.source_plan_id) === $('sourcePlan').value && p.process === $('process').value);
+                    let id, importIssues = [];
+                    if (exists) {
+                        id = exists.id;
+                    } else {
+                        const result = await api(prefix + 'create/', {
+                            process: $('process').value,
+                            source_plan_id: Number($('sourcePlan').value),
+                            start_date: $('startDate').value,
+                            early_workdays: Number($('earlyDays').value),
+                            mold_change_hours: Number($('changeoverHours').value)
+                        });
+                        id = result.plan_id;
+                        try {
+                            const imp = await api(prefix + id + '/import/', {});
+                            importIssues = imp.matching_issues || [];
+                        } catch (err) {
+                            // Import failed (e.g. no ACTIVE machine supports a MODEL): roll back, do not keep the new plan.
+                            let rollback = '新建立的 PLAN 已回滾（未新增）。';
+                            try {
+                                await api(prefix + id + '/delete/', {confirm_name: result.name});
+                            } catch (delErr) {
+                                rollback = `自動回滾失敗：${delErr.message}。請手動刪除 PLAN #${id}。`;
+                            }
+                            await refresh();
+                            newPlanMsg(`匯入失敗：${err.message}\n${rollback}`);
+                            return;
+                        }
+                    }
+                    bootstrap.Modal.getOrCreateInstance($('newPlanModal')).hide();
+                    await refresh();
+                    $('processFilter').value = '';
+                    renderPlanOptions(id);
+                    await openPlan(id);
+                    if (exists) {
+                        notice('Existing plan loaded');
+                    } else {
+                        // New plan: automatically run the same Reallocate workflow, without a second confirmation.
+                        // 先不要排入機器
+                        {#await runReallocate(id, false, importIssues);#}
+                    }
+                } catch (err) {
+                    newPlanMsg(err.message);
+                    notice(err.message, true);
+                }
+            });
+            async function runReallocate(planId, askConfirmation = true, importIssues = []) {
+                const issueText = importIssues.length
+                    ? ` Import issues (${importIssues.length}): ` + importIssues.slice(0, 3).join('; ') + (importIssues.length > 3 ? ' …' : '')
+                    : '';
+                const id = String(planId || $('planSelect').value);
+                if (!id) {
+                    notice('Please first select a plan', true);
+                    return;
+                }
+                const plan = allPlans.find(p => String(p.id) === id);
+                if (plan?.status !== 'DRAFT') {
+                    notice('Only DRAFT plans can be reallocated', true);
+                    return;
+                }
+                if (askConfirmation && !confirm('Reallocate will rebuild unlocked daily quantities, retain manual allocations and preview the machine schedule. Only confirmation saves the schedule. Continue?')) return;
+                try {
+                    const r = await api(prefix + id + '/auto-allocate/', {});
+                    await openPlan(id);
+                    if (!Number(r.allocated_qty)) {
+                        // Nothing could be placed: machine-preview would only fail with a misleading message.
+                        const reasons = [...new Set((r.unfilled || []).map(g => g.reason).filter(Boolean))];
+                        machineBaseToken = null;
+                        machineToken = null;
+                        $('confirmMachines').disabled = true;
+                        $('confirmPlanBtn').disabled = true;
+                        notice(`Reallocate: 0 / ${r.total_qty} scheduled, nothing could be placed on any machine. ` +
+                            (reasons.length ? 'Reason: ' + reasons.join(' | ') + '. ' : '') +
+                            'Check PLAN start date vs DAILY PLAN due dates, FactoryCalendar working days, and the machines / models of this PROCESS in mc_list.' + issueText, true);
+                        return;
+                    }
+                    const preview = await api(prefix + id + '/machine-preview/');
+                    machineBaseToken = preview.preview_token;
+                    machineDraftRows = preview.rows.map(x => ({...x}));
+                    machineTasks = preview.tasks || [];
+                    $('optimizeMachines').disabled = false;
+                    renderMachineMatrix(preview);
+                    const valid = !preview.gaps?.length && !preview.due_shortages?.length && preview.rows.length > 0 && r.remaining_qty === 0;
+                    machineToken = valid ? preview.preview_token : null;
+                    $('confirmMachines').disabled = !valid;
+                    $('confirmPlanBtn').disabled = !valid;
+                    notice(`Daily allocated ${r.allocated_qty}/${r.total_qty} ; Unallocated ${r.remaining_qty} ; Machine schedule ${preview.rows.length}  records ; Capacity shortage ${preview.gaps?.length || 0} ; Due shortages ${preview.due_shortages?.length || 0}. ${valid ? 'Plan can be confirmed.' : 'Resolve shortages before confirmation.'}${issueText}`, !valid || !!issueText);
+                } catch (e) {
+                    notice('Reallocate failed：' + e.message, true)
+                } finally {
+                }
+            }
+            $('confirmPlanBtn').onclick = async () => {
+                const p = allPlans.find(x => String(x.id) === String(currentPlan));
+                if (p?.status === 'CONFIRMED') {
+                    return releaseCurrentPlan();
+                }
+                if (!currentPlan) return;
+                if (!confirm(
+                    'Confirm this PMP Plan?\n\n' +
+                    'This will confirm the production demand only.\n' +
+                    'Machine scheduling will be handled by Global Preview.'
+                )) return;
+                const button = $('confirmPlanBtn');
+                button.disabled = true;
+                try {
+                    const r = await api(
+                        prefix + currentPlan + '/confirm/',
+                        {}
+                    );
+                    const id = currentPlan;
+                    await refresh();
+                    await openPlan(id, false);
+                    notice(r.message || 'PLAN confirmed successfully.');
+                } catch (e) {
+                    notice('Confirm Plan failed: ' + e.message, true);
+                    button.disabled = false;
+                }
+            };
+            // Visual-only same-day merges, keyed by the focused machine and date.
+            const visualMerges = new Set();
+            const visualUnmerges = new Set();
+            let mergeAllVisual = true;
+            let contextFocus = null;
+            function mergeKey(machine, day, group) {
+                return JSON.stringify([machine, day, group]);
+            }
+            function shouldMerge(machine, day, group) {
+                const key = mergeKey(machine, day, group);
+                return visualMerges.has(key) || (mergeAllVisual && !visualUnmerges.has(key));
+            }
+            function closeGanttMenu() {
+                const menu = $('ganttContextMenu');
+                if (menu) menu.hidden = true;
+            }
+            let ganttActive = false;
+            let machineViewMode = "matrix";
+            function renderMachineGanttRange(data) {
+                const rows = data?.rows || [];
+                const daysAll = [...new Set(rows.map(r => r.prod_date))].sort();
+                const select = $('machineGanttDay');
+                const previous = select.value;
+                select.innerHTML = daysAll.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+                if (daysAll.includes(previous)) select.value = previous;
+                select.disabled = !daysAll.length;
+                const first = select.value;
+                if (!first) {
+                    $('machineGanttRangeContent').textContent = 'No machine schedule';
+                    return;
+                }
+                const count = Number($('machineGanttRange').value) || 14;
+                const start = new Date(first + 'T12:00:00');
+                const days = Array.from({length: count}, (_, i) => {
+                    const x = new Date(start);
+                    x.setDate(x.getDate() + i);
+                    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+                });
+                const machines = [...new Set(rows.map(r => r.machine_text))].sort();
+                const indexed = new Map();
+                for (const r of rows) {
+                    const key = r.machine_text + '|' + r.prod_date;
+                    if (!indexed.has(key)) indexed.set(key, []);
+                    indexed.get(key).push(r);
+                }
+                const capByDay = data.calendar || {};
+                const taskLookup = new Map((data.tasks || machineTasks || []).map(t => [Number(t.task_id), t]));
+                let overload = 0, tight = 0;
+                let html = `<div class="small mb-2">Legend：<span class="text-primary">■</span> Production　<span style="color:#e9a33b">■</span> Changeover　<span class="text-danger">■</span> Overload　<span class="text-warning">■</span> Load ≥ 80%</div>`;
+                html += `<div class="pmp-range-grid" style="--days:${days.length}"><div class="pmp-range-head">Machine / Date</div>`;
+                for (const d of days) {
+                    const dt = new Date(d + 'T12:00:00');
+                    const cls = calendarClass(d, data.calendar_details, data.calendar);
+                    html += `<div class="pmp-range-head ${cls}" title="${d}">${d.slice(5)}</div>`;
+                }
+                const moduleMap = new Map();
+                for (const t of (data.tasks || machineTasks || [])) {
+                    if (!t.model_text) continue;
+                    for (const machine of (t.compatible_machines || [])) {
+                        if (!moduleMap.has(machine)) moduleMap.set(machine, new Set());
+                        moduleMap.get(machine).add(t.model_text);
+                    }
+                }
+                for (const machine of machines) {
+                    const modules = [...(moduleMap.get(machine) || [])].sort();
+                    const tooltip = modules.length
+                        ? `可用 Module：${modules.join(', ')}`
+                        : '目前計劃沒有可顯示的 Module';
+                    html += `<div class="pmp-range-machine" data-machine="${esc(machine)}" data-modules="${esc(JSON.stringify(modules))}">${esc(machine)}</div>`;
+                    for (const day of days) {
+                        const items = (indexed.get(machine + '|' + day) || []).slice().sort((a, b) => a.sequence - b.sequence);
+                        const used = items.reduce((sum, r) => sum + Number(r.production_minutes || 0) + Number(r.changeover_minutes || 0), 0);
+                        const cap = Number(capByDay[day] ?? 0);
+                        const pct = cap ? used / cap * 100 : (used ? Infinity : 0);
+                        const over = used > cap, warning = !over && pct >= 80;
+                        if (over) overload++; else if (warning) tight++;
+                        html += `<div data-drop-machine="${esc(machine)}" data-drop-date="${day}" class="pmp-range-cell ${over ? 'pmp-range-over' : warning ? 'pmp-range-tight' : cap === 0 ? 'pmp-range-off' : ''}" title="${esc(machine)} / ${day} · Used ${(used / 60).toFixed(2)}H / Available ${(cap / 60).toFixed(2)}H">`;
+                        // Merge only the focused machine/date in the visual layer. Original rows remain intact.
+                        const groups = [];
+                        for (const r of items) {
+                            const task = taskLookup.get(Number(r.task_id)) || {};
+                            const model = r.model_text || '', wd = r.wd || task.wd || '',
+                                group = r.group || task.group || '', part = r.part || task.part || '';
+                            const key = JSON.stringify([model, wd, group, part]);
+                            let g = shouldMerge(machine, day, key) ? groups.find(x => x.key === key) : null;
+                            if (!g) {
+                                g = {key, model, wd, group, part, rows: [], qty: 0, prod: 0, change: 0};
+                                groups.push(g);
+                            }
+                            g.rows.push(r);
+                            g.qty += Number(r.qty_int || 0);
+                            g.prod += Number(r.production_minutes || 0);
+                            g.change += Number(r.changeover_minutes || 0);
+                        }
+                        for (const g of groups) {
+                            if (g.change) html += `<div class="pmp-range-change" title="Changeover ${(g.change / 60).toFixed(2)}H"></div>`;
+                            if (g.prod) {
+                                const many = g.rows.length > 1;
+                                const r = g.rows[0];
+                                const label = `${g.model} · ${g.qty.toLocaleString()}${many ? ' (' + g.rows.length + ')' : ''}`;
+                                html += `<button type="button" class="pmp-range-bar" draggable="${machineBaseToken && !many ? 'true' : 'false'}" data-machine="${esc(machine)}" data-task="${Number(r.task_id)}" data-date="${day}" data-merged="${many ? '1' : '0'}" data-merge-key="${esc(g.key)}" title="${esc(g.wd)} / ${esc(g.group)} / PART ${esc(g.part)} / ${g.qty.toLocaleString()} PCS / ${(g.prod / 60).toFixed(2)}H">${esc(label)}</button>`;
+                            }
+                        }
+                        html += `<div class="pmp-range-meta">${(used / 60).toFixed(1)} / ${(cap / 60).toFixed(1)}H · ${Number.isFinite(pct) ? pct.toFixed(0) + '%' : 'Overload'}</div></div>`;
+                    }
+                }
+                html += '</div>';
+                const shortages = (data.due_shortages || []);
+                const gaps = (data.gaps || []);
+                html = `<div class="mb-2"><strong>Load Risk：</strong>Overloaded Machine-Days ${overload}、High-Load Machine-Days ${tight}；<strong>Due Shortages：</strong>${shortages.length}  records；<strong>Unscheduled Demand：</strong>${gaps.reduce((sum, g) => sum + Number(g.qty || 0), 0).toLocaleString()} PCS</div>` + html;
+                $('machineGanttRangeContent').innerHTML = html;
+            }
+            function setMachineView(mode) {
+                machineViewMode = mode;
+                ganttActive = false;
+                $('machineMatrixPanel').classList.toggle('d-none', mode !== 'matrix');
+                $('machineGanttPanel').classList.toggle('d-none', mode === 'matrix');
+                $('machineGanttRangeContent').classList.toggle('d-none', mode !== 'range');
+                $('machineGanttRange').classList.toggle('d-none', mode !== 'range');
+                $('machineGanttRangeLabel').classList.toggle('d-none', mode !== 'range');
+                $('machineGanttDayLabel').textContent = mode === 'range' ? 'Start Date' : 'Date';
+                for (const [id, m] of [['machineMatrixView', 'matrix'], ['machineGanttRangeView', 'range']])
+                    $(id).className = 'btn ' + (mode === m ? 'btn-primary' : 'btn-outline-primary');
+                if (mode === 'range') renderMachineGanttRange(machineReportData);
+            }
+            $('machineMatrixView').onclick = () => setMachineView('matrix');
+            $('machineGanttRangeView').onclick = () => setMachineView('range');
+            $('machineGanttDay').onchange = () => {
+                if (machineViewMode === 'range') renderMachineGanttRange(machineReportData);
+            };
+            $('machineGanttRange').onchange = () => renderMachineGanttRange(machineReportData);
+            for (const id of ['machineGanttRangeContent']) $(id).addEventListener('click', e => {
+                const btn = e.target.closest('button[data-machine][data-task][data-date]');
+                if (btn && !(id === 'machineGanttRangeContent' && (dragSubmitting || Date.now() < suppressRangeClickUntil))) showMachineEditor(btn.dataset.machine, btn.dataset.merged === '1' ? null : btn.dataset.task, btn.dataset.date, btn.dataset.merged === '1' ? btn.dataset.mergeKey : null);
+            });
+            $('machineGanttRangeContent').addEventListener('mouseenter', e => {
+                const el = e.target.closest('.pmp-range-machine[data-modules]');
+                if (!el) return;
+                const machine = el.dataset.machine;
+                let modules = [];
+                try {
+                    modules = JSON.parse(el.dataset.modules || '[]');
+                } catch (err) {
+                    modules = [];
+                }
+                $('machineModuleName').textContent = `Machine：${machine}`;
+                $('machineModuleList').innerHTML = modules.length
+                    ? modules.map(m => `<span class="badge bg-primary me-1 mb-1">${esc(m)}</span>`).join('')
+                    : '<span class="text-muted">目前計劃沒有可顯示的 Module</span>';
+                bootstrap.Modal.getOrCreateInstance($('machineModuleModal')).show();
+            }, true);
+            // Presentation-only merge state. The underlying machineDraftRows are never modified.
+            const contextMenu = document.createElement('div');
+            contextMenu.id = 'ganttContextMenu';
+            contextMenu.hidden = true;
+            contextMenu.className = 'pmp-context-menu shadow-sm';
+            contextMenu.innerHTML = `<div class="pmp-context-title"></div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0" data-action="merge-current">Merge Current Task</div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0" data-action="unmerge-current">Unmerge Current Task</div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0" data-action="merge-all">Merge All</div>
+    <div class="pmp-context-action" role="menuitem" tabindex="0" data-action="unmerge-all">Unmerge All</div>`;
+            document.body.appendChild(contextMenu);
+            $('machineGanttRangeContent').addEventListener('contextmenu', e => {
+                const cell = e.target.closest('[data-drop-machine][data-drop-date]');
+                if (!cell) return;
+                e.preventDefault();
+                const bar = e.target.closest('[data-merge-key]');
+                contextFocus = {
+                    machine: cell.dataset.dropMachine,
+                    date: cell.dataset.dropDate,
+                    group: bar?.dataset.mergeKey || null
+                };
+                contextMenu.querySelector('.pmp-context-title').textContent = contextFocus.machine + ' / ' + contextFocus.date + (contextFocus.group ? ' / Selected Task' : '');
+                contextMenu.querySelectorAll('[data-action$="current"]').forEach(el => {
+                    el.style.opacity = contextFocus.group ? '1' : '.45';
+                    el.setAttribute('aria-disabled', String(!contextFocus.group));
+                });
+                contextMenu.style.left = Math.max(0, Math.min(e.clientX, window.innerWidth - 205)) + 'px';
+                contextMenu.style.top = Math.max(0, Math.min(e.clientY, window.innerHeight - 190)) + 'px';
+                contextMenu.hidden = false;
+            });
+            function performGanttAction(action) {
+                if (!contextFocus || !machineReportData) return;
+                if (action === 'merge-all') {
+                    mergeAllVisual = true;
+                    visualMerges.clear();
+                    visualUnmerges.clear();
+                } else if (action === 'unmerge-all') {
+                    mergeAllVisual = false;
+                    visualMerges.clear();
+                    visualUnmerges.clear();
+                } else {
+                    if (!contextFocus.group) return;
+                    const key = mergeKey(contextFocus.machine, contextFocus.date, contextFocus.group);
+                    if (action === 'merge-current') {
+                        visualUnmerges.delete(key);
+                        visualMerges.add(key);
+                    }
+                    if (action === 'unmerge-current') {
+                        visualMerges.delete(key);
+                        visualUnmerges.add(key);
+                    }
+                }
+                closeGanttMenu();
+                renderMachineGanttRange(machineReportData);
+            }
+            contextMenu.addEventListener('click', e => {
+                const action = e.target.closest('[data-action]')?.dataset.action;
+                if (action) performGanttAction(action);
+            });
+            contextMenu.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    const action = e.target.closest('[data-action]')?.dataset.action;
+                    if (action) performGanttAction(action);
+                }
+            });
+            document.addEventListener('click', e => {
+                if (!contextMenu.contains(e.target)) closeGanttMenu();
+            });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') closeGanttMenu();
+            });
+            // Step 11: HTML5 drag/drop. Only update draft after server-side validation.
+            const rangePanel = $('machineGanttRangeContent');
+            let draggingRange = null, dragSubmitting = false, suppressRangeClickUntil = 0;
+            rangePanel.addEventListener('dragstart', e => {
+                const bar = e.target.closest('.pmp-range-bar');
+                if (!bar || bar.dataset.merged === '1' || !machineBaseToken || dragSubmitting) {
+                    e.preventDefault();
+                    return;
+                }
+                draggingRange = {machine: bar.dataset.machine, task: Number(bar.dataset.task), date: bar.dataset.date};
+                bar.classList.add('pmp-dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', JSON.stringify(draggingRange));
+            });
+            rangePanel.addEventListener('dragover', e => {
+                const cell = e.target.closest('[data-drop-machine][data-drop-date]');
+                if (!cell || !draggingRange || dragSubmitting) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                rangePanel.querySelectorAll('.pmp-drop-target').forEach(x => {
+                    if (x !== cell) x.classList.remove('pmp-drop-target');
+                });
+                cell.classList.add('pmp-drop-target');
+            });
+            rangePanel.addEventListener('dragleave', e => {
+                const cell = e.target.closest('[data-drop-machine][data-drop-date]');
+                if (cell && !cell.contains(e.relatedTarget)) cell.classList.remove('pmp-drop-target');
+            });
+            rangePanel.addEventListener('dragend', () => {
+                rangePanel.querySelectorAll('.pmp-drop-target,.pmp-dragging').forEach(x => x.classList.remove('pmp-drop-target', 'pmp-dragging'));
+                draggingRange = null;
+            });
+            rangePanel.addEventListener('drop', async e => {
+                const cell = e.target.closest('[data-drop-machine][data-drop-date]');
+                if (!cell || !draggingRange || dragSubmitting) return;
+                e.preventDefault();
+                const src = {...draggingRange}, target = cell.dataset.dropMachine, day = cell.dataset.dropDate;
+                draggingRange = null;
+                rangePanel.querySelectorAll('.pmp-drop-target,.pmp-dragging').forEach(x => x.classList.remove('pmp-drop-target', 'pmp-dragging'));
+                if (src.machine === target && src.date === day) return;
+                const indices = machineDraftRows.map((r, i) => ({...r, _index: i})).filter(r =>
+                    r.machine_text === src.machine && Number(r.task_id) === src.task && r.prod_date === src.date);
+                if (!indices.length) {
+                    alert('Drag not applied: Source task changed. Refresh the preview.');
+                    return;
+                }
+                // Multiple rows in one cell: open editor to let user select exact row.
+                if (indices.length !== 1) {
+                    showMachineEditor(src.machine, src.task, src.date);
+                    $('machineEditTarget').value = target;
+                    $('machineEditDate').value = day;
+                    notice('Multiple rows in this cell. Select the exact row to move.');
+                    return;
+                }
+                const original = indices[0];
+                dragSubmitting = true;
+                cell.classList.add('pmp-drop-busy');
+                try {
+                    const candidate = machineDraftRows.map(r => ({...r}));
+                    candidate[original._index] = {...candidate[original._index], machine_text: target, prod_date: day};
+                    const result = await api(prefix + currentPlan + '/machine-edit-preview/', {
+                        base_token: machineBaseToken, rows: candidate
+                    });
+                    machineDraftRows = result.rows.map(r => ({...r}));
+                    machineToken = result.preview_token;
+                    machineTasks = result.tasks || machineTasks;
+                    $('confirmMachines').disabled = !!(result.gaps?.length || result.due_shortages?.length);
+                    $('confirmPlanBtn').disabled = $('confirmMachines').disabled;
+                    renderMachineMatrix(result);
+                    suppressRangeClickUntil = Date.now() + 500;
+                    notice('Drag validated and draft updated. Not saved to database.');
+                } catch (err) {
+                    alert('Drag not applied: ' + err.message);
+                } finally {
+                    dragSubmitting = false;
+                    cell.classList.remove('pmp-drop-busy');
+                }
+            });
+            function calendarClass(day, details, minutes) {
+                const entry = details?.[day];
+                if (entry?.status === 'off') return 'pmp-day-off';
+                if (entry?.status === 'ot') return 'pmp-day-ot';
+                if (entry?.status === 'normal') return 'pmp-day-normal';
+                // Missing calendar record is always OFF. A minute-only response has no OT distinction.
+                return Number(minutes?.[day] || 0) > 0 ? 'pmp-day-normal' : 'pmp-day-off';
+            }
+            function calendarDates(raw) {
+                const sorted = [...new Set(raw.filter(Boolean))].sort();
+                if (!sorted.length) return [];
+                const out = [];
+                const start = new Date(sorted[0] + 'T00:00:00');
+                const end = new Date(sorted[sorted.length - 1] + 'T00:00:00');
+                for (let d = new Date(start); d <= end && out.length < 400; d.setDate(d.getDate() + 1)) {
+                    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                    out.push(local);
+                }
+                return out;
+            }
+            function renderMachineMatrix(data) {
+                machineReportData = data;
+                if (machineViewMode === 'range') renderMachineGanttRange(data);
+                $('exportMachineMatrix').disabled = !(data.rows || []).length;
+                $('exportMachineLoad').disabled = !(data.rows || []).length;
+                const rows = (data.rows || []).slice().sort((a, b) => a.machine_text.localeCompare(b.machine_text) || a.prod_date.localeCompare(b.prod_date) || a.sequence - b.sequence);
+                const dates = calendarDates(rows.map(x => x.prod_date));
+                // Same machine + mould + WD + GROUP: one row; COL/SIZE/PART are distinct comma lists.
+                const groups = new Map();
+                for (const r of rows) {
+                    const key = JSON.stringify([r.machine_text, r.model_text, r.wd, r.group || '']);
+                    if (!groups.has(key)) groups.set(key, {
+                        machine: r.machine_text, model: r.model_text, wd: r.wd, group: r.group || '',
+                        cols: new Set(), sizes: new Set(), parts: new Set(), days: new Map(), hours: 0, qty: 0
+                    });
+                    const g = groups.get(key);
+                    if (r.col) g.cols.add(r.col);
+                    if (r.size) g.sizes.add(r.size);
+                    if (r.part !== undefined && r.part !== null) g.parts.add(String(r.part));
+                    const d = g.days.get(r.prod_date) || {qty: 0, minutes: 0, rows: []};
+                    d.qty += Number(r.qty_int) || 0;
+                    d.minutes += Number(r.production_minutes) || 0;
+                    d.rows.push(r);
+                    g.days.set(r.prod_date, d);
+                    g.qty += Number(r.qty_int) || 0;
+                    g.hours += Number(r.production_minutes) || 0;
+                }
+                const machineDays = new Map();
+                for (const r of rows) {
+                    const key = r.machine_text + '|' + r.prod_date;
+                    const x = machineDays.get(key) || {change: 0, prod: 0};
+                    x.change += r.changeover_minutes;
+                    x.prod += r.production_minutes;
+                    machineDays.set(key, x);
+                }
+                const machines = [...new Set(rows.map(r => r.machine_text))].sort();
+                const fmt = n => Number(n).toLocaleString();
+                const hrs = m => (m / 60).toFixed(2);
+                const thead = $('machineTable').querySelector('thead');
+                thead.innerHTML = '<tr>' + ['Machine', 'Mold', 'WD', 'GROUP', 'Color', 'SIZE', 'PART', 'Qty Total', 'Hours Total', ...dates].map((x, i) => `<th class="text-nowrap ${i === 0 ? 'pmp-sticky-name' : ''} ${i >= 9 ? 'pmp-day-col ' + calendarClass(x, data.calendar_details, data.calendar) : ''}" ${i >= 9 ? `title="${esc(x)}"` : ''}>${esc(i >= 9 ? x.slice(5) : x)}</th>`).join('') + '</tr>';
+                let body = '';
+                for (const machine of machines) {
+                    const machineGroups = [...groups.values()].filter(g => g.machine === machine);
+                    for (const g of machineGroups) {
+                        const fields = [g.machine, g.model, g.wd, g.group, [...g.cols].join(','), [...g.sizes].join(','), [...g.parts].join(','), fmt(g.qty), hrs(g.hours)];
+                        body += '<tr>' + fields.map((x, i) => `<td class="text-nowrap ${i === 0 ? 'pmp-sticky-name' : ''} ${i === 7 || i === 8 ? 'text-end' : ''}">${esc(x)}</td>`).join('');
+                        for (const d of dates) {
+                            const cell = g.days.get(d);
+                            body += `<td class="pmp-day-col text-end">${cell ? fmt(cell.qty) : ''}</td>`;
+                        }
+                        body += '</tr>';
+                    }
+                    const changeTotal = dates.reduce((sum, d) => sum + (machineDays.get(machine + '|' + d)?.change || 0), 0);
+                    if (changeTotal) {
+                        body += `<tr class="table-warning"><td class="pmp-sticky-name"><strong>${esc(machine)}</strong></td><td>Changeover</td><td colspan="6"></td><td>${hrs(changeTotal)}</td>`;
+                        for (const d of dates) {
+                            const c = machineDays.get(machine + '|' + d)?.change || 0;
+                            body += `<td>${c ? hrs(c) : ''}</td>`;
+                        }
+                        body += '</tr>';
+                    }
+                }
+                $('machineTable').querySelector('tbody').innerHTML = body || '<tr><td colspan="9" class="text-center text-muted">No machine schedule</td></tr>';
+                $('machineCount').textContent = fmt(machines.length);
+                $('machineQty').textContent = fmt(data.scheduled_qty || 0);
+                $('machineShortage').textContent = fmt((data.gaps || []).reduce((s, g) => s + (g.qty || 0), 0));
+                $('machineSummary').textContent = `Schedule ${fmt(data.scheduled_qty || 0)} / Demand ${fmt(data.demand_qty || 0)}`;
+                $('machineGaps').textContent = [...(data.gaps || []).map(g => `${g.date}: ${g.reason} (${g.qty || 0})`), ...(data.due_shortages || []).map(g => `TASK ${g.task_id} due ${g.due_date} shortage ${g.qty}`)].join('；');
+            }
+            function exportExcel(name, head, body, sheetName = 'Daily Load') {
+                if (typeof XLSX === 'undefined') {
+                    alert('Excel export library is unavailable. Please check the network or host SheetJS locally.');
+                    return;
+                }
+                const numericBody = body.map(row => row.map(value => {
+                    if (typeof value !== 'string') return value;
+                    const v = value.trim().replace(/,/g, '');
+                    // 空值、日期、帶前置零的編號保留文字格式
+                    if (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) || /^0\d+$/.test(v)) {
+                        return value;
+                    }
+                    // 純數字或小數轉成 Excel 數值
+                    if (/^-?\d+(\.\d+)?$/.test(v)) {
+                        return Number(v);
+                    }
+                    return value;
+                }));
+                const ws = XLSX.utils.aoa_to_sheet([head, ...numericBody]);
+                ws['!cols'] = head.map((h, i) => ({wch: Math.min(32, Math.max(12, String(h).length + 3, ...body.slice(0, 100).map(r => String(r[i] ?? '').length + 2)))}));
+                ws['!autofilter'] = {ref: ws['!ref']};
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, sheetName);
+                XLSX.writeFile(wb, name, {bookType: 'xlsx'});
+            }
+            function exportRenderedGrid(tableId, fileName, sheetName) {
+                const table = $(tableId);
+                if (!table) return;
+                const head = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+                const body = [...table.querySelectorAll('tbody tr')].map(tr => {
+                    const cells = [];
+                    for (const td of tr.querySelectorAll('td')) {
+                        cells.push(td.textContent.trim().replace(/\\s+/g, ' '));
+                        for (let i = 1; i < Number(td.colSpan || 1); i++) cells.push('');
+                    }
+                    return cells;
+                }).filter(row => row.length > 0 && row.some(value => value !== ''));
+                if (!head.length || !body.length) {
+                    alert('There is no grid data to export. Please load the grid first.');
+                    return;
+                }
+                exportExcel(fileName, head, body, sheetName);
+            }
+            $('exportGlobalLoadExcel').onclick = () => exportRenderedGrid('globalLoadTable', 'PMP_GLOBAL_MACHINE_GRID.xlsx', 'Global Machine');
+            $('exportGlobalMatrixExcel').onclick = () => exportRenderedGrid('globalApsTable', 'PMP_GLOBAL_DAILY_MATRIX.xlsx', 'Daily Matrix');
+            $('exportDemandExcel').onclick = () => exportRenderedGrid(
+                'matrixTable',
+                'PMP_' + (currentPlan || 'PLAN') + '_PROCESS_DEMAND.xlsx',
+                'Process Demand'
+            );
+            $('exportMachineMatrix').onclick = () => {
+                if (!machineReportData) return;
+                const t = $('machineTable');
+                const head = [...t.querySelectorAll('thead th')].map(c => c.textContent.trim());
+                const body = [...t.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim().replace(/\s*✎\s*/g, '')));
+                exportExcel(`PMP_${currentPlan}_MACHINE_MATRIX.xlsx`, head, body, 'Machine Matrix');
+            };
+            $('exportMachineLoad').onclick = () => {
+                if (!machineReportData) return;
+                const data = machineReportData, rows = data.rows || [], grouped = new Map();
+                for (const r of rows) {
+                    const key = JSON.stringify([r.machine_text, r.prod_date]);
+                    if (!grouped.has(key)) grouped.set(key, {
+                        machine: r.machine_text,
+                        date: r.prod_date,
+                        qty: 0,
+                        prod: 0,
+                        change: 0,
+                        items: []
+                    });
+                    const v = grouped.get(key);
+                    v.qty += Number(r.qty_int) || 0;
+                    v.prod += Number(r.production_minutes) || 0;
+                    v.change += Number(r.changeover_minutes) || 0;
+                    v.items.push(r);
+                }
+                const body = [];
+                for (const x of [...grouped.values()].sort((a, b) => a.machine.localeCompare(b.machine) || a.date.localeCompare(b.date))) {
+                    const cap = Number(data.calendar?.[x.date] ?? ((data.calendar_details?.[x.date]?.hours ?? 0) * 60));
+                    const used = x.prod + x.change;
+                    body.push(['DAILY TOTAL', x.machine, x.date, '', '', '', '', '', '', '', x.qty,
+                        (x.prod / 60).toFixed(2), (x.change / 60).toFixed(2), (cap / 60).toFixed(2),
+                        (used / 60).toFixed(2), cap ? (used / cap * 100).toFixed(1) + '%' : 'N/A',
+                        ((cap - used) / 60).toFixed(2), used > cap ? 'Overload' : 'Normal']);
+                    for (const r of x.items.sort((a, b) => (a.sequence || 0) - (b.sequence || 0))) {
+                        body.push(['TASK', x.machine, x.date, r.task_id ?? '', r.wd ?? '', r.group ?? '', r.model_text ?? '',
+                            r.col ?? '', r.size ?? '', r.part ?? '', Number(r.qty_int) || 0,
+                            (Number(r.production_minutes || 0) / 60).toFixed(2),
+                            (Number(r.changeover_minutes || 0) / 60).toFixed(2), (cap / 60).toFixed(2), '', '', '', '']);
+                    }
+                }
+                exportExcel(`PMP_${currentPlan}_MACHINE_LOAD.xlsx`,
+                    ['Row Type', 'Machine', 'Date', 'Task ID', 'WD', 'GROUP', 'MODEL', 'COL', 'SIZE', 'PART',
+                        'Production PCS', 'Production Hours', 'Changeover Hours', 'Available Hours',
+                        'Occupied Hours', 'Load %', 'Remaining Hours', 'Status'], body, 'Daily Load');
+            };
+            function updateMachineEditTargets(preferred = '') {
+                const row = machineDraftRows[Number($('machineEditRow').value)];
+                const task = row && machineTasks.find(t => Number(t.task_id) === Number(row.task_id));
+                const machines = task?.compatible_machines || [];
+                $('machineEditTarget').innerHTML = machines.map(m =>
+                    `<option value="${esc(m)}">${esc(m)}</option>`
+                ).join('') || '<option value="">No compatible machines</option>';
+                if (machines.includes(preferred)) {
+                    $('machineEditTarget').value = preferred;
+                } else if (machines.length) {
+                    $('machineEditTarget').value = machines[0];
+                }
+            }
+            $('machineEditRow').addEventListener('change', () => {
+                const row = machineDraftRows[Number($('machineEditRow').value)];
+                if (row) {
+                    $('machineEditQty').value = row.qty_int;
+                    updateMachineEditTargets(row.machine_text);
+                }
+            });
+            function showMachineEditor(machine, task, date, mergeGroupKey = null) {
+                if (!machineBaseToken) {
+                    notice('Please first Preview Schedule before manual editing', true);
+                    return;
+                }
+                const indices = machineDraftRows.map((r, i) => ({
+                    ...r,
+                    _i: i
+                })).filter(r => r.machine_text === machine && (task == null || String(r.task_id) === String(task)) && r.prod_date === date && (!mergeGroupKey || JSON.stringify([r.model_text || '', r.wd || '', r.group || '', r.part || '']) === mergeGroupKey));
+                if (!indices.length) {
+                    notice('No editable schedule row found', true);
+                    return;
+                }
+                $('machineEditRow').innerHTML = indices.map(r => `<option value="${r._i}">${esc(r.wd)} / PART ${r.part} / ${esc(r.size)} / ${esc(r.model_text)} / ${r.qty_int} PCS</option>`).join('');
+                $('machineEditRow').value = String(indices[0]._i);
+                updateMachineEditTargets(machine);
+                $('machineEditDate').value = date;
+                $('machineEditQty').value = indices[0].qty_int;
+                if (window.bootstrap?.Modal) bootstrap.Modal.getOrCreateInstance($('machineEditModal')).show();
+            }
+            $('machineEditRow').addEventListener('change', () => {
+                const row = machineDraftRows[Number($('machineEditRow').value)];
+                if (row) $('machineEditQty').value = row.qty_int;
+            });
+            $('machineEditSave').onclick = async () => {
+                try {
+                    const index = Number($('machineEditRow').value), original = machineDraftRows[index];
+                    const qty = Number($('machineEditQty').value), target = $('machineEditTarget').value.trim(),
+                        day = $('machineEditDate').value;
+                    if (!original || !Number.isSafeInteger(qty) || qty < 1 || qty > original.qty_int || !day || !target)
+                        throw new Error('Enter a valid machine, date and move quantity');
+                    const candidate = machineDraftRows.map(r => ({...r}));
+                    if (qty === original.qty_int) candidate.splice(index, 1); else candidate[index].qty_int -= qty;
+                    candidate.push({...original, machine_text: target, prod_date: day, qty_int: qty});
+                    const r = await api(prefix + currentPlan + '/machine-edit-preview/', {
+                        base_token: machineBaseToken,
+                        rows: candidate
+                    });
+                    machineDraftRows = r.rows.map(x => ({...x}));
+                    machineToken = r.preview_token;
+                    machineTasks = r.tasks || machineTasks;
+                    $('confirmMachines').disabled = false;
+                    $('confirmPlanBtn').disabled = false;
+                    renderMachineMatrix(r);
+                    if (window.bootstrap?.Modal) bootstrap.Modal.getOrCreateInstance($('machineEditModal')).hide();
+                    notice('Draft machine schedule updated; not saved to database. Confirm to save.');
+                } catch (e) {
+                    notice(e.message, true);
+                }
+            };
+            function missingQty(task) {
+                return task.qty_int - machineDraftRows.filter(r => r.task_id === task.task_id).reduce((s, r) => s + r.qty_int, 0);
+            }
+            $('machineAddMissing').onclick = () => {
+                if (!machineBaseToken) {
+                    notice('Please first Preview Schedule', true);
+                    return;
+                }
+                const missing = machineTasks.filter(t => missingQty(t) > 0);
+                if (!missing.length) {
+                    notice('No unscheduled demand');
+                    return;
+                }
+                $('machineMissingTask').innerHTML = missing.map(t => `<option value="${t.task_id}">${esc(t.wd)} / PART ${t.part} / ${esc(t.size)} / ${esc(t.model_text)} : Unscheduled ${missingQty(t)} PCS</option>`).join('');
+                $('machineMissingTask').dispatchEvent(new Event('change'));
+                $('machineMissingDate').value = machineDraftRows[0]?.prod_date || '';
+                $('machineMissingMachine').value = machineDraftRows[0]?.machine_text || '';
+                bootstrap.Modal.getOrCreateInstance($('machineMissingModal')).show();
+            };
+            $('machineMissingTask').addEventListener('change', () => {
+                const t = machineTasks.find(x => x.task_id === Number($('machineMissingTask').value));
+                if (t) {
+                    $('machineMissingRemain').textContent = 'Unscheduled：' + missingQty(t) + ' PCS';
+                    $('machineMissingQty').value = missingQty(t);
+                }
+            });
+            $('machineMissingSave').onclick = async () => {
+                try {
+                    const t = machineTasks.find(x => x.task_id === Number($('machineMissingTask').value));
+                    const qty = Number($('machineMissingQty').value), machine = $('machineMissingMachine').value.trim(),
+                        day = $('machineMissingDate').value;
+                    if (!t || !Number.isSafeInteger(qty) || qty < 1 || qty > missingQty(t) || !machine || !day) throw new Error('Invalid additional quantity, machine or date');
+                    const candidate = [...machineDraftRows.map(x => ({...x})), {
+                        task_id: t.task_id, allocation_id: t.allocation_id, wd: t.wd, part: t.part, size: t.size,
+                        model_text: t.model_text, machine_text: machine, prod_date: day, qty_int: qty
+                    }];
+                    const r = await api(prefix + currentPlan + '/machine-edit-preview/', {
+                        base_token: machineBaseToken,
+                        rows: candidate
+                    });
+                    machineDraftRows = r.rows.map(x => ({...x}));
+                    machineToken = r.preview_token;
+                    machineTasks = r.tasks || machineTasks;
+                    $('confirmMachines').disabled = !!(r.gaps?.length || r.due_shortages?.length);
+                    $('confirmPlanBtn').disabled = $('confirmMachines').disabled;
+                    renderMachineMatrix(r);
+                    bootstrap.Modal.getOrCreateInstance($('machineMissingModal')).hide();
+                    notice('Additional allocation updated in draft, not saved');
+                } catch (e) {
+                    notice(e.message, true);
+                }
+            };
+            $('optimizeMachines').onclick = async () => {
+                try {
+                    if (!machineBaseToken) throw new Error('Please first Preview Schedule');
+                    const button = $('optimizeMachines');
+                    button.disabled = true;
+                    const r = await api(prefix + currentPlan + '/machine-optimize/', {
+                        base_token: machineBaseToken, rows: machineDraftRows
+                    });
+                    machineDraftRows = r.rows.map(x => ({...x}));
+                    machineToken = r.preview_token;
+                    machineTasks = r.tasks || machineTasks;
+                    $('confirmMachines').disabled = !!(r.gaps?.length || r.due_shortages?.length);
+                    $('confirmPlanBtn').disabled = $('confirmMachines').disabled;
+                    renderMachineMatrix(r);
+                    const o = r.optimization || {};
+                    notice(`Optimization completed: evaluated ${o.attempts || 0} moves; accepted ${o.accepted_moves || 0} records; Due Shortages ${o.before?.shortage_pcs || 0} → ${o.after?.shortage_pcs || 0} PCS; Changeover ${o.before?.changeover_minutes || 0} → ${o.after?.changeover_minutes || 0} minutes. Review the draft before confirming.`);
+                } catch (e) {
+                    notice(e.message, true);
+                } finally {
+                    $('optimizeMachines').disabled = !machineBaseToken;
+                }
+            };
+            async function loadMachinePreview() {
+                try {
+                    if (!currentPlan) throw new Error('Please first open a PMP plan');
+                    machineToken = null;
+                    $('confirmMachines').disabled = true;
+                    $('confirmPlanBtn').disabled = true;
+                    const r = await api(prefix + currentPlan + '/machine-preview/');
+                    machineBaseToken = r.preview_token;
+                    machineDraftRows = r.rows.map(x => ({...x}));
+                    machineTasks = r.tasks || [];
+                    $('optimizeMachines').disabled = false;
+                    renderMachineMatrix(r);
+                    if (!r.gaps.length && !r.due_shortages.length && r.rows.length) {
+                        machineToken = r.preview_token;
+                        $('confirmMachines').disabled = false;
+                        $('confirmPlanBtn').disabled = false;
+                        $('confirmPlanBtn').disabled = false;
+                    }
+                } catch (e) {
+                    notice(e.message, true)
+                }
+            }
+            let globalRescheduleToken = null;
+            let globalReschedulePlanId = null;
+            const globalRescheduleModal = bootstrap.Modal.getOrCreateInstance(
+                $('globalRescheduleModal')
+            );
+            $('globalRescheduleBtn').addEventListener('click', async () => {
+                const id = String(currentPlan || '');
+                if (!id) {
+                    notice('Please first select a PMP plan.', true);
+                    return;
+                }
+                const plan = allPlans.find(p => String(p.id) === id);
+                if (!plan || plan.status !== 'CONFIRMED') {
+                    notice('Global reschedule requires a CONFIRMED plan.', true);
+                    return;
+                }
+                const button = $('globalRescheduleBtn');
+                button.disabled = true;
+                globalRescheduleToken = null;
+                globalReschedulePlanId = null;
+                $('globalRescheduleConfirmBtn').disabled = true;
+                $('globalRescheduleSummary').textContent = 'Running global preview...';
+                $('globalRescheduleBody').innerHTML = '';
+                $('globalRescheduleCapacityBody').innerHTML = '';
+                globalRescheduleModal.show();
+                try {
+                    const r = await api(
+                        prefix + id + '/global-reschedule-preview/'
+                    );
+                    if (!r.preview_ready || !r.preview_token) {
+                        throw new Error(
+                            r.message || 'Preview token is missing.'
+                        );
+                    }
+                    globalRescheduleToken = r.preview_token;
+                    globalReschedulePlanId = id;
+                    const hours = value =>
+                        (Number(value || 0) / 60).toFixed(2);
+                    $('globalRescheduleSummary').innerHTML = `
+            <div class="alert alert-info py-2">
+                <strong>${esc(r.message || 'Preview completed')}</strong><br>
+                PROCESS: ${esc(r.process)}
+                &nbsp;|&nbsp; PLAN: ${esc(r.target_plan_id)}
+                &nbsp;|&nbsp; Existing schedules: ${Number(r.existing_schedule_count || 0)}
+                &nbsp;|&nbsp; Fixed: ${Number(r.fixed_count || 0)}
+                &nbsp;|&nbsp; Movable: ${Number(r.movable_count || 0)}
+                &nbsp;|&nbsp; Rows: ${Number(r.row_count || 0)}
+                &nbsp;|&nbsp; Total QTY: ${Number(r.scheduled_qty || 0).toLocaleString()}
+            </div>`;
+                    $('globalRescheduleBody').innerHTML =
+                        (r.rows || []).map(row => `
+                <tr class="${row.is_fixed ? 'table-warning' : ''}">
+                    <td>${esc(row.kind)}</td>
+                    <td>${esc(row.plan_id)}</td>
+                    <td>${esc(row.task_id)}</td>
+                    <td>${esc(row.machine_text)}</td>
+                    <td>${esc(row.model_text)}</td>
+                    <td>${esc(row.prod_date)}</td>
+                    <td class="text-end">${esc(row.sequence)}</td>
+                    <td class="text-end">${Number(row.qty_int || 0).toLocaleString()}</td>
+                    <td class="text-end">${hours(row.production_minutes)}</td>
+                    <td class="text-end">${hours(row.changeover_minutes)}</td>
+                    <td>${row.is_fixed
+                            ? '<span class="badge text-bg-warning">FIXED</span>'
+                            : '<span class="badge text-bg-success">MOVABLE</span>'}</td>
+                </tr>`).join('') ||
+                        '<tr><td colspan="11" class="text-center">No schedule rows</td></tr>';
+                    $('globalRescheduleCapacityBody').innerHTML =
+                        (r.capacity_summary || []).map(row => `
+                <tr>
+                    <td>${esc(row.machine_text)}</td>
+                    <td>${esc(row.prod_date)}</td>
+                    <td class="text-end">${hours(row.available_minutes)}</td>
+                    <td class="text-end">${hours(row.used_minutes)}</td>
+                    <td class="text-end">${hours(row.remaining_minutes)}</td>
+                </tr>`).join('') ||
+                        '<tr><td colspan="5" class="text-center">No capacity data</td></tr>';
+                    $('globalRescheduleConfirmBtn').disabled = false;
+                    notice('Global preview completed. No schedule data has been saved.');
+                } catch (e) {
+                    globalRescheduleToken = null;
+                    globalReschedulePlanId = null;
+                    $('globalRescheduleSummary').textContent =
+                        'Global preview failed: ' + e.message;
+                    notice('Global reschedule preview failed: ' + e.message, true);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+            $('globalRescheduleConfirmBtn').addEventListener('click', async () => {
+                if (!globalRescheduleToken || !globalReschedulePlanId) {
+                    notice('Please run global preview first.', true);
+                    return;
+                }
+                const id = globalReschedulePlanId;
+                if (!confirm(
+                    'Confirm global reschedule?\n\n' +
+                    'The system will revalidate the preview and save the schedule ' +
+                    'in a database transaction. Continue?'
+                )) return;
+                const button = $('globalRescheduleConfirmBtn');
+                button.disabled = true;
+                try {
+                    const r = await api(
+                        prefix + id + '/global-reschedule-confirm/',
+                        {preview_token: globalRescheduleToken}
+                    );
+                    globalRescheduleToken = null;
+                    globalReschedulePlanId = null;
+                    globalRescheduleModal.hide();
+                    await loadGlobalApsPreview();
+                    await refresh();
+                    await openPlan(id);
+                    notice(r.message || 'Global reschedule confirmed successfully.');
+                } catch (e) {
+                    notice('Global reschedule confirmation failed: ' + e.message, true);
+                    button.disabled = false;
+                }
+            });
+            $('confirmMachines').onclick = async () => {
+                try {
+                    if (!machineToken || !currentPlan) throw new Error('Please first preview');
+                    if (!confirm('Save and confirm the machine schedule? Daily demand cannot be edited directly after confirmation.')) return;
+                    const r = await api(prefix + currentPlan + '/machine-confirm/', {preview_token: machineToken});
+                    machineToken = null;
+                    machineBaseToken = null;
+                    machineDraftRows = [];
+                    $('confirmMachines').disabled = true;
+                    $('confirmPlanBtn').disabled = true;
+                    $('optimizeMachines').disabled = true;
+                    notice(`Confirmed ${r.created} machine schedule records`);
+                    await refresh();
+                    await openPlan(currentPlan);
+                } catch (e) {
+                    notice(e.message, true)
+                }
+            };
+            const num = n => Number(n || 0).toLocaleString();
+            function renderDemandTable() {
+                {#'''''需求TABLE 的欄位順序#，fields，fixed,統計欄位wdCount，SUMMARY 合併欄位，#matrixTable .pmp-sticky-name 欄寬}'''''#}
+                const query = ($('demandSearch').value || '').trim().toLowerCase();
+                // Group presentation rows only; do not merge or modify source TASK records.
+                // Map preserves the order of first occurrence in DAILY PLAN.
+                const grouped = new Map();
+                for (const t of matrix) {
+                    const fields = [
+                        t.daily_plan_name || '',
+                        t.group || '',
+                        t.pcgroup || '',
+                        t.wd || '',
+                        t.mpo || '',
+                        t.style || '',
+                        t.col || '',
+                        t.size || '',
+                        String(t.part ?? ''),
+                        t.model || ''
+                    ];
+                    const key = JSON.stringify(fields);
+                    if (!grouped.has(key)) grouped.set(key, {
+                        fields,
+                        qty: 0,
+                        scheduled: 0,
+                        remaining: 0,
+                        {#allocations: new Map(),#}
+                        demandDates: new Map(),
+                        taskCount: 0
+                    });
+                    const g = grouped.get(key);
+                    g.qty += Number(t.qty || 0);
+                    g.scheduled += Number(t.scheduled || 0);
+                    g.remaining += Number(t.remaining || 0);
+                    g.taskCount++;
+                    {#for (const a of (t.allocations || [])) g.allocations.set(a.date, (g.allocations.get(a.date) || 0) + Number(a.qty || 0));#}
+                    for (const d of (t.demand_dates || [])) {
+                        g.demandDates.set(
+                            d.date,
+                            (g.demandDates.get(d.date) || 0) + Number(d.qty || 0)
+                        );
+                    }
+                }
+                const allRows = [...grouped.values()];
+                const filtered = allRows.filter(g => g.fields.join(' ').toLowerCase().includes(query));
+                {#const dates = calendarDates(matrix.flatMap(t => (t.allocations || []).map(a => a.date)));#}
+                const dates = calendarDates(
+                    matrix.flatMap(t => (t.demand_dates || []).map(d => d.date))
+                );
+                const total = filtered.reduce((a, g) => (a.qty += g.qty, a.scheduled += g.scheduled, a.remaining += g.remaining, a), {
+                    qty: 0,
+                    scheduled: 0,
+                    remaining: 0
+                });
+                const wdCount = new Set(filtered.map(g => g.fields[3])).size;
+                const taskCount = filtered.reduce((n, g) => n + g.taskCount, 0);
+                $('demandSummary').innerHTML = `<span>WD <b>${wdCount}</b></span><span>Details <b>${taskCount}</b></span><span>GRID <b>${filtered.length}</b></span><span>QTY <b>${num(total.qty)}</b></span><span>Allocated <b>${num(total.scheduled)}</b></span><span>Unallocated <b class="${total.remaining ? 'text-danger' : 'text-success'}">${num(total.remaining)}</b></span>`;
+                const fixed = [
+                    'PLAN NAME',
+                    'GROUP',
+                    'PC',
+                    'WD',
+                    'MPO',
+                    'STYLE',
+                    'COL',
+                    'SIZE',
+                    'PART',
+                    'MODEL',
+                    'QTY'
+                ];
+                $('matrixTable').querySelector('thead').innerHTML = `<tr>${fixed.map((h, i) => `<th class="${i === 0 ? 'pmp-sticky-name' : ''}">${h}</th>`).join('')}${dates.map(d => {
+                    return `<th class="pmp-day-col ${calendarClass(d, demandCalendar)}" title="${esc(d)}">${esc(d.slice(5))}</th>`
+                }).join('')}</tr>`;
+                const dayTotals = new Map(dates.map(d => [d, 0]));
+                const rows = filtered.map(g => {
+                    {#for (const d of dates) dayTotals.set(d, dayTotals.get(d) + (g.allocations.get(d) || 0));#}
+                    for (const d of dates) {
+                        dayTotals.set(d, dayTotals.get(d) + (g.demandDates.get(d) || 0));
+                    }
+                    return `<tr>${g.fields.map((v, i) => `<td class="${i === 0 ? 'pmp-sticky-name' : ''}">${esc(v)}</td>`).join('')}<td class="text-end fw-semibold">${num(g.qty)}</td>${dates.map(d => `<td class="pmp-day-col text-end">${g.demandDates.get(d) ? num(g.demandDates.get(d)) : ''}</td>`).join('')}</tr>`;
+                });
+                const summary = `<tr class="pmp-sum-row"><td class="pmp-sticky-name">SUMMARY</td><td colspan="9">${filtered.length} GRID / ${wdCount} WD</td><td class="text-end">${num(total.qty)}</td>${dates.map(d => `<td class="pmp-day-col">${dayTotals.get(d) ? num(dayTotals.get(d)) : ''}</td>`).join('')}</tr>`;
+                $('matrixTable').querySelector('tbody').innerHTML = summary + (rows.join('') || `<tr><td colspan="${fixed.length + dates.length}" class="text-center text-muted">No matching demand</td></tr>`);
+            }
+            $('demandSearch').addEventListener('input', renderDemandTable);
+            const today = new Date();
+            const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+            $('startDate').value = local;
+            updateGeneratedName();
+            refresh().then(async () => {
+                if ($('planSelect').value) {
+                    await openPlan($('planSelect').value);
+                }
+                await loadGlobalApsPreview();
+            }).catch(e => notice(e.message, true));
+        })();
+    </script>
+{% endblock %}

@@ -1,0 +1,1684 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>出站監控 Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+        body {
+            background: #f4f6f9;
+        }
+
+        .dashboard-title {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .filter-card,
+        .kpi-card,
+        .chart-card {
+            border: 0;
+            border-radius: 12px;
+        }
+
+.kpi-title {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.kpi-value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+/* ================= KPI compact ================= */
+
+.kpi-card .card-body {
+    padding: 10px 14px;
+}
+
+.kpi-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-top: 2px !important;
+}
+
+
+        .chart {
+            width: 100%;
+            height: 430px;
+        }
+
+        .update-time {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            display: inline-block;
+            border-radius: 50%;
+            background: #198754;
+            margin-right: 5px;
+        }
+
+        .table-wrap {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+<div class="container-fluid py-3">
+    <!-- ================= HEADER ================= -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <div class="dashboard-title">
+                出站監控 Dashboard
+            </div>
+            <div class="update-time mt-1">
+                <span class="status-dot"></span> 最後更新： <span id="updateTime">--</span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline-primary" onclick="loadData()">
+            ↻ 重新整理
+        </button>
+    </div>
+    <!-- ================= FILTER ================= -->
+    <div class="card filter-card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <!-- Factory -->
+                <div class="col-md-3">
+                    <label class="form-label"> Factory </label> <input id="factory" class="form-control" readonly>
+                </div>
+                <!-- WorkLine -->
+                <div class="col-md-3">
+                    <label class="form-label"> WorkLine </label> <input id="workline" class="form-control" readonly>
+                </div>
+                <!-- Date -->
+                <div class="col-md-3">
+                    <label class="form-label"> 日期 </label> <input type="date" id="date" class="form-control"
+                                                                    onchange="dateChanged()">
+                </div>
+                <!-- Station -->
+                <div class="col-md-3">
+                    <label class="form-label"> Station </label> <select id="station" class="form-select"
+                                                                        onchange="stationChanged()">
+                    <option value="">
+                        全部
+                    </option>
+                </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ================= KPI ================= -->
+    <div class="row g-2 mb-2">
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        出站次數
+                    </div>
+                    <div id="kpiCount" class="kpi-value mt-1">
+                        0
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        平均 Interval
+                    </div>
+                    <div id="kpiAvg" class="kpi-value mt-1">
+                        0.000 sec
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        GAP 次數
+                    </div>
+                    <div id="kpiGapCount" class="kpi-value mt-1">
+                        0
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm">
+                <div class="card-body">
+                    <div class="kpi-title">
+                        最大 GAP
+                    </div>
+                    <div id="kpiMaxGap" class="kpi-value mt-1">
+                        0 sec
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+<!-- ================= STATION SUMMARY ================= -->
+<div class="card chart-card shadow-sm mb-3">
+
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+
+            <h5 class="mb-0">
+                Station Cycle Time Summary
+            </h5>
+
+            <span class="text-muted small">
+                以主要密度區間 Median 作為本站實際出站時間
+            </span>
+
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-sm table-hover align-middle mb-0">
+
+                <thead class="table-light">
+
+                <tr>
+                    <th>#</th>
+                    <th>Station</th>
+                    <th>出站時間</th>
+                    <th>主要區間</th>
+                    <th>Peak</th>
+                    <th>Coverage</th>
+                    <th>P90</th>
+                    <th>理論產能</th>
+                </tr>
+
+                </thead>
+
+                <tbody id="stationSummaryTable">
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+    <!-- ================= INTERVAL ================= -->
+    <div class="card chart-card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    每次出站 IntervalSec </h5>
+                <span class="text-muted small">
+
+    <span id="abnormalLegend" class="text-danger">
+        ● 異常 &lt;
+        <input type="number" id="abnormalThreshold" value="5" min="0" step="1" style="width:55px; padding:1px 4px;"
+               onchange="drawIntervalChart()">
+        sec
+    </span>
+
+    &nbsp;&nbsp;
+
+    <span id="gapLegend">
+        ◆ GAP ≥
+        <input type="number" id="gapThreshold" value="800" min="1" step="1" style="width:65px; padding:1px 4px;"
+               onchange="drawIntervalChart()">
+        sec
+    </span>
+
+</span>
+            </div>
+            <div id="intervalChart" class="chart"></div>
+        </div>
+    </div>
+    <!-- ================= EVENT ================= -->
+    <div class="card chart-card shadow-sm mb-3">
+        <div class="card-body">
+            <h5 class="mb-0">
+                出站時間 </h5>
+            <div id="eventChart" class="chart"></div>
+        </div>
+    </div>
+    <!-- ================= TABLE ================= -->
+    <div class="card chart-card shadow-sm">
+        <div class="card-body">
+            <h5 class="mb-3">
+                最近出站 </h5>
+            <div class="table-wrap">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light sticky-top">
+                    <tr>
+                        <th>ProcessTime</th>
+                        <th>Station</th>
+                        <th>WorkLine</th>
+                        <th>SeqNo</th>
+                        <th>IntervalSec</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody id="dataTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    /* =====================================================
+       Global
+    ===================================================== */
+    const API_URL =
+        "{% url 'pkiapp:hanginglines_api' %}";
+    {#const GAP_THRESHOLD = 800;#}
+    let rawData = [];
+    let stationList = [];
+    let refreshTimer = null;
+    function formatDate(value) {
+        if (!value) {
+            return '';
+        }
+        const d = new Date(value);
+        if (isNaN(d.getTime())) {
+            return value;
+        }
+        const yyyy =
+            d.getFullYear();
+        const mm =
+            String(
+                d.getMonth() + 1
+            ).padStart(2, '0');
+        const dd =
+            String(
+                d.getDate()
+            ).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+    function formatDateTime(value) {
+        if (!value) {
+            return '';
+        }
+        const d = new Date(value);
+        if (isNaN(d.getTime())) {
+            return value
+                .replace('T', ' ')
+                .replace(
+                    /(\.\d{3})\d*$/,
+                    '$1'
+                );
+        }
+        const yyyy =
+            d.getFullYear();
+        const mm =
+            String(
+                d.getMonth() + 1
+            ).padStart(2, '0');
+        const dd =
+            String(
+                d.getDate()
+            ).padStart(2, '0');
+        const hh =
+            String(
+                d.getHours()
+            ).padStart(2, '0');
+        const mi =
+            String(
+                d.getMinutes()
+            ).padStart(2, '0');
+        const ss =
+            String(
+                d.getSeconds()
+            ).padStart(2, '0');
+        const ms =
+            String(
+                d.getMilliseconds()
+            ).padStart(3, '0');
+        return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}.${ms}`;
+    }
+    function formatDuration(seconds) {
+        if (
+            !Number.isFinite(seconds) ||
+            seconds <= 0
+        ) {
+            return '0 sec';
+        }
+        if (seconds < 60) {
+            return `${seconds.toFixed(1)} sec`;
+        }
+        const hours =
+            Math.floor(
+                seconds / 3600
+            );
+        const minutes =
+            Math.floor(
+                (seconds % 3600) / 60
+            );
+        const sec =
+            Math.floor(
+                seconds % 60
+            );
+        if (hours > 0) {
+            return `${hours}h ${minutes}m`;
+        }
+        return `${minutes}m ${sec}s`;
+    }
+    /* =====================================================
+       URL Parameters
+    ===================================================== */
+    function getUrlParams() {
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        return {
+            factory:
+                params.get('factory') || '',
+            workline:
+                params.get('workline') || '',
+            station:
+                params.get('station') || '',
+            date:
+                params.get('date') || ''
+        };
+    }
+    /* =====================================================
+       Initialize Page
+    ===================================================== */
+    function getToday() {
+        const d = new Date();
+        return formatDate(d);
+    }
+    function initPage() {
+        const {
+            factory,
+            workline,
+            station,
+            date
+        } = getUrlParams();
+        document.getElementById(
+            'factory'
+        ).value = factory;
+        document.getElementById(
+            'workline'
+        ).value = workline;
+        const dateInput =
+            document.getElementById(
+                'date'
+            );
+        const selectedDate =
+            date || getToday();
+        dateInput.value =
+            selectedDate;
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        if (!date) {
+            params.set(
+                'date',
+                selectedDate
+            );
+            window.history.replaceState(
+                {},
+                '',
+                `${window.location.pathname}?${params.toString()}`
+            );
+        }
+        if (station) {
+            document.getElementById(
+                'station'
+            ).dataset.initial =
+                station;
+        }
+    }
+    /* =====================================================
+       Load Data
+    ===================================================== */
+    async function loadData() {
+        const {
+            factory,
+            workline,
+            station: urlStation,
+            date: urlDate
+        } = getUrlParams();
+        const date =
+            document.getElementById('date').value ||
+            urlDate;
+        const stationSelect =
+            document.getElementById('station');
+        /*
+         * Station：
+         * URL 有 station → 使用 URL
+         * URL 沒有 station → 使用目前 select
+         */
+        const station =
+            urlStation ||
+            stationSelect.value ||
+            '';
+        if (!factory || !workline || !date) {
+            return;
+        }
+        const params =
+            new URLSearchParams();
+        params.append(
+            'factory',
+            factory
+        );
+        params.append(
+            'workline',
+            workline
+        );
+        params.append(
+            'date',
+            date
+        );
+        /*
+         * 有 Station 才加入 API 參數
+         *
+         * 沒有 station
+         * → API 查全部 Station
+         */
+        if (station) {
+            params.append(
+                'station',
+                station
+            );
+        }
+        try {
+            const response =
+                await fetch(
+                    `${API_URL}?${params.toString()}`
+                );
+            const result =
+                await response.json();
+            if (
+                !response.ok ||
+                result.error
+            ) {
+                console.error(
+                    result.error ||
+                    'API request failed'
+                );
+                return;
+            }
+            /*
+             * API 資料
+             */
+            rawData =
+                result.data || [];
+
+
+
+
+const cycleAnalysis =
+    getStationCycleAnalysis();
+
+console.table(
+    cycleAnalysis.map(x => ({
+        Station:
+            x.StationID,
+
+        Total:
+            x.TotalCount,
+
+        Peak:
+            x.PeakCount,
+
+        Coverage:
+            `${x.PeakCoverage}%`,
+
+        PeakRange:
+            `${x.PeakStart.toFixed(1)} ~ ${x.PeakEnd.toFixed(1)} sec`,
+
+        CycleTime:
+            `${x.CycleTimeSec.toFixed(3)} sec`,
+
+        P90:
+            `${x.P90Sec.toFixed(3)} sec`
+    }))
+);
+
+
+
+
+
+
+
+
+
+            /*
+             * 建立 Station List
+             */
+            if (!stationList.length) {
+                stationList = [
+                    ...new Set(
+                        rawData
+                            .map(
+                                x => Number(
+                                    x.StationID
+                                )
+                            )
+                            .filter(
+                                x =>
+                                    Number.isFinite(x)
+                            )
+                    )
+                ].sort(
+                    (a, b) => a - b
+                );
+                updateStationFilter();
+            }
+            /*
+             * 如果 URL 有 station
+             * 讓下拉選單顯示該 Station
+             */
+            if (urlStation) {
+                stationSelect.value =
+                    String(urlStation);
+            }
+            updateKPI();
+            updateStationSummary();
+            drawIntervalChart();
+            drawEventChart();
+            updateTable();
+            document.getElementById(
+                'updateTime'
+            ).textContent =
+                new Date().toLocaleTimeString();
+        } catch (error) {
+            console.error(
+                'API Error:',
+                error
+            );
+        }
+    }
+    function dateChanged() {
+        const date =
+            document.getElementById(
+                'date'
+            ).value;
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        if (date) {
+            params.set(
+                'date',
+                date
+            );
+        } else {
+            params.delete(
+                'date'
+            );
+        }
+        window.history.replaceState(
+            {},
+            '',
+            `${window.location.pathname}?${params.toString()}`
+        );
+        /*
+         * 換日期後重新取得完整 Station List
+         */
+        stationList = [];
+        loadData();
+    }
+    /* =====================================================
+       Station Filter
+    ===================================================== */
+    function updateStationFilter() {
+        const select =
+            document.getElementById(
+                'station'
+            );
+        const current =
+            select.value ||
+            select.dataset.initial ||
+            '';
+        if (!stationList.length) {
+            return;
+        }
+        select.innerHTML =
+            '<option value="">全部</option>';
+        stationList.forEach(
+            station => {
+                const option =
+                    document.createElement(
+                        'option'
+                    );
+                option.value =
+                    station;
+                option.textContent =
+                    `Station ${station}`;
+                select.appendChild(
+                    option
+                );
+            }
+        );
+        if (
+            stationList.includes(
+                Number(current)
+            )
+        ) {
+            select.value =
+                current;
+        }
+    }
+    /* =====================================================
+       Station Changed
+    ===================================================== */
+    function stationChanged() {
+        const station =
+            document.getElementById(
+                'station'
+            ).value;
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+        if (station) {
+            params.set(
+                'station',
+                station
+            );
+        } else {
+            params.delete(
+                'station'
+            );
+        }
+        const url =
+            `${window.location.pathname}?${params.toString()}`;
+        window.history.replaceState(
+            {},
+            '',
+            url
+        );
+        loadData();
+    }
+    /* =====================================================
+       KPI
+    ===================================================== */
+    function updateKPI() {
+        const intervals =
+            rawData
+                .map(
+                    x =>
+                        Number(
+                            x.IntervalSec
+                        )
+                )
+                .filter(
+                    x =>
+                        Number.isFinite(x)
+                );
+        document.getElementById(
+            'kpiCount'
+        ).textContent =
+            rawData.length.toLocaleString();
+        /*
+         * 沒有 Interval
+         */
+        if (!intervals.length) {
+            document.getElementById(
+                'kpiAvg'
+            ).textContent =
+                '0.000 sec';
+            document.getElementById(
+                'kpiGapCount'
+            ).textContent =
+                '0';
+            document.getElementById(
+                'kpiMaxGap'
+            ).textContent =
+                '0 sec';
+            return;
+        }
+        /*
+         * 正常 Interval
+         *
+         * GAP 不計入平均
+         */
+        const normalIntervals =
+            intervals.filter(
+                x =>
+                    x < gapThreshold
+            );
+        /*
+         * GAP
+         */
+        const gaps =
+            intervals.filter(
+                x =>
+                    x >= gapThreshold
+            );
+        const avg =
+            normalIntervals.length
+                ? normalIntervals.reduce(
+                    (a, b) =>
+                        a + b,
+                    0
+                ) /
+                normalIntervals.length
+                : 0;
+        document.getElementById(
+            'kpiAvg'
+        ).textContent =
+            `${avg.toFixed(3)} sec`;
+        document.getElementById(
+            'kpiGapCount'
+        ).textContent =
+            gaps.length.toLocaleString();
+        const maxGap =
+            gaps.length
+                ? Math.max(...gaps)
+                : 0;
+        document.getElementById(
+            'kpiMaxGap'
+        ).textContent =
+            formatDuration(
+                maxGap
+            );
+    }
+    /* =====================================================
+       Interval Chart
+    ===================================================== */
+    function drawIntervalChart() {
+        const abnormalThreshold =
+            Number(
+                document.getElementById('abnormalThreshold').value
+            ) || 5;
+        const gapThreshold =
+            Number(
+                document.getElementById('gapThreshold').value
+            ) || 800;
+        const stationValue =
+            document.getElementById('station').value;
+        const normal = [];
+        const abnormal = [];
+        const gaps = [];
+        rawData.forEach(row => {
+            const interval = Number(row.IntervalSec);
+            if (!Number.isFinite(interval)) {
+                return;
+            }
+            const point = {
+                x: row.ProcessTime,
+                y: interval,
+                customdata: [
+                    row.StationID,
+                    row.WorkLine,
+                    row.SeqNo,
+                    row.IntervalSec,
+                    formatDateTime(row.PrevProcessTime)
+                ]
+            };
+            /*
+             * GAP / 停線
+             */
+            if (interval >= gapThreshold) {
+                gaps.push(point);
+            }
+
+
+            /*
+             * 異常
+             */
+            else if (interval < abnormalThreshold) {
+                abnormal.push(point);
+            }
+
+
+            /*
+             * 正常
+             */
+            else {
+                normal.push(point);
+            }
+        });
+        const traces = [
+            /*
+             * 正常
+             */
+            {
+                x: normal.map(x => x.x),
+                y: normal.map(x => x.y),
+                customdata:
+                    normal.map(x => x.customdata),
+                mode: 'markers',
+                type: 'scatter',
+                name:
+                    '正常',
+                marker: {
+                    size: 7
+                },
+                hovertemplate:
+                    '<b>%{x}</b><br>' +
+                                `Station: %{customdata[0]}<br>` +
+                                'WorkLine: %{customdata[1]}<br>' +
+                                'SeqNo: %{customdata[2]}<br>' +
+                                'Interval: %{customdata[3]:.3f} sec<br>' +
+                                'Previous: %{customdata[4]}' +
+                    '<extra></extra>'
+            },
+            /*
+             * 異常
+             */
+            {
+                x: abnormal.map(x => x.x),
+                y: abnormal.map(x => x.y),
+                customdata:
+                    abnormal.map(x => x.customdata),
+                mode: 'markers',
+                type: 'scatter',
+                name:
+                    `異常 < ${abnormalThreshold} sec`,
+                marker: {
+                    size: 10
+                },
+                hovertemplate:
+                    '<b>%{x}</b><br>' +
+                                `Station: %{customdata[0]}<br>` +
+                                'WorkLine: %{customdata[1]}<br>' +
+                                'SeqNo: %{customdata[2]}<br>' +
+                                'Interval: %{customdata[3]:.3f} sec<br>' +
+                                'Previous: %{customdata[4]}' +
+                    '<extra></extra>'
+            },
+            /*
+             * GAP
+             */
+            {
+                x: gaps.map(x => x.x),
+                y: gaps.map(x => x.y),
+                customdata:
+                    gaps.map(x => x.customdata),
+                mode: 'markers',
+                type: 'scatter',
+                name:
+                    `GAP ≥ ${gapThreshold} sec`,
+                marker: {
+                    size: 12,
+                    symbol: 'diamond'
+                },
+                hovertemplate:
+                    '<b>%{x}</b><br>' +
+                    '<b>GAP / 停線</b><br>' +
+                                `Station: %{customdata[0]}<br>` +
+                                'WorkLine: %{customdata[1]}<br>' +
+                                'SeqNo: %{customdata[2]}<br>' +
+                                'Interval: %{customdata[3]:.3f} sec<br>' +
+                                'Previous: %{customdata[4]}' +
+                    '<extra></extra>'
+            }
+        ];
+        Plotly.react(
+            'intervalChart',
+            traces,
+            {
+                margin: {
+                    l: 60,
+                    r: 30,
+                    t: 20,
+                    b: 60
+                },
+                xaxis: {
+                    title: '出站時間',
+                    type: 'date'
+                },
+                yaxis: {
+                    title: 'IntervalSec (sec)',
+                    rangemode: 'tozero'
+                },
+                hovermode:
+                    'closest',
+                legend: {
+                    orientation: 'h'
+                }
+            },
+            {
+                responsive: true,
+                displaylogo: false
+            }
+        );
+    }
+
+
+
+function getStationCycleAnalysis() {
+
+    const grouped = {};
+
+    /*
+     * =====================================================
+     * 1. 依 Station 分組
+     * =====================================================
+     */
+    rawData.forEach(row => {
+
+        const station = row.StationID;
+        const interval = Number(row.IntervalSec);
+
+        if (
+            station === null ||
+            station === undefined ||
+            !Number.isFinite(interval) ||
+            interval <= 0
+        ) {
+            return;
+        }
+
+        if (!grouped[station]) {
+            grouped[station] = [];
+        }
+
+        grouped[station].push(interval);
+
+    });
+
+
+    /*
+     * =====================================================
+     * Median
+     * =====================================================
+     */
+    function median(values) {
+
+        if (!values.length) {
+            return 0;
+        }
+
+        const arr = [...values].sort(
+            (a, b) => a - b
+        );
+
+        const mid =
+            Math.floor(arr.length / 2);
+
+        return arr.length % 2
+            ? arr[mid]
+            : (arr[mid - 1] + arr[mid]) / 2;
+
+    }
+
+
+    /*
+     * =====================================================
+     * Percentile
+     * =====================================================
+     */
+    function percentile(values, p) {
+
+        if (!values.length) {
+            return 0;
+        }
+
+        const arr = [...values].sort(
+            (a, b) => a - b
+        );
+
+        const index =
+            (arr.length - 1) * p;
+
+        const lower =
+            Math.floor(index);
+
+        const upper =
+            Math.ceil(index);
+
+        if (lower === upper) {
+            return arr[lower];
+        }
+
+        return (
+            arr[lower] +
+            (arr[upper] - arr[lower]) *
+            (index - lower)
+        );
+
+    }
+
+
+    /*
+     * =====================================================
+     * 2. Station 分析
+     * =====================================================
+     */
+    const analysis = [];
+
+
+    Object.entries(grouped).forEach(
+        ([station, values]) => {
+
+            if (values.length < 5) {
+                return;
+            }
+
+
+            const sorted =
+                [...values].sort(
+                    (a, b) => a - b
+                );
+
+
+            /*
+             * =================================================
+             * 3. Freedman-Diaconis
+             * =================================================
+             */
+            const q1 =
+                percentile(
+                    sorted,
+                    0.25
+                );
+
+            const q3 =
+                percentile(
+                    sorted,
+                    0.75
+                );
+
+            const iqr =
+                q3 - q1;
+
+
+            let binWidth =
+                2 *
+                iqr /
+                Math.cbrt(
+                    sorted.length
+                );
+
+
+            /*
+             * 避免 bin 太寬 / 太窄
+             *
+             * 用 Median 的 10%
+             * 作為合理下限
+             */
+            const med =
+                median(sorted);
+
+
+            if (
+                !Number.isFinite(binWidth) ||
+                binWidth <= 0
+            ) {
+
+                binWidth =
+                    Math.max(
+                        med * 0.10,
+                        1
+                    );
+
+            }
+
+
+            /*
+             * 防止 binWidth 過大
+             *
+             * 最多使用 Median 的 25%
+             */
+            binWidth =
+                Math.min(
+                    binWidth,
+                    Math.max(
+                        med * 0.25,
+                        1
+                    )
+                );
+
+
+            binWidth =
+                Math.max(
+                    binWidth,
+                    1
+                );
+
+
+            /*
+             * =================================================
+             * 4. Histogram
+             * =================================================
+             */
+            const min =
+                sorted[0];
+
+            const max =
+                sorted[
+                    sorted.length - 1
+                ];
+
+
+            const binCount =
+                Math.max(
+                    1,
+                    Math.ceil(
+                        (max - min) /
+                        binWidth
+                    )
+                );
+
+
+            const bins =
+                Array.from(
+                    {
+                        length: binCount
+                    },
+                    (_, i) => ({
+
+                        start:
+                            min +
+                            i * binWidth,
+
+                        end:
+                            min +
+                            (i + 1) *
+                            binWidth,
+
+                        count: 0,
+
+                        values: []
+
+                    })
+                );
+
+
+            sorted.forEach(value => {
+
+                let index =
+                    Math.floor(
+                        (value - min) /
+                        binWidth
+                    );
+
+                if (
+                    index >= binCount
+                ) {
+                    index =
+                        binCount - 1;
+                }
+
+                bins[index].count++;
+
+                bins[index].values.push(
+                    value
+                );
+
+            });
+
+
+            /*
+             * =================================================
+             * 5. 找最高密度 Peak
+             * =================================================
+             */
+            let peakIndex = 0;
+
+
+            for (
+                let i = 1;
+                i < bins.length;
+                i++
+            ) {
+
+                if (
+                    bins[i].count >
+                    bins[peakIndex].count
+                ) {
+
+                    peakIndex = i;
+
+                }
+
+            }
+
+
+            const peak =
+                bins[peakIndex];
+
+
+            /*
+             * =================================================
+             * 6. Peak Bin
+             *
+             * 只使用最高密度區間
+             * =================================================
+             */
+            const peakValues =
+                peak.values;
+
+
+            /*
+             * =================================================
+             * 7. Actual Cycle Time
+             * =================================================
+             */
+            const cycleTime =
+                median(
+                    peakValues
+                );
+
+
+            /*
+             * =================================================
+             * 8. P90
+             * =================================================
+             */
+            const p90 =
+                percentile(
+                    peakValues,
+                    0.90
+                );
+
+
+            /*
+             * =================================================
+             * 9. Coverage
+             * =================================================
+             */
+            const coverage =
+                peakValues.length /
+                values.length *
+                100;
+
+
+            /*
+             * =================================================
+             * 10. 結果
+             * =================================================
+             */
+            analysis.push({
+
+                StationID:
+                    Number(station),
+
+                TotalCount:
+                    values.length,
+
+                PeakCount:
+                    peakValues.length,
+
+                PeakCoverage:
+                    Number(
+                        coverage.toFixed(1)
+                    ),
+
+                BinWidth:
+                    Number(
+                        binWidth.toFixed(3)
+                    ),
+
+                PeakStart:
+                    peak.start,
+
+                PeakEnd:
+                    peak.end,
+
+                CycleTimeSec:
+                    Number(
+                        cycleTime.toFixed(3)
+                    ),
+
+                P90Sec:
+                    Number(
+                        p90.toFixed(3)
+                    )
+
+            });
+
+        }
+    );
+
+
+    /*
+     * =====================================================
+     * 11. Cycle Time 由慢到快
+     * =====================================================
+     */
+    return analysis.sort(
+        (a, b) =>
+            b.CycleTimeSec -
+            a.CycleTimeSec
+    );
+
+}
+
+
+function updateStationSummary() {
+
+    const tbody =
+        document.getElementById(
+            'stationSummaryTable'
+        );
+
+    if (!tbody) {
+        return;
+    }
+
+    const analysis =
+        getStationCycleAnalysis();
+
+    tbody.innerHTML = '';
+
+
+    analysis.forEach(
+        (item, index) => {
+
+            const tr =
+                document.createElement('tr');
+
+
+            const cycleTime =
+                Number(
+                    item.CycleTimeSec
+                );
+
+            const capacity =
+                cycleTime > 0
+                    ? 3600 / cycleTime
+                    : 0;
+
+
+            tr.innerHTML = `
+
+                <td>
+                    ${index + 1}
+                </td>
+
+                <td>
+                    <strong>
+                        Station ${item.StationID}
+                    </strong>
+                </td>
+
+                <td>
+                    <strong>
+                        ${cycleTime.toFixed(3)} sec
+                    </strong>
+                </td>
+
+                <td>
+                    ${item.PeakStart.toFixed(1)}
+                    ~
+                    ${item.PeakEnd.toFixed(1)}
+                    sec
+                </td>
+
+                <td>
+                    ${item.PeakCount}
+                </td>
+
+                <td>
+                    ${item.PeakCoverage.toFixed(1)}%
+                </td>
+
+                <td>
+                    ${item.P90Sec.toFixed(3)} sec
+                </td>
+
+                <td>
+                    ${capacity.toFixed(1)} /h
+                </td>
+
+            `;
+
+            tbody.appendChild(tr);
+
+        }
+    );
+
+
+    if (!analysis.length) {
+
+        tbody.innerHTML = `
+
+            <tr>
+                <td
+                    colspan="8"
+                    class="text-center text-muted py-3"
+                >
+                    沒有足夠的有效資料
+                </td>
+            </tr>
+
+        `;
+
+    }
+
+}
+
+
+
+
+    const abnormalThreshold = Number(document.getElementById('abnormalThreshold').value) || 5;
+    const gapThreshold = Number(document.getElementById('gapThreshold').value) || 800;
+    const normal = [];
+    const abnormal = [];
+    const gaps = [];
+    /* =====================================================
+       Event Chart
+    ===================================================== */
+    function drawEventChart() {
+        const grouped = {};
+        rawData.forEach(
+            row => {
+                const key =
+                    row.StationID;
+                if (!grouped[key]) {
+                    grouped[key] = [];
+                }
+                grouped[key].push(
+                    row
+                );
+            }
+        );
+        const traces =
+            Object.entries(
+                grouped
+            )
+                .map(
+                    ([station, rows]) => {
+                        return {
+                            x:
+                                rows.map(
+                                    x =>
+                                        x.ProcessTime
+                                ),
+                            y:
+                                rows.map(
+                                    x =>
+                                        x.StationID
+                                ),
+                            customdata:
+                                rows.map(
+                                    x => [
+                                        x.WorkLine,
+                                        x.SeqNo,
+                                        x.IntervalSec,
+                                        formatDateTime(
+                                            x.PrevProcessTime
+                                        )
+                                    ]
+                                ),
+                            mode:
+                                'markers',
+                            type:
+                                'scatter',
+                            name:
+                                `Station ${station}`,
+                            marker: {
+                                size: 9
+                            },
+                            hovertemplate:
+                                '<b>%{x}</b><br>' +
+                                `Station: %{customdata[0]}<br>` +
+                                'WorkLine: %{customdata[1]}<br>' +
+                                'SeqNo: %{customdata[2]}<br>' +
+                                'Interval: %{customdata[3]:.3f} sec<br>' +
+                                'Previous: %{customdata[4]}' +
+                                '<extra></extra>'
+                        };
+                    }
+                );
+        Plotly.react(
+            'eventChart',
+            traces,
+            {
+                margin: {
+                    l: 60,
+                    r: 30,
+                    t: 20,
+                    b: 60
+                },
+                xaxis: {
+                    title: '',
+                    type: 'date'
+                },
+                yaxis: {
+                    title: 'StationID',
+                    dtick: 1
+                },
+                hovermode:
+                    'closest',
+                legend: {
+                    orientation: 'h'
+                }
+            },
+            {
+                responsive: true,
+                displaylogo: false
+            }
+        );
+    }
+    /* =====================================================
+       Table
+    ===================================================== */
+    function updateTable() {
+        const tbody =
+            document.getElementById(
+                'dataTable'
+            );
+        tbody.innerHTML = '';
+        rawData
+            .slice(0, 100)
+            .forEach(
+                row => {
+                    const tr =
+                        document.createElement(
+                            'tr'
+                        );
+                    const interval =
+                        Number(
+                            row.IntervalSec
+                        );
+                    let status =
+                        '正常';
+                    /*
+                     * GAP
+                     */
+                    if (interval >= gapThreshold) {
+                        status =
+                            `GAP ≥ ${gapThreshold} sec`;
+                        tr.classList.add(
+                            'table-warning'
+                        );
+                    }
+
+                    /*
+                     * < 5 sec
+                     */
+                    else if (interval < abnormalThreshold) {
+                        status =
+                            `異常 < ${abnormalThreshold} sec`;
+                        tr.classList.add(
+                            'table-danger'
+                        );
+                    }
+                    tr.innerHTML = `
+
+                    <td>
+                        ${formatDateTime(
+                        row.ProcessTime
+                    )}
+                    </td>
+
+                    <td>
+                        ${row.StationID ?? ''}
+                    </td>
+
+                    <td>
+                        ${row.WorkLine || ''}
+                    </td>
+
+                    <td>
+                        ${row.SeqNo ?? ''}
+                    </td>
+
+                    <td>
+                        ${
+                        Number.isFinite(
+                            interval
+                        )
+                            ? interval.toFixed(3)
+                            : ''
+                    }
+                    </td>
+
+                    <td>
+                        ${status}
+                    </td>
+
+                `;
+                    tbody.appendChild(
+                        tr
+                    );
+                }
+            );
+    }
+    /* =====================================================
+       Auto Refresh
+    ===================================================== */
+    function restartAutoRefresh() {
+        if (refreshTimer) {
+            clearInterval(
+                refreshTimer
+            );
+            refreshTimer = null;
+        }
+        refreshTimer =
+            setInterval(
+                loadData,
+                100000
+            );
+    }
+    /* =====================================================
+       Start
+    ===================================================== */
+    initPage();
+    loadData();
+    restartAutoRefresh();
+</script>
+</body>
+</html>```

@@ -1,0 +1,449 @@
+{% extends 'basePRD.html' %}
+{% load core_tags_filters %}
+{% block content %}
+    <div class="container">
+{% comment %}        <table data-toggle="table"
+               id="styleTable"
+               data-pagination="true"
+               data-page-size="3"
+               data-page-list="[5, 10, 20]"
+               class="table table-hover table-striped align-middle mb-0">
+            <thead>
+            <tr>
+                <th data-field="STYLE">STYLE</th>
+                <th data-field="PLAN">PLAN</th>
+                <th data-field="AVG">AVG</th>
+                <th data-field="PRO">RECENT</th>
+                <th data-field="QTY">QTY</th>
+                <th data-field="OT_QTY">OT QTY</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in plan %}
+                <tr>
+                    <th>{{ item.STYLE }}</th>
+                    <th>{{ item.PLAN | floatformat:"1g" }}</th>
+                    <th>{{ item.AVG | floatformat:"1g" }}</th>
+                    <th>{{ item.PRO | floatformat:"1g" }}</th>
+                    <th>{{ item.QTY | floatformat:"0g" }}</th>
+                    <th>{{ item.OT_QTY | floatformat:"0g" }}</th>
+                </tr>
+            {% empty %}
+            {% endfor %}
+            </tbody>
+        </table>{% endcomment %}
+        <!-- ================= STATION SUMMARY ================= -->
+        <div class="card chart-card shadow-sm mb-3">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0"> GROUP
+                    Summary </h6> <span class="text-muted small"> 時均產量 </span></div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>STYLE</th>
+                            <th class="text-end">PCS/H</th>
+                            <th class="text-end">Peak Range</th>
+                            <th class="text-end">Peak</th>
+                            <th class="text-end">Coverage</th>
+                            <th class="text-end">P90</th>
+                                                        <th class="text-end">8h</th>
+                                                        <th class="text-end">OT</th>
+                            <th class="text-end">模式</th>
+                            <th class="text-end">Peaks</th>
+                        </tr>
+                        </thead>
+                        <tbody id="stationSummaryTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+
+        <ul class="list-unstyled">
+            <div class="table-responsive">
+                <table data-toggle="table"
+                       id="table"
+                       class="table table-sm table-striped"
+                       data-buttons-align="left"
+                       data-show-footer="true"
+                       data-filter-control="true">
+                    <thead>
+                    <tr>
+                        <th data-field="日期">日期</th>
+                        <th data-field="款式" data-filter-control="select">款式</th>
+                        <th data-field="QTY" data-falign="right" data-footer-formatter="QTYFormatter">QTY</th>
+                        <th data-field="HRS">HOURS</th>
+                        <th data-field="FOB">FOB</th>
+                        <th data-field="CMT">CMT</th>
+                        <th data-field="CMT/H">CMT/H</th>
+                        <th data-field="WKRATE">IE%</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for tr in trows %}
+                        <tr>
+                            <th class="fs-6 ">{{ tr.prod_date }}</th>
+                            <th class="fs-6">{{ tr.STY }}</th>
+                            <th class="fs-6 text-end">{{ tr.QTY }}</th>
+                            <th class="fs-6 text-end">{{ tr.HRS | floatformat:"1g" }}</th>
+                            <th class="fs-6 text-end"> {{ tr.FOB }}</th>
+                            <th class="text-end">{{ tr.CMT }}</th>
+                            <th class="text-end">{{ tr.CMT_H }}</th>
+                            <th class="text-end bg-dark {% get_ieratecol tr.WKRATE %}">{{ tr.WKRATE }}</th>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <script>
+                    $(function () {
+                        $('#table').bootstrapTable()
+                    })
+
+                    function QTYFormatter(data) {
+                        var field = this.field
+                        return 'Total:' + data.map(function (row) {
+                            return +row[field]
+                        }).reduce(function (sum, i) {
+                            return sum + i
+                        }, 0)
+                    }
+                </script>
+            </div>
+        </ul>
+    </div>
+
+
+<!-- ================= PEAK MODAL ================= -->
+    <div class="modal fade" id="stationPeakModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="stationPeakModalTitle">
+                        Station Peaks </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-2">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th>Peak</th>
+                                <th>Range</th>
+                                <th>Cycle Time</th>
+                                <th>Count</th>
+                                <th>Coverage</th>
+                                <th>P90</th>
+                                <th>Cumulative</th>
+                            </tr>
+                            </thead>
+                            <tbody id="stationPeakTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{{ analyze|json_script:"analyze-data" }}
+
+<script>
+    const stationSummary = JSON.parse(
+            document.getElementById('analyze-data').textContent
+        );
+
+    $(document).ready(function () {
+        updateStationSummary()
+    })
+
+    function updateStationSummary() {
+        const tbody =
+            document.getElementById(
+                'stationSummaryTable'
+            );
+        if (!tbody) {
+            return;
+        }
+        tbody.innerHTML = '';
+
+        if (!stationSummary.length) {
+            tbody.innerHTML = `
+            <tr>
+                <td
+                    colspan="8"
+                    class="text-center text-muted py-3"
+                >
+                    沒有可分析的 Station
+                </td>
+            </tr>
+        `;
+            return;
+        }
+        stationSummary.forEach(
+            item => {
+                const h8 =
+                    item.h8 || 0
+                const ot =
+                    item.ot || 0
+                const peaks =
+                    item.Peaks || [];
+                const primary =
+                    peaks[0];
+                const cycleTime =
+                    item.CycleTime !== null &&
+                    item.CycleTime !== undefined
+                        ? Number(
+                            item.CycleTime
+                        )
+                        : null;
+                /*
+                 * Peak Range
+                 */
+                let peakRange = '-';
+                if (
+                    item.PrimaryRange &&
+                    item.PrimaryRange.length === 2
+                ) {
+                    peakRange =
+                        `${Number(
+                            item.PrimaryRange[0]
+                        ).toFixed(1)}
+                    ~
+                    ${Number(
+                            item.PrimaryRange[1]
+                        ).toFixed(1)}
+                    pcs`;
+                }
+                /*
+                 * Multi Peak
+                 */
+                const multiPeak =
+                    item.MultiPeak === true;
+                /*
+                 * Main Row
+                 */
+                const tr =
+                    document.createElement(
+                        'tr'
+                    );
+                tr.innerHTML = `
+
+                <td>
+                    <strong>
+                        ${item.Station}
+                    </strong>
+                </td>
+
+                <td class="text-end">
+                    ${
+                    cycleTime !== null
+                        ? `
+                                <strong>
+                                    ${cycleTime.toFixed(1)}
+                                    pcs
+                                </strong>
+                              `
+                        : '-'
+                }
+                </td>
+
+                <td class="text-end">
+                    ${peakRange}
+                </td>
+
+                <td class="text-end">
+                    ${
+                    primary
+                        ? primary.Count
+                        : 0
+                }
+                </td>
+
+                <td class="text-end">
+                    ${
+                    Number(
+                        item.PrimaryCoverage || 0
+                    ).toFixed(1)
+                }%
+                </td>
+
+                <td class="text-end">
+                    ${
+                    primary
+                        ? Number(
+                        primary.P90
+                    ).toFixed(1) + ' pcs'
+                        : '-'
+                }
+                </td>
+
+                <td class="text-end">
+                    ${
+                    h8 !== null
+                        ? `
+                                <strong>
+                                    ${h8.toFixed(0)}
+                                    pcs
+                                </strong>
+                              `
+                        : '-'
+                }
+                </td>
+
+                <td class="text-end">
+                    ${
+                    ot !== null
+                        ? `
+                                <strong>
+                                    ${ot.toFixed(0)}
+                                    pcs
+                                </strong>
+                              `
+                        : '-'
+                }
+                </td>
+
+
+                <td class="text-end">
+                    ${
+                    multiPeak
+                        ? `
+                                <span class="badge text-bg-warning">
+                                    Multi-Peak
+                                </span>
+                              `
+                        : `
+                                <span class="badge text-bg-success">
+                                    Single Peak
+                                </span>
+                              `
+                }
+                </td>
+
+                <td>
+                    ${
+                    multiPeak
+                        ? `
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    onclick="showStationPeaks(
+                                        ${item.Station}
+                                    )"
+                                >
+                                    ${peaks.length} Peaks
+                                </button>
+                              `
+                        : '-'
+                }
+                </td>
+
+            `;
+                tbody.appendChild(tr);
+            }
+        );
+    }
+    function showStationPeaks(station) {
+        const item =
+            stationSummary.find(
+                x =>
+                    Number(x.Station) ===
+                    Number(station)
+            );
+        if (!item) {
+            return;
+        }
+        const tbody =
+            document.getElementById(
+                'stationPeakTable'
+            );
+        const title =
+            document.getElementById(
+                'stationPeakModalTitle'
+            );
+        title.textContent =
+            `Station ${station} - Peak Analysis`;
+        tbody.innerHTML = '';
+        (item.Peaks || []).forEach(
+            (peak, index) => {
+                const tr =
+                    document.createElement(
+                        'tr'
+                    );
+                tr.innerHTML = `
+
+                <td class="text-end">
+                    <strong>
+                        Peak ${index + 1}
+                    </strong>
+                </td>
+
+                <td class="text-end">
+                    ${Number(
+                    peak.Start
+                ).toFixed(1)}
+                    ~
+                    ${Number(
+                    peak.End
+                ).toFixed(1)}
+                    pcs
+                </td>
+
+                <td class="text-end">
+                    <strong>
+                        ${Number(
+                    peak.CycleTime
+                ).toFixed(1)}
+                        pcs
+                    </strong>
+                </td>
+
+                <td class="text-end">
+                    ${peak.Count}
+                </td>
+
+                <td class="text-end">
+                    ${Number(
+                    peak.Coverage
+                ).toFixed(1)}%
+                </td>
+
+                <td class="text-end">
+                    ${Number(
+                    peak.P90
+                ).toFixed(1)}
+                    pcs
+                </td>
+
+                <td class="text-end">
+                    ${Number(
+                    peak.CumulativeCoverage
+                ).toFixed(1)}%
+                </td>
+
+            `;
+                tbody.appendChild(tr);
+            }
+        );
+        const modal =
+            bootstrap.Modal.getOrCreateInstance(
+                document.getElementById(
+                    'stationPeakModal'
+                )
+            );
+        modal.show();
+    }
+
+
+
+
+
+</script>
+{% endblock %}
+
+
+
+
+
+
+
+

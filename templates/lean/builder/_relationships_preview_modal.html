@@ -1,0 +1,178 @@
+<div class="modal fade"
+         id="relationshipsProcessPreviewModal"
+         tabindex="-1"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content">
+
+                <div class="modal-header">
+
+                    <h5 class="modal-title">
+
+                        <i class="bi bi-table me-2"></i>
+
+                        PROCESS LIST PREVIEW
+
+                    </h5>
+
+                    <div class="ms-3 d-flex align-items-center gap-2">
+
+                        <div class="btn-group btn-group-sm"
+                             role="group">
+
+                            <input type="radio"
+                                   class="btn-check"
+                                   name="relationshipsPreviewMode"
+                                   id="previewModeMachineGroup"
+                                   value="machine_group"
+                                   checked
+                                   onchange="loadRelationshipsProcessPreview()">
+
+                            <label class="btn btn-outline-primary"
+                                   for="previewModeMachineGroup">
+
+                                Machine Group
+
+                            </label>
+
+                            <input type="radio"
+                                   class="btn-check"
+                                   name="relationshipsPreviewMode"
+                                   id="previewModeOperation"
+                                   value="operation"
+                                   onchange="loadRelationshipsProcessPreview()">
+
+                            <label class="btn btn-outline-secondary"
+                                   for="previewModeOperation">
+
+                                Operation
+
+                            </label>
+
+                        </div>
+
+                        <span id="relationshipsPreviewCount"
+                              class="badge bg-secondary">
+
+                        0 Process
+
+                    </span>
+
+                        <span id="relationshipsPreviewUpdated"
+                              class="small text-muted">
+                    </span>
+
+                    </div>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
+
+                </div>
+
+                <div class="modal-body p-2 d-flex flex-column">
+
+                    <div class="row g-2 mb-2">
+
+                        <div class="col-md-5">
+
+                            <div class="input-group input-group-sm">
+
+                            <span class="input-group-text">
+                                <i class="bi bi-search"></i>
+                            </span>
+
+                                <input type="text"
+                                       id="relationshipsPreviewSearch"
+                                       class="form-control"
+                                       placeholder="Search Process / Name / Machine / WS..."
+                                       oninput="filterRelationshipsProcessPreview()">
+
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-7 text-end">
+
+                        <span id="relationshipsPreviewSummary"
+                              class="small text-muted">
+                        </span>
+
+                        </div>
+
+                    </div>
+
+                    <div id="relationshipsPreviewMessage"
+                         class="alert alert-info py-2 mb-2 d-none">
+                    </div>
+
+                    <div class="table-responsive border rounded flex-grow-1"
+                         style="min-height:0; overflow:auto;">
+
+                        <table class="table table-sm table-hover table-bordered mb-0"
+                               id="relationshipsProcessPreviewTable">
+
+                            <thead class="table-light sticky-top">
+
+                            <tr>
+                                <th class="text-center">SEQ</th>
+                                <th class="text-center">LEVEL</th>
+                                <th>PROCESS</th>
+                                <th>NAME</th>
+                                <th>PRE-PROCESS</th>
+                                <th>NEXT-PROCESS</th>
+                                <th>MACHINE</th>
+                                <th class="text-end">IE</th>
+                                <th>WS</th>
+                                <th>SECTION</th>
+                                <th class="text-end">OPS</th>
+                            </tr>
+
+                            </thead>
+
+                            <tbody id="relationshipsProcessPreviewBody">
+
+                            <tr>
+                                <td colspan="11"
+                                    class="text-center text-muted py-5">
+
+                                    No data loaded
+
+                                </td>
+                            </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            onclick="loadRelationshipsProcessPreview()">
+
+                        <i class="bi bi-arrow-clockwise me-1"></i>
+                        Refresh
+
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+
+                        Close
+
+                    </button>
+
+                </div>
+
+            </div>
+        </div>
+    </div>

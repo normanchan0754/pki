@@ -1,0 +1,306 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+
+    <style>
+        body {
+            background-color: #F8F9FA;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        /* 筛选盒子美化 */
+        #filter-box {
+            width: 100%;
+            background: #FFFFFF;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
+            margin-bottom: 20px;
+            border: 1px solid #EAEAEA;
+            border-radius: 6px;
+        }
+
+        #filter-box dl {
+            display: flex;
+            align-items: center;
+            min-height: 50px;
+            margin: 0;
+            padding: 10px 20px;
+            border-bottom: 1px dashed #E0E0E0;
+        }
+
+        #filter-box dt {
+            color: #6C757D;
+            font-weight: 600;
+            width: 90px;
+            flex-shrink: 0;
+        }
+
+        #filter-box dd {
+            margin: 5px 8px;
+            padding: 4px 12px;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            background-color: #F1F3F5;
+            color: #495057;
+        }
+
+        #filter-box dd:hover {
+            background-color: #E9ECEF;
+        }
+
+        #filter-box dd.active {
+            color: #FFFFFF;
+            background-color: #0D6EFD;
+            font-weight: bold;
+        }
+
+        /* 已选条件区域 */
+        #filter-box dl.select-row {
+            background: #F8F9FA;
+            border-bottom-width: 0;
+            border-radius: 0 0 6px 6px;
+        }
+
+        #filter-box dl.select-row dd {
+            border: 1px solid #0D6EFD;
+            padding: 2px 4px 2px 10px;
+            background-color: #FFFFFF;
+            color: #0D6EFD;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        #filter-box dl.select-row dd span {
+            width: 18px;
+            height: 18px;
+            display: inline-block;
+            text-align: center;
+            line-height: 16px;
+            background: #DC3545;
+            color: #FFF;
+            margin-left: 8px;
+            cursor: pointer;
+            border-radius: 50%;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        #filter-box dl.select-row dd span:hover {
+            background: #BD2130;
+        }
+    </style>
+
+    <div class="container-fluid py-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-3 col-sm-6">
+                        <div class="input-group">
+                            <span class="input-group-text">年份</span>
+                            <select class="form-select" name="halfyear" id="chooiseHY">
+                                {% for k,v in halfyear %}
+                                    <option value='{{ v }}'>{{ k }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 col-sm-6">
+                        <div class="d-flex align-items-center h-100 ps-2">
+                            <span class="text-secondary me-3">月份排列：</span>
+                            <div class="form-check form-check-inline mb-0">
+                                <input checked class="form-check-input" type="radio" name="inlineRadioOptions" id="inlineRadio1" value="h">
+                                <label class="form-check-label" for="inlineRadio1">横排</label>
+                            </div>
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="radio" name="inlineRadioOptions" id="inlineRadio2" value="v">
+                                <label class="form-check-label" for="inlineRadio2">直排</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div id="filter-box">
+                    <dl>
+                        <dt>可选维度：</dt>
+                        {% for k,v in fielddict.items %}
+                            <dd data-value="{{ k }}">{{ k }}</dd>
+                        {% endfor %}
+                    </dl>
+                    <dl class="select-row">
+                        <dt>已选条件：</dt>
+                        </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="card-title mb-0 text-secondary" style="font-size: 16px;">选择分析报表</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    {% for k,v in jsonlist.items %}
+                        <button class="btn btn-outline-primary px-4 py-2" type="button"
+                                name="rpt" id="rptbutton_{{ forloop.counter }}"
+                                onclick="changejson('{{ v }}')">
+                            <i class="bi bi-table me-1"></i> {{ k }}
+                        </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive text-nowrap p-3">
+                    <table id="tablepolist"
+                           data-toolbar="#toolbar"
+                           data-show-export="true"
+                           data-show-columns="true"
+                           class="table table-sm table-striped table-hover m-0"
+                           data-filter-control="true"
+                           data-show-search-clear-button="true"
+                           data-toggle="table">
+                        <thead>
+                            <tr>
+                                <th>LOADING...</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局存储已选择的参数数组
+        var myParam = [];
+
+        // 使用更现代的事件委托方式处理标签点击，规避原代码中 for 循环和闭包带来的错误
+        document.addEventListener('DOMContentLoaded', function() {
+            var filterBox = document.querySelector('#filter-box dl');
+            var selectedRow = document.querySelector('.select-row');
+
+            if (filterBox) {
+                filterBox.addEventListener('click', function(e) {
+                    var target = e.target;
+                    // 确保点击的是 dd 标签而非其他
+                    if (target.tagName.toLowerCase() === 'dd') {
+                        var val = target.getAttribute('data-value');
+
+                        // 如果尚未激活
+                        if (!target.classList.contains('active')) {
+                            target.classList.add('active');
+
+                            if (myParam.indexOf(val) === -1) {
+                                myParam.push(val);
+                            }
+
+                            // 创建已选择标签
+                            var dd = document.createElement('dd');
+                            dd.id = 'selected_' + val;
+                            dd.innerHTML = val;
+
+                            var span = document.createElement('span');
+                            span.innerHTML = '×';
+                            span.onclick = function() {
+                                // 从已选区域移除
+                                selectedRow.removeChild(dd);
+                                // 从数组中删除
+                                var index = myParam.indexOf(val);
+                                if (index > -1) myParam.splice(index, 1);
+                                // 还原上方标签状态
+                                target.classList.remove('active');
+                            };
+
+                            dd.appendChild(span);
+                            selectedRow.appendChild(dd);
+                        }
+                    }
+                });
+            }
+        });
+
+        // 通用数字判断与格式转换
+        function isNumber(num) {
+            return /^[0-9]+.?[0-9]*$/.test(num);
+        }
+
+        function moneyDelete(num) {
+            if (num !== undefined && num !== null) {
+                return num.toString().replace(/,/gi, '');
+            }
+            return num;
+        }
+
+        // 动态加载并初始化 Bootstrap Table
+        function changejson(data) {
+            var halfyear = document.getElementById("chooiseHY").value;
+            var checkedValue = $("input[name=inlineRadioOptions]:checked").val();
+
+            // 如果没有选维度，默认赋予“客戶”
+            var fieldsindex = myParam.length === 0 ? '客戶' : myParam.join(",");
+
+            // Django URL 动态替换
+            var rawUrl = "{% url 'pkiapp:json_analysis' halfyear='123' jsonstr='456' vorh='789' fieldlist='888' %}";
+            var myurl = rawUrl.replace('123', halfyear)
+                              .replace('456', data)
+                              .replace('789', checkedValue)
+                              .replace('888', encodeURIComponent(fieldsindex));
+
+            var $table = $("#tablepolist");
+            $table.bootstrapTable('destroy');
+
+            $table.bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+                        success: function (res) {
+                            if (!res || res.length === 0) {
+                                $table.html('<thead><tr><th>no data</th></tr></thead>');
+                                return;
+                            }
+
+                            // 动态构建 Columns 映射配置
+                            var columnsArray = [];
+                            var firstRow = res[0];
+
+                            for (var property in firstRow) {
+                                if (firstRow.hasOwnProperty(property)) {
+                                    columnsArray.push({
+                                        "title": property,
+                                        "field": property,
+                                        "class": "text-end th-sm",
+                                        "sortable": true,
+                                        "filterControl": "input"
+                                    });
+                                }
+                            }
+
+                            // 重新渲染表格
+                            $table.bootstrapTable('destroy').bootstrapTable({
+                                data: res,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                exportTypes: ['excel'],
+                                pagination: true, // 建议开启分页以应对大数据量
+                                pageSize: 15
+                            });
+                        },
+                        error: function(xhr, status, error) {
+                            alert("报表数据加载失败，请检查网络或后端配置。");
+                        }
+                    });
+                }
+            });
+        }
+    </script>
+
+{% endblock %}

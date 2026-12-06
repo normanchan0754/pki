@@ -1,0 +1,276 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <style>/* Form controls */
+    .fixed-table-toolbar {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between !important;
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    /* 左側 COLOR BADGE */
+    .fixed-table-toolbar .bs-bars {
+        float: none !important;
+        margin: 0 !important;
+        flex: 1 1 auto;
+    }
+
+    /* 右側 BUTTON */
+    .fixed-table-toolbar .columns,
+    .fixed-table-toolbar .export {
+        float: none !important;
+        margin: 0 !important;
+        margin-left: auto !important;
+    }
+
+    /* 右側按鈕群組靠右 */
+    .fixed-table-toolbar .columns,
+    .fixed-table-toolbar .export {
+        display: inline-flex;
+        align-items: center;
+    }
+    </style>
+    <div class="container-fluid px-3">
+        <!-- Search Form -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-2">
+                <form method="post" class="d-flex align-items-end flex-wrap gap-3">
+                    {% csrf_token %}
+
+                    {% for field in form %}
+                        <div>
+                            <label class="form-label small mb-1">
+                                {{ field.label }}
+                            </label> {{ field }}
+                            {% if field.errors %}
+                                <div class="text-danger small">
+                                    {{ field.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <button type="submit" class="btn btn-primary btn-sm px-4">
+                        <i class="fa fa-search me-1"></i> OK
+                    </button>
+                </form>
+            </div>
+        </div>
+        <!-- Data Table -->
+        <div class="table-responsive">
+            <!-- Toolbar -->
+            <div id="toolbar" class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill bg-secondary">LOW</span> <input type="color" id="heatLow"
+                                                                                value="#dc3545"> <span
+                    class="badge rounded-pill bg-secondary">BASE</span> <input type="color" id="heatBase"
+                                                                               value="#9af9b2"> <span
+                    class="badge rounded-pill bg-secondary">HIGH</span> <input type="color" id="heatHigh"
+                                                                               value="#ffffff">
+            </div>
+            <table id="tablepolist" class="table table-sm table-striped" data-toggle="table" data-toolbar="#toolbar"
+                   data-show-export="true" data-show-columns="true" data-filter-control="true"></table>
+        </div>
+    </div>
+
+    <script>
+        let poListData = [];
+        let heatThreshold = {low: 0, base: 0, high: 0};
+        // HEX → RGB
+        function hexToRgb(hex) {
+            return {
+                r: parseInt(hex.slice(1, 3), 16),
+                g: parseInt(hex.slice(3, 5), 16),
+                b: parseInt(hex.slice(5, 7), 16)
+            };
+        }
+        // 顏色漸變，沿用 dashboard.html 算法
+        function interpolateColor(color1, color2, ratio) {
+            const c1 = hexToRgb(color1);
+            const c2 = hexToRgb(color2);
+            const r = Math.round(c1.r + (c2.r - c1.r) * ratio);
+            const g = Math.round(c1.g + (c2.g - c1.g) * ratio);
+            const b = Math.round(c1.b + (c2.b - c1.b) * ratio);
+            return '#' + [r, g, b]
+                .map(v => v.toString(16).padStart(2, '0'))
+                .join('');
+        }
+        // 取得 Heatmap 顏色
+        function getHeatColor(value) {
+            const {low, base, high} = heatThreshold;
+            const lowColor = $('#heatLow').val();
+            const baseColor = $('#heatBase').val();
+            const highColor = $('#heatHigh').val();
+            if (value <= base) {
+                const ratio = low === base
+                    ? 1
+                    : Math.max(0, Math.min(1, (value - low) / (base - low)));
+                return interpolateColor(lowColor, baseColor, ratio);
+            }
+            const ratio = high === base
+                ? 1
+                : Math.max(0, Math.min(1, (value - base) / (high - base)));
+            return interpolateColor(baseColor, highColor, ratio);
+        }
+        // 數值判斷
+        function getNumericValue(value) {
+            if (value === null || value === undefined || value === '') {
+                return null;
+            }
+            const str = String(value).replace(/,/g, '').trim();
+            if (!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(str)) {
+                return null;
+            }
+            const number = Number(str);
+            return Number.isFinite(number) ? number : null;
+        }
+        // 計算所有欄位共用的 LOW / BASE / HIGH
+        function calculateHeatThreshold(data, fields) {
+            const values = [];
+            data.forEach(row => {
+                fields.forEach(field => {
+                    const value = getNumericValue(row[field]);
+                    if (value !== null) values.push(value);
+                });
+            });
+            values.sort((a, b) => a - b);
+            if (!values.length) {
+                heatThreshold = {low: 0, base: 0, high: 0};
+                return;
+            }
+            const mid = Math.floor(values.length / 2);
+            const median = values.length % 2
+                ? values[mid]
+                : (values[mid - 1] + values[mid]) / 2;
+            {#自動計算中位數#}
+            heatThreshold = {
+                {#low: values[0],#}
+                {#base: median,#}
+                {#high: values[values.length - 1]#}
+                                low: 30,
+                base: 50,
+                high: 80
+            };
+        }
+        function percentFormatter(value) {
+    const number = getNumericValue(value);
+    return number === null ? value : number + '%';
+}
+        // Bootstrap Table Cell Style
+        function heatmapCellStyle(value, row, index, field) {
+            const number = getNumericValue(value);
+            if (number === null) {
+                return {};
+            }
+            const bg = getHeatColor(number);
+            const rgb = hexToRgb(bg);
+            const brightness =
+                (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+            return {
+                css: {
+                    'background-color': bg,
+                    'color': brightness > 150 ? '#212529' : '#ffffff',
+                    'font-weight': '600'
+                }
+            };
+        }
+        function renderPoList(columnsArray) {
+            $("#tablepolist")
+                .bootstrapTable('destroy')
+                .bootstrapTable({
+                    data: poListData,
+                    columns: columnsArray,
+                    striped: true,
+                    filterControl: true,
+                    showExport: true,
+                    showColumns: true,
+                    exportTypes: ['excel'],
+                    exportOptions: {
+                        preventInjection: false
+                    },
+                    formatLoadingMessage: function () {
+                        return 'Loading, please wait';
+                    },
+                    formatNoMatches: function () {
+                        return '<div class="text-center text-muted py-3">No matching records found</div>';
+                    }
+                });
+        }
+        $(document).ready(function () {
+            myurl = "{{ dataurl }}"
+            $("#tablepolist").bootstrapTable({
+                formatLoadingMessage: function () {
+                    return 'Loading, please wait';
+                },
+                formatNoMatches: function () {
+                    return '<div class="text-center text-muted py-3">No matching records found</div>';
+                },
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+                        success: function (data) {
+                            poListData = Array.isArray(data) ? data : [];
+                            // 沒有資料時，清除 Loading 並顯示提示
+                            if (!poListData.length) {
+                                $("#tablepolist").bootstrapTable('load', []);
+                                return;
+                            }
+                            const keys = Object.keys(data[0]);
+                            // 找出所有數字欄位，排除 INDEX
+                            const heatFields = keys.filter(key => {
+                                if (key.toUpperCase().includes('INDEX')) {
+                                    return false;
+                                }
+                                return data.some(row =>
+                                    getNumericValue(row[key]) !== null
+                                );
+                            });
+                            // 所有數字欄位共用同一組門檻
+                            calculateHeatThreshold(data, heatFields);
+                            const columnsArray = keys.map(property => {
+                                const isHeatmap = heatFields.includes(property);
+                                return {
+                                    title: property,
+                                    field: property,
+                                    class: "text-end th-sm",
+                                    sortable: true,
+                                    filterControl: "input",
+                                    {#cellStyle: isHeatmap ? heatmapCellStyle : undefined#}
+                                    cellStyle: isHeatmap ? heatmapCellStyle : undefined,
+formatter: isHeatmap ? percentFormatter : undefined
+                                };
+                            });
+                            renderPoList(columnsArray);
+                        }
+                    })
+                }
+            });
+        })
+        function QTYFormatter(data) {
+            var field = this.field
+            return data.map(function (row) {
+                return +row[field]
+            }).reduce(function (sum, i) {
+                return sum + i
+            }, 0)
+        }
+        $(document).on(
+            'input',
+            '#heatLow, #heatBase, #heatHigh',
+            function () {
+                $('#tablepolist').bootstrapTable('load', poListData);
+            }
+        );
+    </script>
+
+{% endblock %}
+
+
+
+
+
+
+

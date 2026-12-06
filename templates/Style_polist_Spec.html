@@ -1,0 +1,310 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{#{% load thumbnail %}#}
+{% block content %}
+    <script src="{% static 'js/jquery-3.7.1.js' %}"></script>
+    <style>
+        .imgAll li {
+            border: solid 1px #ccc;
+            margin: 5px;
+            float: left;
+            position: relative;
+            box-shadow: 0 0 10px #eee;
+            list-style: none;
+        }
+
+        .delImg {
+            position: absolute;
+            top: -4px;
+            right: -5px;
+            width: 14px;
+            height: 14px;
+            background: #FE2617;
+            border-radius: 50%;
+            display: block;
+            text-align: center;
+            line-height: 14px;
+            color: #fff;
+            font-weight: 400;
+            font-style: normal;
+            cursor: pointer;
+            transform: rotate(45deg);
+            -ms-transform: rotate(45deg);
+            -moz-transform: rotate(45deg);
+            -webkit-transform: rotate(45deg);
+            -o-transform: rotate(45deg);
+        }
+
+        .addImg {
+            position: absolute;
+            top: -4px;
+            right: 80px;
+            width: 14px;
+            height: 14px;
+            background: #219A44;
+            border-radius: 50%;
+            display: block;
+            text-align: center;
+            line-height: 14px;
+            color: #fff;
+            font-weight: 400;
+            font-style: normal;
+            cursor: pointer;
+        }
+
+        .selected-img {
+            width: 140px;
+            height: 165px;
+            position: relative;
+            display: inline-block;
+            overflow: hidden;
+            border: solid #b1c6c1 1px;
+            border-radius: 10px;
+            margin-right: 10px;
+
+        }
+
+        /*缩略图片聚焦样式*/
+        .selected-img:hover {
+            border: solid #25adc6 2px;
+        }
+    </style>
+    <div id="full">
+        <div class="header col-sm-12  col-xs-12 text-md-center">
+            <h1 class="title col-xs-12">{{ qs.season_text }} {{ qs.style_text }}</h1>
+        </div>
+    </div>
+    {#    container#}
+    <div class="row">
+        <div class="col-sm-2 text-center border ">
+            <div class="row">
+                <div class="row image-container col-8">
+                    <img class="img-fluid img-thumbnail" src='/media/{{ qs.photo }}'>
+                </div>
+                <div class="row  col-6">
+                    <div class="row image-container">
+                        <img id="model-pic" class="img-fluid img-thumbnail" src='/media/{{ qs.photo }}'
+                             alt='待選' style="height:80px;">
+                    </div>
+{#                    <div class="row">#}
+{#                        <button type="button" class="btn btn-success" onclick="SaveImgModal('photo')">小圖</button>#}
+{#                    </div>#}
+                    <div class="row">
+                        <button type="button" class="btn btn-success" onclick="SaveImgModal('photolarge')">大圖</button>
+                    </div>
+                    <div class="row">
+                        <h5>設置到大小圖</h5>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="row image-container col-12">
+                    <a href="/media/{{ qs.photolarge }}">
+                    <img class="img-fluid img-thumbnail" src='/media/{{ qs.photolarge }}'>
+                        </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-10 text-start border">
+            {#            <div class="row">#}
+            {#                <button type="button" class="col-1 btn btn-success" onclick="SaveImg()">SAVE</button>#}
+            {#            </div>#}
+            <div>
+                <div class="row">
+                    <div id="myDiv" class="col-12 image-container">
+                        {% for item in piclist %}
+                            <img src='/media/{{ item }}'
+                                 class="selected-img img-thumbnail"
+                                 style="height:160px; width: 120px" ondblclick="delete_img(this)"
+                                 onclick="getProperty()">
+                        {% endfor %}
+
+                    </div>
+                </div>
+                <div class="row">
+                    <label for="formFile" class="form-label">選擇 SPEC PDF 文件增加圖片</label>
+                    <div class="col-1">
+                        <button type="button" class="btn btn-success" onclick="SaveImg()">SAVE</button>
+                    </div>
+                    <div class="col-10">
+                        <form id="upload">
+                            {# 需要将csrftoken标签加在form标签中 #}
+                            {% csrf_token %}
+                            <div>
+                                <input type="file" name="pdf_files" onchange="uploadpdf(this)" class="form-control"
+                                       id="btn" accept="application/pdf">
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="row">
+                    <div id="upload_image">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="content" ></div>
+    {# 注意必须用form标签 #}
+    {% comment %}    <div class="">
+        <img alt="待选图片" class='selected-img' src='/media/USER.jpg' onclick="delete_img(this)">
+        <a href="">x</a>
+    </div>{% endcomment %}
+
+    {#    <script src="{% static 'js/jquery-cookie-1.4.1.js' %}"></script>#}
+
+
+    <script>
+
+        var tmpImage = new Image();
+        //var csrftoken = $.cookie('csrftoken');
+        function uploadpdf(obj) {
+            {# 注意这里newFormData对象时～将外层form标签的dom对象作为参数传进去 #}
+            var formdata = new FormData($('#upload')[0]);
+            $.ajax({
+                url: '{% url "pkiapp:multi_files" %}',
+                dataType: 'json',// 返回值类型 一般设置为json
+                type: 'post',
+                {# 直接将formdata当作参数传过去，加上下面的设置自动进行了csrftoken认证了 #}
+                //headers: {"X-CSRFToken": csrftoken},//django默认拒绝post请求，必须加 csrftoken，否则请求被屏蔽
+                data: formdata,
+                processData: false, //不处理数据
+                contentType: false, //不设置内容类型
+                async: false,//必须设置为同步模式，否则success方法没有返回值!!!!!!!!!!!!!!!
+                success: function (data) {
+                    for (i = 0; i < data["image_list"].length; i++) {
+                        $("#upload_image").before("<div class=\"selected-img col-md-1 img-thumbnail\">\n" +
+                            "    <img ondblclick=\"add_img(this)\" height=160px width = 120px src=\"/media/tempimg/" + data["image_list"][i] + "\">\n" +
+                            "</div>");
+                    }
+                    alert('上传成功啦！');
+                },
+                error: function (error) {
+                    alert("服务器异常");
+                }
+            })
+        }
+
+        function add_img(e) {
+            var bigImg = document.createElement("img");		//创建一个img元素
+            bigImg.width = 120;
+            bigImg.height = 160;
+            bigImg.classList.add("img-thumbnail");
+            bigImg.ondblclick = delete_img(this)
+            bigImg.src = $(e).attr('src');   //给img元素的src属性赋值
+            //bigImg.width="320";  //320个像素 不用加px
+            var myDiv = document.getElementById('myDiv'); //获得dom对象
+            myDiv.appendChild(bigImg);
+            $(e).closest('.selected-img').remove();
+        }
+
+        function delete_img(e) {
+            console.log($(e).closest('.selected-img'))
+            $(e).closest('.selected-img').remove();
+        }
+
+        function SaveImg(e) {
+            var tableFields = document.getElementById("myDiv");
+            {#var imglist = {};                              // JSON & JSON ARRARY#}
+            var imglist = {};                              // JSON & JSON ARRARY
+            imglist['imgs'] = new Array();                             // JSON & JSON ARRARY
+            {#var style = '{{ qs.style_text }}';#}
+            {#var season = '{{ qs.season_text }}';#}
+            imglist['style'] = '{{ qs.style_text }}';
+            imglist['season'] = '{{ qs.season_text }}';
+            var rootpath = 'http://localhost/';
+            var children = tableFields.children;
+            var serverIp = window.location.hostname;
+            for (var i = 0; i < children.length; i++) {
+                if (children[i].tagName = 'IMG') {
+                    imglist.imgs.push({
+                        "id": i,
+                        {#"src": children[i].src.replace(rootpath,''),#}
+                        "src": children[i].src,
+
+                    });
+                }
+                ;
+            }
+            console.log(imglist)
+            {% comment %}            for (var i = 0; i < children.length; i++) {
+                            var tableChild = children[i].src;
+                                imglist[i]=tableChild;
+                         };{% endcomment %}
+            $.ajax({
+                url: "{% url 'pkiapp:polist_style_spec_update' %}",
+                type: 'post',
+                data: {
+                    dataType: 'json',// 返回值类型 一般设置为json
+                    'imgs': JSON.stringify(imglist),
+                    csrfmiddlewaretoken: '{{ csrf_token }}',
+                },
+
+                success: function callback(response) {
+                    /* do whatever with the response */
+                    alert('已上傳');
+                    location.reload();
+                },
+                error: function (error) {
+                    alert("服务器异常");
+                }
+
+            });
+        }
+
+        function getProperty() {
+            var is = event.currentTarget;
+
+            console.log($(is)); //获取当前元素，类同this
+            {#console.log(event.target);  //返回绑定事件的元素#}
+            {##}
+            {#console.log(event.target.nodeName)　 //获取事件触发元素标签name#}
+            {#console.log(event.target.className)　  //获取事件触发元素classname#}
+            {#console.log(event.target.innerHTML)　　  //获取事件触发元素的内容#}
+            {#console.log(event.target.id)　//获取事件触发元素id#}
+            {#console.log(event.target.src)　//获取事件触发元素id#}
+            {##}
+            {#console.log(event.currentTarget.nodeName)　 //获取事件绑定元素标签name#}
+            {#console.log(event.currentTarget.className)　  //获取事件绑定元素classname#}
+            {#console.log(event.currentTarget.innerHTML)　　  //获取事件绑定元素的内容#}
+            {#console.log(event.currentTarget.id)　//获取事件绑定元素id#}
+
+            tmpImage.src = event.target.src
+            document.getElementById("model-pic").src = tmpImage.src;
+        }
+
+        function SaveImgModal(fieldname) {
+            var src = document.getElementById("model-pic").src;
+            var imglist = {};                              // JSON & JSON ARRARY
+            imglist['imgs'] = new Array();                             // JSON & JSON ARRARY
+            imglist['style'] = '{{ qs.style_text }}';
+            imglist['season'] = '{{ qs.season_text }}';
+            imglist['src'] = src
+            imglist['fieldname']=fieldname
+            console.log(imglist,'aaaaaaaaaaaaaaaaaaaaaaa')
+            $.ajax({
+                url: "{% url 'pkiapp:polist_style_update_pic' %}",
+                type: 'post',
+                data: {
+                    dataType: 'json',// 返回值类型 一般设置为json
+                    'imgs': JSON.stringify(imglist),
+                    csrfmiddlewaretoken: '{{ csrf_token }}',
+                },
+
+                success: function callback(response) {
+                    alert('已上傳');
+                    location.reload();
+                },
+                error: function (error) {
+                    alert("服务器异常");
+                }
+            });
+        }
+
+
+
+
+    </script>
+{% endblock %}
+
+

@@ -1,0 +1,2040 @@
+{#{% extends 'basePRD26.html' %}#}
+{% block content %}
+    <style>
+    #productionTimeline {
+    position: relative;
+}
+
+.timeline-photo {
+    display: block;
+    object-fit: contain;
+}
+        .production-timeline-card {
+            width: 100%;
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px 18px 10px;
+            box-sizing: border-box;
+        }
+
+        .production-timeline-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 8px;
+        }
+
+        .production-timeline-title {
+            font-size: 19px;
+            font-weight: 600;
+            color: #222;
+        }
+
+        .production-timeline-subtitle {
+            font-size: 12px;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        .production-timeline-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: nowrap;
+        }
+
+        .production-timeline-control {
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            color: #333;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .production-timeline-control:focus {
+            border-color: #999;
+        }
+
+        .production-timeline-label {
+            font-size: 12px;
+            color: #777;
+            white-space: nowrap;
+        }
+
+        #productionTimeline {
+            width: 100%;
+        }
+
+        @media (max-width: 768px) {
+            .production-timeline-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .production-timeline-controls {
+                width: 100%;
+            }
+
+            .production-timeline-control {
+                flex: 1;
+            }
+        }
+    </style>
+
+    <div class="production-timeline-card">
+        <!-- =================================================
+             Header
+        ================================================= -->
+        <div class="production-timeline-header">
+            <div>
+                <div class="production-timeline-title">
+                    生產排程
+                </div>
+                <div class="production-timeline-subtitle" id="productionTimelineSubtitle">
+                    生產期間 / 數量 / 貨期
+                </div>
+            </div>
+            <!-- =================================================
+                 Controls
+            ================================================= -->
+            <div class="production-timeline-controls">
+                    <span class="production-timeline-label">
+                    PLAN
+                </span> <select id="timelineSource" class="production-timeline-control">
+                <option value="erp">ERP</option>
+                <option value="plan">TRONG</option>
+            </select>
+                <span class="production-timeline-label">
+                    FACTORY
+                </span> <select id="timelineFactory" class="production-timeline-control"> </select> <span
+                                    class="production-timeline-label">
+                    GROUP
+                </span> <select id="timelineGroup" class="production-timeline-control">
+                <option value="" selected>
+                    ALL
+                </option>
+            </select>
+<span class="production-timeline-label">
+    START
+</span>
+<select id="timelineMonth" class="production-timeline-control">
+</select>
+
+<span class="production-timeline-label">
+    RANGE
+</span>
+<select id="timelinePeriod" class="production-timeline-control">
+    <option value="1">1 THANG</option>
+    <option value="3">3 THANG</option>
+    <option value="6" selected>6 THANG</option>
+</select>
+
+<span class="production-timeline-label">
+    STYLE
+</span>
+<select id="timelineStyle" class="production-timeline-control">
+    <option value="">ALL</option>
+</select>
+            </div>
+        </div>
+        <!-- =================================================
+             Timeline
+        ================================================= -->
+        <div id="productionTimeline"></div>
+    </div>
+
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+
+    <script>
+        /* =====================================================
+           Django Data
+        ===================================================== */
+        const rawTimelineData =
+            {{ timeline_data|safe }};
+        let factoryGroups =
+            {{ factory_groups|safe }};
+        /*
+         * Python 傳進來的預設月份
+         *
+         * 例如：
+         *
+         * 2026 / 08
+         *
+         * → 預設：
+         *
+         * 2026 / 09
+         */
+        const defaultYear =
+            Number('{{ default_year|default:"" }}');
+        const defaultMonth =
+            Number('{{ default_month|default:"" }}');
+        /*
+         * Factory
+         *
+         * Python 已經限制：
+         *
+         * A01
+         * A02
+         * A03
+         *
+         * 不存在「全部」
+         */
+        const sourceSelect =
+            document.getElementById('timelineSource');
+        const factorySelect =
+            document.getElementById(
+                'timelineFactory'
+            );
+        const groupSelect =
+            document.getElementById(
+                'timelineGroup'
+            );
+        const monthSelect =
+            document.getElementById(
+                'timelineMonth'
+            );
+        const periodSelect =
+    document.getElementById(
+        'timelinePeriod'
+    );
+
+const styleSelect =
+    document.getElementById(
+        'timelineStyle'
+    );
+        const timelineContainer =
+            document.getElementById(
+                'productionTimeline'
+            );
+        const subtitle =
+            document.getElementById(
+                'productionTimelineSubtitle'
+            );
+        function updateFactoryOptions() {
+            const currentFactory = factorySelect.value;
+            const factories = [
+                ...new Set(
+                    rawTimelineData
+                        .map(item => item.factory)
+                        .filter(Boolean)
+                )
+            ].sort();
+            factorySelect.innerHTML = '';
+            factories.forEach(factory => {
+                const option = document.createElement('option');
+                option.value = factory;
+                option.textContent = factory;
+                factorySelect.appendChild(option);
+            });
+            // 新月份仍有目前 Factory → 保留
+            if (factories.includes(currentFactory)) {
+                factorySelect.value = currentFactory;
+            }
+            // 沒有 → 優先 A，否則第一個 Factory
+            else if (factories.includes('A')) {
+                factorySelect.value = 'A';
+            } else if (factories.length) {
+                factorySelect.value = factories[0];
+            }
+        }
+        function updateGroupOptions() {
+            const factory =
+                factorySelect.value;
+            const groups =
+                factoryGroups[factory] || [];
+            groupSelect.innerHTML = '';
+            // -----------------------------
+            // 全部
+            // -----------------------------
+            const allOption =
+                document.createElement(
+                    'option'
+                );
+            allOption.value = '';
+            allOption.textContent =
+                'ALL';
+            allOption.selected = true;
+            groupSelect.appendChild(
+                allOption
+            );
+            // -----------------------------
+            // GROUP
+            // -----------------------------
+            groups.forEach(group => {
+                const option =
+                    document.createElement(
+                        'option'
+                    );
+                option.value = group;
+                option.textContent = group;
+                groupSelect.appendChild(
+                    option
+                );
+            });
+        }
+function updateStyleOptions() {
+    const currentStyle = styleSelect.value;
+
+    const styles = [
+        ...new Set(
+            rawTimelineData
+                .filter(item => {
+                    if (factorySelect.value &&
+                        item.factory !== factorySelect.value) {
+                        return false;
+                    }
+
+                    if (groupSelect.value &&
+                        item.group !== groupSelect.value) {
+                        return false;
+                    }
+
+                    return true;
+                })
+                .map(item => String(item.style || '').trim())
+                .filter(Boolean)
+        )
+    ].sort();
+
+    styleSelect.innerHTML = '';
+
+    const allOption = document.createElement('option');
+    allOption.value = '';
+    allOption.textContent = 'ALL';
+    styleSelect.appendChild(allOption);
+
+    styles.forEach(style => {
+        const option = document.createElement('option');
+        option.value = style;
+        option.textContent = style;
+        styleSelect.appendChild(option);
+    });
+
+    if (styles.includes(currentStyle)) {
+        styleSelect.value = currentStyle;
+    } else {
+        styleSelect.value = '';
+    }
+}
+        /* =====================================================
+           月份選單
+        ===================================================== */
+function buildMonthOptions() {
+    monthSelect.innerHTML = '';
+
+    const baseDate =
+        new Date(
+            defaultYear,
+            defaultMonth - 1,
+            1
+        );
+
+    for (
+        let i = 0;
+        i < 12;
+        i++
+    ) {
+        const d =
+            new Date(
+                baseDate
+            );
+
+        d.setMonth(
+            d.getMonth() + i
+        );
+
+        const year =
+            d.getFullYear();
+
+        const month =
+            d.getMonth() + 1;
+
+        const option =
+            document.createElement(
+                'option'
+            );
+
+        option.value =
+            year +
+            '-' +
+            String(month)
+                .padStart(2, '0');
+
+        option.textContent =
+            year +
+            '/' +
+            String(month)
+                .padStart(2, '0');
+
+        monthSelect.appendChild(
+            option
+        );
+    }
+
+    monthSelect.value =
+        defaultYear +
+        '-' +
+        String(defaultMonth)
+            .padStart(2, '0');
+
+    periodSelect.value = '6';
+}
+        buildMonthOptions();
+
+        /* =====================================================
+           日期
+        ===================================================== */
+        function parseDate(value) {
+            if (!value) {
+                return null;
+            }
+            return new Date(
+                value +
+                'T00:00:00'
+            );
+        }
+        function formatDate(value) {
+            if (!value) {
+                return '';
+            }
+            const d =
+                parseDate(value);
+            return (
+                {#d.getFullYear() +#}
+                {#'-' +#}
+                String(
+                    d.getMonth() + 1
+                ).padStart(2, '0') +
+                '-' +
+                String(
+                    d.getDate()
+                ).padStart(2, '0')
+            );
+        }
+        /* =====================================================
+           月份範圍
+        ===================================================== */
+        function getMonthRange(
+            year,
+            month
+        ) {
+            /*
+             * 月初
+             */
+            const start =
+                new Date(
+                    year,
+                    month - 1,
+                    1
+                );
+            /*
+             * 月尾
+             */
+            const end =
+                new Date(
+                    year,
+                    month,
+                    0
+                );
+            return {
+                start: start,
+                end: end
+            };
+        }
+        function getDeliveryLimit(
+            year,
+            month
+        ) {
+            const monthEnd = new Date(
+                year,
+                month,
+                0
+            );
+            {#10天#}
+            monthEnd.setDate(
+                monthEnd.getDate() + 10
+            );
+            return monthEnd;
+        }
+        /* =====================================================
+           Style Colors
+
+           同一 STYLE 永遠同一顏色
+
+           BLANK → 深灰
+        ===================================================== */
+        const styleColors = [
+            '#4e79a7',
+            '#59a14f',
+            '#f28e2b',
+            '#e15759',
+            '#b07aa1',
+            '#76b7b2',
+            '#edc949',
+            '#af7aa1',
+            '#9c755f',
+            '#bab0ab',
+            '#499894',
+            '#86bc86',
+            '#d37295',
+            '#79706e',
+            '#d4a6c8',
+            '#8cd17d',
+            '#b6992d',
+            '#a0cbe8',
+            '#ff9da7',
+            '#bab0ac',
+            '#9c9ede',
+            '#bd9e39',
+            '#637939',
+            '#8c6d31',
+            '#843c39',
+            '#7b4173',
+            '#3182bd',
+            '#31a354',
+            '#756bb1',
+            '#e6550d'
+        ];
+        const styleColorMap = {};
+        function rebuildStyleColorMap() {
+            Object.keys(styleColorMap).forEach(
+                key => delete styleColorMap[key]
+            );
+            const styles = [
+                ...new Set(
+                    rawTimelineData
+                        .map(
+                            item =>
+                                String(item.style || '')
+                                    .trim()
+                                    .toUpperCase()
+                        )
+                        .filter(Boolean)
+                        .filter(style => style !== 'BLANK')
+                )
+            ].sort();
+            styles.forEach(
+                (style, index) => {
+                    styleColorMap[style] =
+                        styleColors[
+                        index % styleColors.length
+                            ];
+                }
+            );
+            styleColorMap['BLANK'] = '#555555';
+        }
+        /*
+         * 顏色表建立在全部資料上。
+         *
+         * 這樣切換月份時，
+         * 同一 STYLE 不會因為月份不同
+         * 而換顏色。
+         */
+
+        /* =====================================================
+           Filter Data
+        ===================================================== */
+        function getFilteredData() {
+            const factory =
+                factorySelect.value;
+            const group =
+                groupSelect.value;
+            const monthValue =
+                monthSelect.value;
+            const period =
+    Number(
+        periodSelect.value || 6
+    );
+            if (!monthValue) {
+                return [];
+            }
+            const [
+                year,
+                month
+            ] =
+                monthValue
+                    .split('-')
+                    .map(Number);
+const range =
+    getMonthRange(
+        year,
+        month,
+        period
+    );
+            /*
+             * 過濾 Factory
+             *
+             * + 生產日期與月份有交集
+             *
+             * 不是只判斷 start。
+             *
+             * 例如：
+             *
+             * 生產：
+             * 08/28 ~ 09/03
+             *
+             * 9 月仍然要顯示。
+             */
+            return rawTimelineData
+                .filter(
+                    item => {
+                        if (
+                            !item.style
+                        ) {
+                            return false;
+                        }
+                        if (
+                            item.factory !==
+                            factory
+                        ) {
+                            return false;
+                        }
+                        if (
+                            group &&
+                            item.group !==
+                            group
+                        ) {
+                            return false;
+                        }
+                        if (
+    styleSelect.value &&
+    item.style !==
+    styleSelect.value
+) {
+    return false;
+}
+                        const start =
+                            parseDate(
+                                item.start
+                            );
+                        const end =
+                            parseDate(
+                                item.end
+                            );
+                        if (
+                            !start ||
+                            !end
+                        ) {
+                            return false;
+                        }
+                        /*
+                         * 生產區段與月份有交集
+                         */
+                        if (
+                            end < range.start ||
+                            start > range.end
+                        ) {
+                            return false;
+                        }
+                        return true;
+                    }
+                )
+                .map(
+                    item => {
+                        return {
+                            ...item,
+                            delivery:
+                                (
+                                    item.delivery &&
+                                    item.delivery <
+                                    '2090-01-01'
+                                )
+                                    ?
+                                    item.delivery
+                                    :
+                                    null
+                        };
+                    }
+                );
+        }
+        /* =====================================================
+           Render Timeline
+        ===================================================== */
+        function renderTimeline() {
+            const timelineData =
+                getFilteredData();
+            // =================================================
+            // 移除「所有貨期都早於 START DATE」的生產段
+            // =================================================
+            const filteredTimelineData = timelineData.filter(item => {
+                const startDate = parseDate(item.start);
+                const deliveries = item.delivery_details || [];
+                // 沒有貨期資料 → 保留生產段
+                if (!deliveries.length || !startDate) {
+                    return true;
+                }
+                // 只要有一個貨期 >= START DATE，就保留
+                return deliveries.some(detail => {
+                    const delivery = parseDate(detail.delivery);
+                    return delivery && delivery >= startDate;
+                });
+            });
+            /*
+             * Subtitle
+             */
+            subtitle.textContent =
+                (
+                    factorySelect.value ||
+                    ''
+                ) +
+                ' · ' +
+                (
+                    groupSelect.value ||
+                    'ALL'
+                ) +
+                ' · 生產期間 / 數量 / 貨期';
+            /*
+             * 沒有資料
+             */
+            if (
+                filteredTimelineData.length === 0
+            ) {
+                timelineContainer.innerHTML = `
+
+                <div style="
+                    padding:50px;
+                    text-align:center;
+                    color:#999;
+                ">
+
+                    沒有生產資料
+
+                </div>
+
+            `;
+                return;
+            }
+            /* =================================================
+               款號 Y 軸
+
+               同一 GROUP + STYLE 只出現一行
+            ================================================= */
+            const timelineStyles = [];
+            filteredTimelineData.forEach(
+                item => {
+                    const key =
+                        item.group +
+                        "|" +
+                        item.style;
+                    if (
+                        !timelineStyles.includes(
+                            key
+                        )
+                    ) {
+                        timelineStyles.push(
+                            key
+                        );
+                    }
+                    item.yKey = key;
+                }
+            );
+            /* =================================================
+               日期
+            ================================================= */
+            const dates = [];
+            filteredTimelineData.forEach(
+                item => {
+                    const start =
+                        parseDate(
+                            item.start
+                        );
+                    const end =
+                        parseDate(
+                            item.end
+                        );
+                    if (start) {
+                        dates.push(
+                            start
+                        );
+                    }
+                    if (end) {
+                        dates.push(
+                            end
+                        );
+                    }
+                    /*
+                     * 貨期加入日期範圍
+                     *
+                     * 只允許到「下個月 10 號」
+                     *
+                     * 例如：
+                     * 選 2026/09
+                     * → 最後允許 2026/10/10
+                     */
+                    if (
+                        item.delivery
+                    ) {
+                        const delivery =
+                            parseDate(
+                                item.delivery
+                            );
+                        if (
+                            delivery
+                        ) {
+                            const monthValue =
+                                monthSelect.value;
+                            const [
+                                selectedYear,
+                                selectedMonth
+                            ] =
+                                monthValue
+                                    .split('-')
+                                    .map(Number);
+                            {#多顯示10天#}
+const period =
+    Number(
+        periodSelect.value || 6
+    );
+
+const range =
+    getMonthRange(
+        selectedYear,
+        selectedMonth,
+        period
+    );
+
+const deliveryLimit =
+    new Date(
+        range.end
+    );
+
+deliveryLimit.setDate(
+    deliveryLimit.getDate() + 10
+);
+                            if (
+                                delivery <=
+                                deliveryLimit
+                            ) {
+                                dates.push(
+                                    delivery
+                                );
+                            }
+                        }
+                    }
+                }
+            );
+            let minDate =
+                new Date(
+                    Math.min(
+                        ...dates
+                    )
+                );
+            let maxDate =
+                new Date(
+                    Math.max(
+                        ...dates
+                    )
+                );
+            /*
+             * 左右留 2 天
+             */
+            minDate.setDate(
+                minDate.getDate() - 2
+            );
+            maxDate.setDate(
+                maxDate.getDate() + 2
+            );
+            /* =================================================
+               Production BAR
+
+               使用 Scatter Line
+            ================================================= */
+            const productionTraces = [];
+            const blankBarShapes = [];
+
+            filteredTimelineData.forEach(
+                item => {
+                    const styleKey =
+                        String(
+                            item.style || ''
+                        )
+                            .trim()
+                            .toUpperCase();
+                    /*
+                     * BLANK = 深灰
+                     */
+                    const barColor =
+                        styleColorMap[
+                            styleKey
+                            ] ||
+                        '#555555';
+                    if (
+                        !item.start ||
+                        !item.end
+                    ) {
+                        return;
+                    }
+                    const start =
+                        parseDate(
+                            item.start
+                        );
+                    const end =
+                        parseDate(
+                            item.end
+                        );
+                    const y =
+                        item.yKey;
+                    const monthValue =
+                        monthSelect.value;
+                    const [
+                        selectedYear,
+                        selectedMonth
+                    ] =
+                        monthValue
+                            .split('-')
+                            .map(Number);
+const period =
+    Number(
+        periodSelect.value || 6
+    );
+
+const range =
+    getMonthRange(
+        selectedYear,
+        selectedMonth,
+        period
+    );
+
+const deliveryLimit =
+    new Date(
+        range.end
+    );
+
+deliveryLimit.setDate(
+    deliveryLimit.getDate() + 10
+);
+                    const isRemote =
+                        item.delivery &&
+                        parseDate(item.delivery) >
+                        deliveryLimit;
+
+                    /* =================================================
+                       單日生產
+                    ================================================= */
+                    if (
+                        item.start ===
+                        item.end
+                    ) {
+                        productionTraces.push({
+                            type:
+                                'scatter',
+                            mode:
+                                'markers+text',
+                            x: [
+                                start
+                            ],
+                            y: [
+                                y
+                            ],
+                            marker: {
+                                size: 14,
+                                color:
+                                barColor
+                            },
+                            text: [
+                                Number(
+                                    item.quantity
+                                )
+                                    .toLocaleString()
+                            ],
+                            textposition:
+                                'middle center',
+                            textfont: {
+                                size: 10,
+                                color: '#111111'
+                            },
+                            hovertemplate:
+                                '<b>' +
+                                item.style +
+                                '</b>' +
+                                '<br>日期：' +
+                                item.start +
+                                '<br>數量：' +
+                                Number(
+                                    item.quantity
+                                )
+                                    .toLocaleString() +
+                                '<br>貨期：' +
+                                (
+                                    item.delivery ||
+                                    '-'
+                                ) +
+                                '<br>BUY：' +
+                                (
+                                    item.buy ||
+                                    '-'
+                                ) +
+                                '<br>客戶：' +
+                                (
+                                    item.customer ||
+                                    '-'
+                                ) +
+                                '<br>季節：' +
+                                (
+                                    item.season ||
+                                    '-'
+                                ) +
+                                '<extra></extra>',
+                            hoverlabel: {
+                                bgcolor: '#f3f3f3',
+                                bordercolor: '#bbbbbb',
+                                font: {
+                                    color: '#222222',
+                                    size: 12
+                                }
+                            },
+                            showlegend:
+                                false
+                        });
+                    }
+
+
+                    /* =================================================
+                       多日生產
+                    ================================================= */
+                    else {
+                        if (styleKey === 'BLANK') {
+                            blankBarShapes.push({
+                                type: 'rect',
+                                xref: 'x',
+                                yref: 'y',
+                                x0: start,
+                                x1: end,
+                                y0: y,
+                                y1: y,
+                                y0shift: -0.32,
+                                y1shift: 0.32,
+                                line: {
+                                    color: '#555555',
+                                    width: 2
+                                },
+                                fillcolor: 'rgba(0,0,0,0)',
+                                layer: 'above'
+                            });
+                            return;
+                        }
+                        productionTraces.push({
+                            type:
+                                'scatter',
+                            mode:
+                                'lines+text',
+                            // x: [
+                            //     start,
+                            //     isRemote
+                            //         ? deliveryLimit
+                            //         : end
+                            // ],
+                            x: [
+                                start,
+                                end
+                            ],
+                            y: [
+                                y,
+                                y
+                            ],
+                            line: {
+                                width: 24,
+                                color:
+                                barColor
+                            },
+                            text: [
+                                '',
+                                isRemote
+                                    ? ''
+                                    : Number(item.quantity).toLocaleString()
+                            ],
+                            textposition:
+                                'middle center',
+                            textfont: {
+                                size: 11,
+                                color: '#111111'
+                            },
+                            hovertemplate:
+                                '<b>' +
+                                item.style +
+                                '</b>' +
+                                '<br>生產：' +
+                                item.start +
+                                ' ～ ' +
+                                item.end +
+                                {#'<br>貨期：' +#}
+                                {#(#}
+                                {#    item.delivery ||#}
+                                {#    '-'#}
+                                {#) +#}
+                                '<br>數量：' +
+                                Number(
+                                    item.quantity
+                                )
+                                    .toLocaleString() +
+                                {#'<br>BUY：' +#}
+                                {#(#}
+                                {#    item.buy ||#}
+                                {#    '-'#}
+                                {#) +#}
+                                {#'<br>客戶：' +#}
+                                {#(#}
+                                {#    item.customer ||#}
+                                {#    '-'#}
+                                {#) +#}
+                                {#'<br>季節：' +#}
+                                {#(#}
+                                {#    item.season ||#}
+                                {#    '-'#}
+                                {#) +#}
+                                '<extra></extra>',
+                            hoverlabel: {
+                                bgcolor: '#f3f3f3',
+                                bordercolor: '#bbbbbb',
+                                font: {
+                                    color: '#222222',
+                                    size: 12
+                                }
+                            },
+                            showlegend:
+                                false
+                        });
+                    }
+                }
+            );
+
+
+
+            /* =================================================
+               貨期 Marker
+
+               每一個生產區段自己的貨期
+            ================================================= */
+            const deliveryX = [];
+            const deliveryY = [];
+            const deliveryText = [];
+            const deliveryColor = [];
+            filteredTimelineData.forEach(item => {
+                const deliveries = item.delivery_details || [];
+                const yKey = item.yKey;
+                deliveries.forEach(detail => {
+                    const delivery = parseDate(detail.delivery);
+                    if (!delivery) return;
+                    // 貨期早於 START DATE，不顯示
+                    const startDate = parseDate(item.start);
+                    if (startDate && delivery < startDate) return;
+                    const monthValue = monthSelect.value;
+                    const [selectedYear, selectedMonth] =
+                        monthValue.split('-').map(Number);
+const period =
+    Number(
+        periodSelect.value || 6
+    );
+
+const range =
+    getMonthRange(
+        selectedYear,
+        selectedMonth,
+        period
+    );
+
+const deliveryLimit =
+    new Date(
+        range.end
+    );
+
+deliveryLimit.setDate(
+    deliveryLimit.getDate() + 10
+);
+                    if (delivery > deliveryLimit) return;
+                    const deliveryQty = Number(detail.quantity || 0);
+                    deliveryColor.push(
+                        deliveryQty < 50
+                            ? '#a6a5a3'
+                            : '#43a047'
+                    );
+                    deliveryX.push(delivery);
+                    deliveryY.push(yKey);
+                    deliveryText.push(
+                        {#'<b>' + item.style + '</b>' +#}
+                        '<br>貨期：' + detail.delivery +
+                        '<br>數量：' +
+                        Number(detail.quantity).toLocaleString()
+                        {#'<br>生產：' + item.start +#}
+                        {#' ～ ' + item.end +#}
+                        {#'<br>本段總量：' +#}
+                        {#Number(item.quantity).toLocaleString()#}
+                    );
+                    dates.push(delivery);
+                });
+            });
+            const remoteArrowX = [];
+            const remoteArrowY = [];
+            const remoteArrowText = [];
+            const remoteArrowHoverText = [];
+            timelineData.forEach(item => {
+                const delivery = parseDate(item.delivery);
+                if (!delivery) return;
+                const monthValue = monthSelect.value;
+                const [selectedYear, selectedMonth] =
+                    monthValue.split('-').map(Number);
+const period =
+    Number(
+        periodSelect.value || 6
+    );
+
+const range =
+    getMonthRange(
+        selectedYear,
+        selectedMonth,
+        period
+    );
+
+const deliveryLimit =
+    new Date(
+        range.end
+    );
+
+deliveryLimit.setDate(
+    deliveryLimit.getDate() + 10
+);
+                // 只處理超出顯示範圍的貨期
+                if (delivery <= deliveryLimit) return;
+                // ▶ 放在 BAR 右邊 2 天
+                const arrowDate = new Date(deliveryLimit);
+                arrowDate.setDate(arrowDate.getDate() + 2);
+                remoteArrowX.push(arrowDate);
+                remoteArrowY.push(item.yKey);
+                remoteArrowText.push(
+                    '▶ ' +
+                    formatDate(item.delivery)
+                );
+                const remoteDetails = (item.delivery_details || [])
+                    .filter(detail => {
+                        const d = parseDate(detail.delivery);
+                        return d && d > deliveryLimit;
+                    });
+                let remoteDetailHtml =
+                    '<br><br><b>較遠貨期：</b>';
+                remoteDetails.forEach(detail => {
+                    remoteDetailHtml +=
+                        '<br>' +
+                        formatDate(detail.delivery) +
+                        '　' +
+                        Number(detail.quantity || 0).toLocaleString();
+                });
+                remoteArrowHoverText.push(remoteDetailHtml);
+            });
+            const remoteArrowTrace = {
+                type: 'scatter',
+                mode: 'text',
+                x: remoteArrowX,
+                y: remoteArrowY,
+                text: remoteArrowText,
+                textposition: 'middle left',
+                hovertext: remoteArrowHoverText,
+                hovertemplate:
+                    '<span style="color:#222; text-align:left;">%{hovertext}</span>' +
+                    '<extra></extra>',
+                showlegend: false
+            };
+            const deliveryTrace = {
+                type:
+                    'scatter',
+                mode:
+                    'markers',
+                x:
+                deliveryX,
+                y:
+                deliveryY,
+                /*
+                 * 菱形
+                 */
+
+                marker: {
+                    symbol:
+                        'diamond',
+                    size:
+                        9,
+                    color:
+                    deliveryColor,
+                    line: {
+                        width:
+                            1
+                    }
+                },
+                hovertext:
+                deliveryText,
+                hovertemplate:
+                    '%{hovertext}<extra></extra>',
+                hoverlabel: {
+                    bgcolor: '#ffffff',
+                    bordercolor: '#cccccc',
+                    font: {
+                        color: '#0552e5',
+                        size: 12
+                    }
+                },
+                showlegend:
+                    false
+            };
+            /* =================================================
+               今天
+            ================================================= */
+            const today =
+                new Date();
+            today.setHours(
+                0,
+                0,
+                0,
+                0
+            );
+            /* =================================================
+               GROUP 背景
+
+               同一 GROUP 相同底色
+               GROUP 之間交替明暗
+            ================================================= */
+            const groupBackgroundShapes =
+                [];
+            let currentGroup =
+                null;
+            let groupStartKey =
+                null;
+            let groupIndex =
+                -1;
+            let groupBgColor =
+                '#ffffff';
+            {#左邊區域#}
+            const leftBackgroundShapes = [];
+
+timelineStyles.forEach(
+    (key, index) => {
+        const [group] = key.split('|');
+
+        const groups = [
+            ...new Set(
+                timelineStyles.map(
+                    item => item.split('|')[0]
+                )
+            )
+        ];
+
+        const groupIndex =
+            groups.indexOf(group);
+
+        const bgColor =
+            groupIndex % 2 === 0
+                ? '#ffffff'
+                : '#f5f6f7';
+
+        leftBackgroundShapes.push({
+            type: 'rect',
+            xref: 'paper',
+            yref: 'y',
+            x0: -0.30,
+            x1: 0,
+            y0: key,
+            y1: key,
+            y0shift: -0.5,
+            y1shift: 0.5,
+            fillcolor: bgColor,
+            line: {
+                width: 0
+            },
+            layer: 'below'
+        });
+    }
+);
+            timelineStyles.forEach(
+                (key, index) => {
+                    const [
+                        group
+                    ] =
+                        key.split('|');
+                    if (
+                        group !==
+                        currentGroup
+                    ) {
+                        if (
+                            currentGroup !==
+                            null
+                        ) {
+                            const previousKey =
+                                timelineStyles[
+                                index - 1
+                                    ];
+                            groupBackgroundShapes.push({
+                                type:
+                                    'rect',
+                                xref:
+                                    'paper',
+                                yref:
+                                    'y',
+                                x0:
+                                    0,
+                                x1:
+                                    1,
+                                y0:
+                                groupStartKey,
+                                y1:
+                                previousKey,
+                                y0shift:
+                                    -0.5,
+                                y1shift:
+                                    0.5,
+                                {#不同的底色#}
+                                fillcolor:
+                                    groupIndex %
+                                    2 === 0
+                                        ? '#ffffff'
+                                        : '#f5f6f7',
+                                line: {
+                                    width:
+                                        0
+                                },
+                                layer:
+                                    'below'
+                            });
+                        }
+                        currentGroup =
+                            group;
+                        groupStartKey =
+                            key;
+                        groupIndex++;
+                        const groupBgColor =
+                            groupIndex % 2 === 0
+                                ? '#ffffff'
+                                : '#f5f6f7';
+                    }
+                    /*
+                     * 最後一個 GROUP
+                     */
+                    if (
+                        index ===
+                        timelineStyles.length - 1
+                    ) {
+                        groupBackgroundShapes.push({
+                            type:
+                                'rect',
+                            xref:
+                                'paper',
+                            yref:
+                                'y',
+                            x0:
+                                0,
+                            x1:
+                                1,
+                            y0:
+                            groupStartKey,
+                            y1:
+                            key,
+                            y0shift:
+                                -0.5,
+                            y1shift:
+                                0.5,
+                            fillcolor:
+                                groupBgColor,
+
+                            line: {
+                                width:
+                                    0
+                            },
+                            layer:
+                                'below'
+                        });
+                    }
+                }
+            );
+            /* =================================================
+               Today Line
+            ================================================= */
+            const shapes = [];
+            if (
+                today >= minDate &&
+                today <= maxDate
+            ) {
+                shapes.push({
+                    type:
+                        'line',
+                    x0:
+                    today,
+                    x1:
+                    today,
+                    y0:
+                        -0.5,
+                    y1:
+                        timelineStyles.length -
+                        0.5,
+                    xref:
+                        'x',
+                    yref:
+                        'y',
+                    line: {
+                        width:
+                            1,
+                        dash:
+                            'dot'
+                    }
+                });
+            }
+
+            /* =================================================
+   Month End Line
+================================================= */
+            const monthValue = monthSelect.value;
+            const [selectedYear, selectedMonth] =
+                monthValue.split('-').map(Number);
+            const monthEnd = new Date(
+                selectedYear,
+                selectedMonth,
+                0
+            );
+            if (
+                monthEnd >= minDate &&
+                monthEnd <= maxDate
+            ) {
+                shapes.push({
+                    type: 'line',
+                    x0: monthEnd,
+                    x1: monthEnd,
+                    y0: -0.5,
+                    y1: timelineStyles.length - 0.5,
+                    xref: 'x',
+                    yref: 'y',
+                    line: {
+                        width: 1,
+                        dash: 'dash'
+                    }
+                });
+            }
+            /* =================================================
+               Month 15 Line
+            ================================================= */
+            const month15 = new Date(
+                selectedYear,
+                selectedMonth - 1,
+                15
+            );
+            if (
+                month15 >= minDate &&
+                month15 <= maxDate
+            ) {
+                shapes.push({
+                    type: 'line',
+                    x0: month15,
+                    x1: month15,
+                    y0: -0.5,
+                    y1: timelineStyles.length - 0.5,
+                    xref: 'x',
+                    yref: 'y',
+                    line: {
+                        width: 1,
+                        dash: 'dash'
+                    }
+                });
+            }
+            /* =================================================
+               Layout
+            ================================================= */
+            const layout = {
+                height:
+                    Math.max(
+                        320,
+                        timelineStyles.length *
+                        45 +
+                        100
+                    ),
+
+
+
+                margin: {
+                    /*
+                     * 左邊留比較大的空間
+                     * 給 Y 軸文字
+                     */
+
+                    l:
+                        135,
+                    r:
+                        30,
+                    t:
+                        45,
+                    b:
+                        10
+                },
+                /*
+                 * Scatter Line
+                 * 不使用 Bar
+                 */
+
+                barmode:
+                    'overlay',
+                /* =================================================
+                   X 軸
+                ================================================= */
+
+                xaxis: {
+                    side: 'top',
+                    type:
+                        'date',
+                    range: [
+                        minDate,
+                        maxDate
+                    ],
+                    showgrid:
+                        true,
+                    gridcolor:
+                        '#eeeeee',
+                    dtick:
+                        'auto',
+                    tickformat:
+                        '%m/%d',
+                    tickfont: {
+                        size:
+                            11
+                    },
+                    fixedrange:
+                        true
+                },
+                /* =================================================
+                   Y 軸
+                ================================================= */
+
+yaxis: {
+    type:
+        'category',
+    categoryorder:
+        'array',
+    categoryarray:
+        timelineStyles,
+    tickvals:
+        timelineStyles,
+    ticktext:
+        timelineStyles.map(
+            () => ''
+        ),
+    autorange:
+        false,
+    {#'reversed',#}
+    fixedrange:
+        true,
+    tickfont: {
+        size:
+            12
+    },
+    showgrid:
+        true,
+    gridcolor:
+        '#f3f3f3',
+        range: [timelineStyles.length - 0.8, -0.8],
+},
+annotations:
+    timelineStyles.map(
+        key => {
+            const [
+                group,
+                style
+            ] =
+                key.split('|');
+            return [
+                {
+                    xref:
+                        'paper',
+                    yref:
+                        'y',
+                    {#GROUP 左移'#}
+                    x:
+                        -0.11,
+                    y:
+                        key,
+                    text:
+                        group,
+                    showarrow:
+                        false,
+                    xanchor:
+                        'left',
+                    yanchor:
+                        'middle',
+                    align:
+                        'left',
+                    font: {
+                        size:
+                            12,
+                        color:
+                            '#222222'
+                    }
+                },
+                {
+                    xref:
+                        'paper',
+                    yref:
+                        'y',
+                     {#style 左移'#}
+                    x:
+                        -0.05,
+                    y:
+                        key,
+                    text:
+                        style,
+                    showarrow:
+                        false,
+                    xanchor:
+                        'left',
+                    yanchor:
+                        'middle',
+                    align:
+                        'left',
+                    font: {
+                        size:
+                            12,
+                        color:
+                            '#222222'
+                    }
+                }
+            ];
+        }
+    ).flat(),
+                /* =================================================
+                   Shapes
+                ================================================= */
+
+                shapes: [
+                    ...groupBackgroundShapes,
+                    ...leftBackgroundShapes,
+                    ...shapes,
+                    ...blankBarShapes
+                ],
+                plot_bgcolor:
+                    '#ffffff',
+                paper_bgcolor:
+                    '#ffffff',
+                showlegend:
+                    false,
+                hoverlabel: {
+                    bgcolor:
+                        '#ffffff',
+                    bordercolor:
+                        '#dddddd',
+                    font: {
+                        size:
+                            12
+                    }
+                }
+            };
+            /* =================================================
+               Render
+            ================================================= */
+Plotly.newPlot(
+    'productionTimeline',
+    [
+        ...productionTraces,
+        deliveryTrace,
+        remoteArrowTrace
+    ],
+    layout,
+    {
+        responsive: true,
+        displaylogo: false,
+                modeBarButtonsToRemove: [
+            'zoom2d',
+            'pan2d',
+            'select2d',
+            'lasso2d',
+            'zoomIn2d',
+            'zoomOut2d',
+            'autoScale2d',
+            'resetScale2d',
+            'hoverClosestCartesian',
+            'hoverCompareCartesian',
+            'toggleSpikelines'
+        ],
+        scrollZoom: false,
+        staticPlot: false
+    }
+).then(function(gd) {
+    renderTimelinePhotos(gd, filteredTimelineData, timelineStyles);
+});
+        }
+function renderTimelinePhotos(gd, data, timelineStyles) {
+    const container = gd;
+    container.querySelectorAll('.timeline-photo-layer').forEach(
+        el => el.remove()
+    );
+
+    const fullLayout = gd._fullLayout;
+    const xaxis = fullLayout.xaxis;
+    const yaxis = fullLayout.yaxis;
+
+    if (!xaxis || !yaxis) return;
+
+    const layer = document.createElement('div');
+    layer.className = 'timeline-photo-layer';
+
+    Object.assign(layer.style, {
+        position: 'absolute',
+        left: '0',
+        top: '0',
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        zIndex: '20'
+    });
+
+    container.appendChild(layer);
+
+    data.forEach(item => {
+        if (!item.photo || !item.start || !item.yKey) return;
+
+        const start = parseDate(item.start);
+        if (!start) return;
+
+        const x = typeof xaxis.d2p === 'function'
+            ? xaxis._offset + xaxis.d2p(start)
+            : xaxis._offset;
+
+        const rowIndex = timelineStyles.indexOf(item.yKey);
+        if (rowIndex < 0) return;
+
+        const y = typeof yaxis.l2p === 'function'
+            ? yaxis._offset + yaxis.l2p(rowIndex)
+            : yaxis._offset;
+
+        const img = document.createElement('img');
+
+        img.className = 'timeline-photo';
+        img.src = item.photo;
+
+        Object.assign(img.style, {
+            position: 'absolute',
+            left: `${x}px`,
+            top: `${y  - 20}px`,
+            width: '30px',
+            height: '30px',
+            objectFit: 'contain',
+            display: 'block'
+        });
+
+        layer.appendChild(img);
+    });
+}
+        /* =====================================================
+           Source Change
+        ===================================================== */
+        sourceSelect.addEventListener(
+    'change',
+    async function () {
+        const month = monthSelect.value;
+        if (!month) return;
+
+        try {
+            const source = sourceSelect.value;
+
+            const response = await fetch(
+                '?month=' +
+                encodeURIComponent(month) +
+                '&source=' +
+                encodeURIComponent(source),
+                {
+                    headers: {
+                        'X-Requested-With':
+                            'XMLHttpRequest'
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    'HTTP ' + response.status
+                );
+            }
+
+            const data =
+                await response.json();
+
+            rawTimelineData.length = 0;
+
+            data.timeline_data.forEach(
+                item => {
+                    rawTimelineData.push(item);
+                }
+            );
+
+            rebuildStyleColorMap();
+            updateFactoryOptions();
+            updateGroupOptions();
+            renderTimeline();
+
+        } catch (error) {
+            console.error(
+                'Timeline 資料更新失敗：',
+                error
+            );
+        }
+    }
+);
+        /* =====================================================
+           Factory Change
+        ===================================================== */
+factorySelect.addEventListener(
+    'change',
+    function () {
+        updateGroupOptions();
+        updateStyleOptions();
+        renderTimeline();
+    }
+);
+        groupSelect.addEventListener(
+            'change',
+            function () {
+                renderTimeline();
+            }
+        );
+        styleSelect.addEventListener(
+    'change',
+    function () {
+        renderTimeline();
+    }
+);
+/* =====================================================
+   Load Month Data
+===================================================== */
+/* =====================================================
+   Load Month Data
+===================================================== */
+async function loadMonthData(
+    month,
+    period
+) {
+    if (!month) {
+        return;
+    }
+
+    try {
+        const source = sourceSelect.value;
+
+        const url = new URL(
+            window.location.href
+        );
+
+url.searchParams.set(
+    'start',
+    month
+);
+
+url.searchParams.set(
+    'period',
+    period
+);
+
+        url.searchParams.set(
+            'source',
+            source
+        );
+
+        url.searchParams.set(
+            'ajax',
+            '1'
+        );
+
+        console.log(
+            'LOAD:',
+            source,
+            month
+        );
+
+        const response = await fetch(
+            url.toString(),
+            {
+                headers: {
+                    'X-Requested-With':
+                        'XMLHttpRequest',
+                    'Accept':
+                        'application/json'
+                }
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                'HTTP ' + response.status
+            );
+        }
+
+        const data =
+            await response.json();
+
+        console.log(
+            'LOAD RESULT:',
+            source,
+            month,
+            'DATA:',
+            data.timeline_data.length
+        );
+
+        rawTimelineData.length = 0;
+
+        data.timeline_data.forEach(
+            item => {
+                rawTimelineData.push(item);
+            }
+        );
+
+factoryGroups =
+    data.factory_groups || {};
+
+rebuildStyleColorMap();
+updateFactoryOptions();
+updateGroupOptions();
+updateStyleOptions();
+renderTimeline();
+
+    } catch (error) {
+        console.error(
+            'Timeline 資料更新失敗：',
+            error
+        );
+    }
+}
+
+/* =====================================================
+   Month Change
+===================================================== */
+monthSelect.addEventListener(
+    'change',
+    function () {
+        loadMonthData(
+            monthSelect.value,
+            periodSelect.value
+        );
+    }
+);
+
+periodSelect.addEventListener(
+    'change',
+    function () {
+        loadMonthData(
+            monthSelect.value,
+            periodSelect.value
+        );
+    }
+);
+        /* =====================================================
+           First Render
+        ===================================================== */
+rebuildStyleColorMap();
+updateFactoryOptions();
+updateGroupOptions();
+updateStyleOptions();
+        {#renderTimeline();#}
+        /*
+ * 第一次進入頁面也從後端取得目前月份資料
+ */
+loadMonthData(
+    monthSelect.value,
+    periodSelect.value
+);
+    </script>
+
+{% endblock %}

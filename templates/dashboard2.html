@@ -1,0 +1,754 @@
+{% extends 'basePRD26.html' %}
+{% load static %}
+{% load core_tags_filters %}
+
+{% block content %}
+    <style>
+        :root {
+            --primary: #0d6efd;
+            --success: #198754;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --info: #0dcaf0;
+            --dark: #212529;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            padding: 10px 0;
+            width: 100%;
+        }
+
+        .dash-card {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: all .3s;
+            position: relative;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .dash-card.loading::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.8);
+            z-index: 10;
+        }
+
+        .dash-card.loading .spinner-border {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--primary);
+        }
+
+        .dash-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+        }
+
+        .card-header {
+            padding: 14px 20px;
+            font-weight: 600;
+            font-size: 15px;
+            border-bottom: 1px solid #eee;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+        }
+
+        .factory-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: white;
+            text-align: center;
+            padding: 12px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .factory-all {
+            background: linear-gradient(135deg, #1e293b, #475569);
+        }
+
+        /* 👈 補上這行 (深邃商務灰藍，彰顯全廠大氣) */
+        .factory-pki {
+            background: linear-gradient(135deg, #0d6efd, #2563eb);
+        }
+
+        .factory-a {
+            background: linear-gradient(135deg, #0d6efd, #2563eb);
+        }
+
+        .factory-b {
+            background: linear-gradient(135deg, #198754, #157347);
+        }
+
+        .factory-c {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+        }
+
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px;
+            border-bottom: 1px dashed #eee;
+            font-size: 14px;
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: #555;
+        }
+
+        .metric-value {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .detail-table {
+            width: 100%;
+            font-size: 13px;
+            border-collapse: collapse;
+        }
+
+        .detail-table th {
+            background: #f1f3f5;
+            padding: 8px 10px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            font-size: 12.5px;
+        }
+
+        .detail-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .detail-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .badge-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .badge-pack {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .link-btn {
+            display: inline-block;
+            padding: 8px 16px;
+            background: var(--primary);
+            color: white;
+            border-radius: 10px;
+            font-size: 13px;
+            text-decoration: none;
+            margin: 8px 6px;
+            transition: .2s;
+        }
+
+        .link-btn:hover {
+            background: #0b5ed7;
+            transform: translateY(-2px);
+        }
+
+        .summary-total {
+            background: #e7f3ff;
+            padding: 14px 20px;
+            border-radius: 0 0 12px 12px;
+            font-weight: 600;
+            text-align: center;
+            border-top: 3px solid var(--primary);
+        }
+
+        .error-msg {
+            color: var(--danger);
+            text-align: center;
+            padding: 20px;
+            font-size: 14px;
+        }
+
+        /* 大報表佔滿整行，避免在不同螢幕寬度下被壓縮 */
+        .wide-card {
+            grid-column: 1 / -1;
+            margin-top: 20px;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 15px;
+        }
+
+        .table-scroll table {
+            white-space: nowrap;
+        }
+
+        .dash-card table {
+            max-width: 100%;
+        }
+
+        .dash-card th,
+        .dash-card td {
+            word-break: break-word;
+        }
+
+        @media (max-width: 768px) {
+            .container-fluid {
+                padding-left: 8px !important;
+                padding-right: 8px !important;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 12px;
+            }
+
+            .dash-card:hover {
+                transform: none;
+            }
+
+            .factory-title {
+                font-size: 16px;
+                line-height: 1.3;
+            }
+
+            .card-header {
+                padding: 10px 12px;
+                font-size: 14px;
+            }
+
+            .metric-row {
+                padding: 8px 4px;
+                gap: 8px;
+            }
+
+            .metric-label,
+            .metric-value {
+                font-size: 13px;
+            }
+
+            .summary-total {
+                font-size: 13px !important;
+            }
+
+            .wide-card {
+                grid-column: 1 / -1;
+                width: 100%;
+                margin-top: 12px;
+            }
+
+            .table-scroll {
+                padding: 8px;
+            }
+
+            .table-scroll table {
+                min-width: 760px !important;
+                font-size: 12px !important;
+            }
+
+            .detail-table {
+                font-size: 12px;
+            }
+        }
+
+    </style>
+
+    <div class="container-fluid py-3">
+
+        <h2 class="mb-4 text-center" style="color:#333; font-weight:700;">
+            <i class="fas fa-industry me-3"></i>PKI Dashboard 2
+            {#            <small class="text-muted d-block">(數據來源：API 即時更新)</small>#}
+        </h2>
+
+        <div id="dashboardGrid">
+
+            <!-- 四个 KPI Card -->
+            <div id="factory-cards" class="dashboard-grid"></div>
+
+            <!-- 各厂趋势 -->
+            <div id="factory-trend"></div>
+
+            <!-- 客户趋势 -->
+            <div id="client-trend"></div>
+
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const apiUrl = '{% url "pkiapp:ftykpi" %}';  // 替換為你的 JSON API URL，例如 /api/dashboard-data/
+            const grid = document.getElementById('dashboardGrid');
+
+            async function fetchDashboardData() {
+                try {
+                    const response = await fetch(apiUrl);
+                    if (!response.ok) throw new Error('API 請求失敗');
+                    const data = await response.json();
+                    renderDashboard(data);
+                } catch (error) {
+                    console.error('載入數據失敗:', error);
+                    grid.innerHTML = `<div class="error-msg"><i class="fas fa-exclamation-triangle me-2"></i>無法載入數據，請稍後重試或檢查 API: ${error.message}</div>`;
+                }
+            }
+
+            function renderFactoryCard(factoryKey, factoryData) {
+                const fData = factoryData || {};
+
+                // 指標欄位讀取
+                const eff = Math.round(fData.Efficiency || 0);
+                const fob = Math.round(fData.FOB || 0);
+                const cmt = fData.CMT || 0;
+                const qty = fData.QTY || 0;
+                const dg = fData.DG || 0;
+                // 讀取後端拆開後的物件，並加上保底物件 {} 避免 null 閃退
+                const last1 = fData["LAST 1"] || {group: "-", style: "-", eff: "-"};
+                const last2 = fData["LAST 2"] || {group: "-", style: "-", eff: "-"};
+                const last3 = fData["LAST 3"] || {group: "-", style: "-", eff: "-"};
+
+                const efficiencyClass = eff >= 90 ? 'text-success' : eff >= 80 ? 'text-warning' : 'text-danger';
+
+                // 💡 核心動態配色：根據不同廠別，自動計算「同系加深」的顏色與背景
+                let themeColor = "#475569";      // 預設 (灰)
+                let headerBg = "#f8fafc";        // 預設倒數區塊輕微加深底色
+                let borderTheme = "#cbd5e1";
+
+                const fKeyUpper = factoryKey.toUpperCase();
+                if (fKeyUpper === 'A') {
+                    themeColor = "#0d6efd";      // 藍色
+                    headerBg = "#f0f6ff";        // 同系淡藍底
+                    borderTheme = "#bfdbfe";
+                } else if (fKeyUpper === 'B') {
+                    themeColor = "#198754";      // 綠色
+                    headerBg = "#f0fdf4";        // 同系淡綠底
+                    borderTheme = "#bbf7d0";
+                } else if (fKeyUpper === 'C') {
+                    themeColor = "#6f42c1";      // 紫色
+                    headerBg = "#f5f3ff";        // 同系淡紫底
+                    borderTheme = "#ddd6fe";
+                } else if (fKeyUpper === 'ALL') {
+                    themeColor = "#1e293b";      // 深灰
+                    headerBg = "#f1f5f9";        // 同系淡灰底
+                    borderTheme = "#cbd5e1";
+                }
+
+                return `
+    <div id="card-${factoryKey}" class="dash-card" style="border-top: 4px solid ${themeColor};">
+        <div class="factory-title factory-${factoryKey.toLowerCase()}" style="background-color: ${themeColor}; color: white; padding: 6px 12px; font-weight: bold;">
+            ${fKeyUpper === 'ALL' ? 'ALL 全廠總計' : fKeyUpper + '廠指標'}
+        </div>
+
+        <div class="card-header" style="font-weight: 600; color: #475569;"><i class="fas fa-tachometer-alt me-2"></i>Today KPI</div>
+        <div style="padding: 0 12px;">
+            <div class="metric-row">
+                <span class="metric-label">Today IE%</span>
+                <span class="metric-value ${efficiencyClass}" style="font-weight: bold;">${eff}%</span>
+            </div>
+            <div class="metric-row">
+                <span class="metric-label">FOB/H</span>
+                <span class="metric-value text-primary">$${fob.toLocaleString()}</span>
+            </div>
+            <div class="metric-row">
+                <span class="metric-label">CMT/H</span>
+                <span class="metric-value text-primary">$${cmt.toLocaleString('en-US', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1
+                })}</span>
+            </div>
+            <div class="metric-row">
+                <span class="metric-label">DG WIP</span>
+                <span class="metric-value text-primary">${dg.toLocaleString()}</span>
+            </div>
+        </div>
+
+        <div class="card-header" style="background: ${headerBg}; border-top: 1px solid ${borderTheme}; border-bottom: 1px solid ${borderTheme}; color: ${themeColor}; font-weight: bold;">
+            <i class="fas fa-exclamation-triangle me-2"></i>落後組別追蹤 (Last IE%)
+        </div>
+        <div style="padding: 8px 12px 12px 12px; background: ${headerBg};">
+            <table id="table-${factoryKey}" style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
+                <thead>
+                    <tr style="color: #6c757d; border-bottom: 1px solid ${borderTheme};">
+                        <th style="padding: 6px 0; font-weight: 500;">GROUP</th>
+                        <th style="padding: 6px 0; font-weight: 500;">STYLE</th>
+                        <th style="padding: 6px 0; font-weight: 500; text-align: right;">IE%</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom: 1px dashed ${borderTheme};">
+                        <td style="padding: 8px 0; color: #dc3545; font-weight: bold;"><span class="me-1">❶</span>${last1.group}</td>
+                        <td style="padding: 8px 0; color: #495057;">${last1.style}</td>
+                        <td style="padding: 8px 0; color: #dc3545; font-weight: bold; text-align: right;">${last1.eff}</td>
+                    </tr>
+                    <tr style="border-bottom: 1px dashed ${borderTheme};">
+                        <td style="padding: 8px 0; color: #fd7e14;"><span class="me-1">❷</span>${last2.group}</td>
+                        <td style="padding: 8px 0; color: #495057;">${last2.style}</td>
+                        <td style="padding: 8px 0; color: #fd7e14; font-weight: bold; text-align: right;">${last2.eff}</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid ${borderTheme};">
+                        <td style="padding: 8px 0; color: #ffc107;"><span class="me-1">❸</span>${last3.group}</td>
+                        <td style="padding: 8px 0; color: #495057;">${last3.style}</td>
+                        <td style="padding: 8px 0; color: #ffc107; font-weight: bold; text-align: right;">${last3.eff}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="summary-total" style="background: ${themeColor}; color: white; text-align: center; padding: 6px; font-weight: bold; font-size: 14px; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px;">
+            總產量 QTY：${qty.toLocaleString()} pcs
+        </div>
+    </div>
+`;
+            }
+
+            function renderTrendTable(trendData) {
+                if (!trendData || !trendData.dates || trendData.dates.length === 0) {
+                    return `<div class="dash-card"><div class="p-3 text-muted">暫無趨勢數據</div></div>`;
+                }
+
+                const dates = trendData.dates;
+                let headerDatesHtml = dates.map(d => `<th style="padding:10px; border-bottom:2px solid #dee2e6;">${d}</th>`).join('');
+                const clients = Object.keys(trendData.efficiency).filter(k => k !== 'ALL').sort();
+
+                function generateMetricRows(metricObject, metricLabel) {
+                    let rowsHtml = '';
+
+                    // 1. 客戶行 (同行底色為白色，平均數格子改用「淡灰色 #f1f3f5」來加深)
+                    clients.forEach((cst, idx) => {
+                        const cstData = metricObject[cst] || {avg: "-", daily: {}};
+                        let cellsHtml = dates.map(d => {
+                            let val = cstData.daily[d];
+                            return `<td style="padding:8px 10px; border-bottom:1px solid #eee;">${typeof val === 'number' ? val.toLocaleString() : val}</td>`;
+                        }).join('');
+
+                        let labelTd = idx === 0 ? `<td rowspan="${clients.length + 1}" style="font-weight:bold; background:#fafafa; vertical-align:middle; border-bottom:1px solid #ccc; width:80px; text-align:center;">${metricLabel}</td>` : '';
+
+                        rowsHtml += `
+                <tr>
+                    ${labelTd}
+                    <td style="font-weight:500; border-bottom:1px solid #eee; background:#fafafa;">${cst}</td>
+                    <td style="font-weight:bold; border-bottom:1px solid #eee; background:#f1f3f5; color:#212529;">${cstData.avg}</td>
+                    ${cellsHtml}
+                </tr>
+            `;
+                    });
+
+                    // 2. 全廠行 (同行底色為灰底 #f1f3f5，平均數格子用「較深灰 #e2e8f0」來加深)
+                    const allData = metricObject['ALL'] || {avg: "-", daily: {}};
+                    let allCellsHtml = dates.map(d => {
+                        let val = allData.daily[d];
+                        return `<td style="padding:8px 10px; font-weight:bold; border-bottom:1px solid #ccc;">${typeof val === 'number' ? val.toLocaleString() : val}</td>`;
+                    }).join('');
+
+                    rowsHtml += `
+            <tr style="background:#f1f3f5;">
+                <td style="font-weight:bold; border-bottom:1px solid #ccc;">全廠</td>
+                <td style="font-weight:bold; border-bottom:1px solid #ccc; background:#e2e8f0; color:#000;">${allData.avg}</td>
+                ${allCellsHtml}
+            </tr>
+        `;
+
+                    return rowsHtml;
+                }
+
+                let effRows = generateMetricRows(trendData.efficiency, "效率");
+                let qtyRows = generateMetricRows(trendData.quantity, "數量");
+                let lineRows = generateMetricRows(trendData.line_count, "生產線數");
+
+                return `
+        <div id="trend-report-card" class="dash-card wide-card">
+            <div class="card-header" style="background: linear-gradient(135deg, #475569, #1e293b); color: white;">
+                <i class="fas fa-chart-line me-2"></i>全廠及客戶過去一週每日指標趨勢
+            </div>
+            <div class="table-scroll">
+                <table style="width:100%; border-collapse:collapse; min-width:900px; font-size:14px; text-align:center;">
+                    <thead>
+                        <tr style="background:#f8f9fa; font-weight:bold; border-bottom:2px solid #dee2e6;">
+                            <th style="padding:10px;">維度</th>
+                            <th style="padding:10px;">客戶</th>
+                            <th style="padding:10px; background:#e2e8f0; font-weight:bold;">7天平均</th>
+                            ${headerDatesHtml}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${effRows}
+                        ${qtyRows}
+                        ${lineRows}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+            }
+
+            function renderFactoryTrendTable(ftyTrendData) {
+                if (!ftyTrendData || !ftyTrendData.dates || ftyTrendData.dates.length === 0) {
+                    return `<div class="dash-card"><div class="p-3 text-muted">暫無數據</div></div>`;
+                }
+
+                const dates = ftyTrendData.dates;
+                let headerDatesHtml = dates.map(d => `<th style="padding:10px; border-bottom:2px solid #dee2e6;">${d}</th>`).join('');
+                const factories = Object.keys(ftyTrendData.efficiency).filter(k => k !== 'ALL').sort();
+
+                // 1. 常態指標行渲染（效率、總 FOB、加班線數）
+                function generateFtyMetricRows(metricObject, metricLabel, isBlueTheme = false) {
+                    let rowsHtml = '';
+                    const textStyle = isBlueTheme ? 'font-weight:bold; background:#e8f4fd; border-bottom:1px solid #ccc; color:#0b5ed7;' : 'font-weight:bold; background:#f1f3f5; border-bottom:1px solid #ccc;';
+                    const rowStyle = isBlueTheme ? 'background:#e8f4fd; color:#0b5ed7;' : 'background:#f1f3f5;';
+
+                    // 💡 依據是否為藍色主題（加班線），定義分廠「同行加深」的平均數底色與字體顏色
+                    // 正常列（白底） ➔ 7天平均用淡灰底（#f1f3f5）；加班線（淡藍底） ➔ 7天平均用較深藍底（#cfe2ff）
+                    const ftyAvgBg = isBlueTheme ? '#cfe2ff' : '#f1f3f5';
+                    const ftyAvgColor = isBlueTheme ? '#0a58ca' : '#212529';
+
+                    // A, B, C 分廠行
+                    factories.forEach((fty, idx) => {
+                        const ftyData = metricObject[fty] || {avg: "-", daily: {}};
+
+                        let cellsHtml = dates.map(d => {
+                            let val = ftyData.daily[d] !== undefined ? ftyData.daily[d] : "-";
+                            return `<td style="padding:8px 10px; border-bottom:1px solid #eee; ${isBlueTheme ? 'color:#0b5ed7;' : ''}">${typeof val === 'number' ? val.toLocaleString() : val}</td>`;
+                        }).join('');
+
+                        let labelTd = idx === 0 ? `<td rowspan="${factories.length + 1}" style="font-weight:bold; background:#fafafa; vertical-align:middle; border-bottom:1px solid #ccc; width:80px; text-align:center; color:#212529;">${metricLabel}</td>` : '';
+
+                        rowsHtml += `
+                <tr style="${isBlueTheme ? 'background:#e8f4fd;' : ''}">
+                    ${labelTd}
+                    <td style="font-weight:500; border-bottom:1px solid #eee; background:#fafafa; color:#212529;">${fty}廠</td>
+                    <td style="font-weight:bold; border-bottom:1px solid #eee; background:${ftyAvgBg}; color:${ftyAvgColor};">${ftyData.avg}</td>
+                    ${cellsHtml}
+                </tr>
+            `;
+                    });
+
+                    // 全廠 (ALL) 行
+                    // 💡 依據全廠的底色（正常維度是灰底 #f1f3f5，加班線是藍底 #e8f4fd），進行平均數格子更進一步的加深
+                    const allAvgBg = isBlueTheme ? '#b6d4fe' : '#e2e8f0';
+                    const allAvgColor = isBlueTheme ? '#0a58ca' : '#000000';
+
+                    const allData = metricObject['ALL'] || {avg: "-", daily: {}};
+                    let allCellsHtml = dates.map(d => {
+                        let val = allData.daily[d] !== undefined ? allData.daily[d] : "-";
+                        return `<td style="padding:8px 10px; ${textStyle}">${typeof val === 'number' ? val.toLocaleString() : val}</td>`;
+                    }).join('');
+
+                    rowsHtml += `
+            <tr style="${rowStyle}">
+                <td style="font-weight:bold; border-bottom:1px solid #ccc;">全廠</td>
+                <td style="font-weight:bold; border-bottom:1px solid #ccc; background:${allAvgBg}; color:${allAvgColor};">${allData.avg}</td>
+                ${allCellsHtml}
+            </tr>
+        `;
+                    return rowsHtml;
+                }
+
+                // 2. 落後 10 條線的渲染
+                function generateWorstLinesRows(worstLinesObject) {
+                    if (!worstLinesObject || Object.keys(worstLinesObject).length === 0) {
+                        return `<tr><td colspan="${dates.length + 3}" style="padding:15px; color:#6c757d;">暫無落後組別數據</td></tr>`;
+                    }
+
+                    let rowsHtml = '';
+                    const lineKeys = Object.keys(worstLinesObject);
+
+                    lineKeys.forEach((lineKey, idx) => {
+                        const lineData = worstLinesObject[lineKey];
+                        let cellsHtml = dates.map(d => {
+                            let val = lineData.daily[d] || "-";
+                            return `<td style="padding:8px 10px; border-bottom:1px dashed #fcc2c3; color:#c53030;">${val}</td>`;
+                        }).join('');
+
+                        let labelTd = idx === 0 ? `
+                <td rowspan="${lineKeys.length}" style="font-weight:bold; background:#fff5f5; color:#e53e3e; vertical-align:middle; border-bottom:1px solid #fcc2c3; width:80px; text-align:center;">
+                    <i class="fas fa-arrow-down me-1"></i>全廠落後<br>10條線
+                </td>` : '';
+
+                        rowsHtml += `
+                <tr style="background:#fffafb;">
+                    ${labelTd}
+                    <td style="font-weight:500; border-bottom:1px dashed #fcc2c3; background:#fff5f5; color:#c53030; text-align:left; padding-left:15px;">⚠️ ${lineKey}</td>
+                    <td style="font-weight:bold; border-bottom:1px dashed #fcc2c3; background:#fecdd3; color:#9f1239;">${lineData.avg}</td>
+                    ${cellsHtml}
+                </tr>
+            `;
+                    });
+                    return rowsHtml;
+                }
+
+                let effRows = generateFtyMetricRows(ftyTrendData.efficiency, "效率");
+                let fobRows = generateFtyMetricRows(ftyTrendData.fob, "總 FOB");
+                let otRows = generateFtyMetricRows(ftyTrendData.overtime_lines, "加班線數", true);
+                let worstRows = generateWorstLinesRows(ftyTrendData.worst_10_lines);
+
+                return `
+        <div id="factory-trend-card" class="dash-card wide-card">
+            <div class="card-header" style="background: linear-gradient(135deg, #0d6efd, #0a58ca); color: white;">
+                <i class="fas fa-industry me-2"></i>各廠及全廠過去一週指標與落後追蹤
+            </div>
+            <div class="table-scroll">
+                <table style="width:100%; border-collapse:collapse; min-width:900px; font-size:14px; text-align:center;">
+                    <thead>
+                        <tr style="background:#f8f9fa; font-weight:bold; border-bottom:2px solid #dee2e6;">
+                            <th style="padding:10px;">維度</th>
+                            <th style="padding:10px;">對象</th>
+                            <th style="padding:10px; background:#e2e8f0; color:#212529; font-weight:bold;">7天平均</th>
+                            ${headerDatesHtml}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${effRows}
+                        ${fobRows}
+                        ${otRows}
+                        <tr style="background: #f8d7da; color: #721c24; font-weight: bold;">
+                            <td colspan="${dates.length + 3}" style="padding: 6px 10px; font-size:12px; text-align: left;">
+                                <i class="fas fa-exclamation-triangle me-1"></i> 全廠一週平均效率最低的 10 條線
+                            </td>
+                        </tr>
+                        ${worstRows}
+                    </tbody>
+                </table>
+                
+            </div>
+        </div>
+    `;
+            }
+
+            function renderTransferDetails(details) {
+                // 防呆：確保 details 是陣列
+                const list = Array.isArray(details) ? details : [];
+                if (list.length === 0) {
+                    return `
+                    <div class="dash-card">
+                        <div class="card-header"><i class="fas fa-exchange-alt me-2"></i>今日轉款生產線</div>
+                        <div class="text-muted text-center py-4">今日暫無轉款數據</div>
+                    </div>
+                `;
+                }
+
+                let tableRows = list.slice(0, 3).map(item => `
+                <tr>
+                    <td>${item.line || '-'}</td>
+                    <td>${item.style || '-'}</td>
+                    <td>${item.client || '-'}</td>
+                    <td>${(item.qty || 0).toLocaleString()}</td>
+                </tr>
+            `).join('');
+
+                return `
+                <div class="dash-card">
+                    <div class="card-header"><i class="fas fa-exchange-alt me-2"></i>今日轉款生產線（前三筆）</div>
+                    <table class="detail-table">
+                        <thead><tr><th>生產線</th><th>款號</th><th>客戶</th><th>數量</th></tr></thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
+                    <div class="text-center py-2">
+                        <a href="#" class="link-btn">查看完整明細 →</a>
+                    </div>
+                </div>
+            `;
+            }
+
+            function renderMonthlyDetails(details) {
+                // 防呆：確保 details 是陣列
+                const list = Array.isArray(details) ? details : [];
+                if (list.length === 0) {
+                    return `
+                    <div class="dash-card">
+                        <div class="card-header"><i class="fas fa-chart-bar me-2"></i>當月產值明細</div>
+                        <div class="text-muted text-center py-4">暫無產值明細數據</div>
+                    </div>
+                `;
+                }
+
+                let tableRows = list.slice(0, 5).map(item => `
+                <tr>
+                    <td>${item.client || '-'}</td>
+                    <td>${item.lines || 0}</td>
+                    <td>${(item.qty || 0).toLocaleString()}</td>
+                    <td>HK$ ${(item.value || 0).toLocaleString()}</td>
+                </tr>
+            `).join('');
+
+                return `
+                <div class="dash-card">
+                    <div class="card-header"><i class="fas fa-chart-bar me-2"></i>當月產值明細（Top 5 客戶）</div>
+                    <table class="detail-table">
+                        <thead><tr><th>客戶</th><th>線數</th><th>產量</th><th>產值 HK$</th></tr></thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
+                </div>
+            `;
+            }
+
+
+            function renderDashboard(data) {
+
+                const factoryCards = document.getElementById("factory-cards");
+                const factoryTrend = document.getElementById("factory-trend");
+                const clientTrend = document.getElementById("client-trend");
+
+                // ========================
+                // KPI Cards
+                // ========================
+                let factoryHtml = "";
+
+                const factorySource = data?.factories || data?.Efficiency || {};
+
+                Object.entries(factorySource).forEach(([key, factoryData]) => {
+                    factoryHtml += renderFactoryCard(key, factoryData);
+                });
+
+                factoryCards.innerHTML = factoryHtml;
+
+                // ========================
+                // Factory Trend
+                // ========================
+                factoryTrend.innerHTML =
+                    renderFactoryTrendTable(data?.FactoryTrendReport);
+
+                // ========================
+                // Client Trend
+                // ========================
+                clientTrend.innerHTML =
+                    renderTrendTable(data?.TrendReport);
+            }
+
+            function renderQuickLinks() {
+                return `
+                <div class="dash-card">
+                    <div class="card-header"><i class="fas fa-link me-2"></i>快速功能</div>
+                    <div style="padding:20px; text-align:center;">
+                        <a href="#" class="link-btn"><i class="fas fa-truck me-2"></i>出貨追蹤系統</a>
+                        <a href="#" class="link-btn"><i class="fas fa-box-open me-2"></i>包裝積壓查詢</a>
+                        <a href="#" class="link-btn"><i class="fas fa-file-excel me-2"></i>產能報表下載</a>
+                        <a href="#" class="link-btn"><i class="fas fa-users-cog me-2"></i>線長排班表</a>
+                        <a href="#" class="link-btn"><i class="fas fa-chart-line me-2"></i>OEE 即時看板</a>
+                    </div>
+                </div>
+            `;
+            }
+
+            // 初始載入
+            fetchDashboardData();
+
+            // 每 30 秒自動更新（可調整）
+            //setInterval(fetchDashboardData, 30000);
+        });
+    </script>
+{% endblock %}

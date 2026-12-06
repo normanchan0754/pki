@@ -1,0 +1,338 @@
+{% extends "basePRD.html" %}
+{% block content %}
+    <div class="container-fluid mt-4">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4 sticky-top">
+            <div class="container-fluid">
+            <span class="navbar-brand fw-bold text-primary">
+                <i class="fa fa-edit me-2"></i>CONTRACT EDITOR
+            </span>
+                <div class="d-flex align-items-center">
+                    <div class="me-4 text-center">
+                        <div class="small text-muted">SELECTED MPOs</div>
+                        <div id="selected_count" class="h5 mb-0 fw-bold">0</div>
+                    </div>
+                    <div class="me-4 text-center">
+                        <div class="small text-muted">TOTAL QTY</div>
+                        <div id="total_qty_display" class="h5 mb-0 fw-bold text-success">0</div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="history.back()">
+                        <i class="fa fa-arrow-left me-1"></i> BACK
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-dark text-white">
+                        <h6 class="mb-0">1. Basic Info</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">CONTRACT NO</label>
+                            <input type="text" id="contract_no" class="form-control bg-light"
+                                   value="{{ contract.contract_no }}" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">COMPANY (Vendor)</label>
+                            <select id="contract_company" class="form-select border-primary">
+                                {% for co in company_list %}
+                                    <option value="{{ co.company }}"
+                                            {% if contract.company == co.company %}selected{% endif %}>
+                                        {{ co.company }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <hr>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary" onclick="manageContract('update')">
+                                <i class="fa fa-save me-1"></i> SAVE CHANGES
+                            </button>
+                            {% if not contract.is_finished %}
+                                <button type="button" class="btn btn-outline-success" onclick="manageContract('close')">
+                                    <i class="fa fa-check-double me-1"></i> CLOSE CONTRACT
+                                </button>
+                            {% endif %}
+                            <button type="button" class="btn btn-outline-danger" onclick="manageContract('cancel')">
+                                <i class="fa fa-trash-alt me-1"></i> VOID/DELETE
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="customToolbar">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <button type="button" class="btn btn-outline-success btn-sm" onclick="exportSelectedToExcel()">
+                        <i class="fa fa-download me-1"></i>EXPORT
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0"
+                                   id="detailTable"
+                                   data-toggle="table"
+                                   data-toolbar="#customToolbar"
+                                   data-search="true"
+                                   data-show-columns="true"
+                                   data-pagination="true"
+                                   data-page-size="10"
+                                   data-virtual-scroll="true"
+                                   data-sticky-header="true">
+                                <thead class="table-light">
+                                <tr>
+                                    <th data-field="no" data-sortable="true" class="text-center" width="50">#</th>
+                                    <th data-field="style" data-sortable="true">STYLE</th>
+                                    <th data-field="mpo" data-sortable="true">MPO NO</th>
+                                    <th data-field="buy" data-sortable="true">BUY</th>
+                                    <th data-field="part" data-sortable="true">PART</th>
+{#                                    <th data-field="fab" data-sortable="true">FAB</th>#}
+{#                                    <th data-field="thread" data-sortable="true">THREAD</th>#}
+{#                                    <th data-field="label" data-sortable="true">LABEL</th>#}
+                                    <th data-field="qty" class="text-end" width="150">QUANTITY</th>
+                                    <th data-field="error_reason" class="text-end" width="150">base price</th>
+                                    <th data-field="price" class="text-end" width="150">UNIT PRICE</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {% for item in details %}
+                                    <tr class="mpo-row">
+                                        <td class="text-center text-muted small">{{ forloop.counter }}</td>
+                                        <td class="fw-bold">{{ item.style_text|default:'' }}</td>
+                                        <td class="text-primary fw-bold">{{ item.mpo_text }}</td>
+                                        <td class="small">{{ item.buy_text }}</td>
+                                        <td class="small">{{ item.part_text }}</td>
+{#                                        <td class="small">{{ item.fab_text }}</td>#}
+{#                                        <td class="small">{{ item.thread_text }}</td>#}
+{#                                        <td class="small">{{ item.label_text }}</td>#}
+                                        <td>
+                                            <input type="number" class="form-control form-control-sm text-end qty-input"
+                                                   data-style="{{ item.style_text }}"
+                                                   data-mpo="{{ item.mpo_text }}"
+                                                   data-buy="{{ item.buy_text }}"
+                                                   data-part="{{ item.part_text }}"
+                                                   data-fab="{{ item.fab_text }}"
+                                                   data-thread="{{ item.thread_text }}"
+                                                   data-label="{{ item.label_text }}"
+                                                   value="{{ item.poqty_int }}" oninput="updateSummary()">
+                                        </td>
+                                        <td class="small">{{ item.error_reason }}</td>
+                                        <td>
+                                            <input type="number"
+                                                   class="form-control form-control-sm text-end price-input border-primary"
+                                                   data-mpo="{{ item.mpo_text }}"
+                                                   value="{{ item.unit_price|default:0 }}" step="0.0001">
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        document.addEventListener('DOMContentLoaded', function () {
+
+            // 💡 解決 SUMMARY 是零的問題：在 Table 初始化前先算好一次，並在 Table 載入後維持數值
+            updateSummary();
+
+            // 初始化或更新 Table 選項
+            $('#detailTable').bootstrapTable('refreshOptions', {
+                // 每次表格渲染、分頁換頁後，都會觸發 onPostBody
+                onPostBody: function () {
+                    // 1. 確保 SUMMARY 在換頁或渲染後依然正確顯示，不是零
+                    updateSummary();
+
+                    // 2. 💡【超核心修正】：攔截並劫持 Bootstrap Table 內置的 EXPORT 按鈕點擊事件
+                    // 找到 Bootstrap Table 自動生成的導出按鈕（包含 CSV、Excel、XLSX 等子選項）
+                    const $exportButtons = $('.export .dropdown-menu a, [data-type="csv"], [data-type="excel"], [data-type="xlsx"]');
+
+                    if ($exportButtons.length > 0) {
+                        // 拔掉原本自帶的會導出空白的點擊事件，強制換成綁定你的自訂函數
+                        $exportButtons.off('click').on('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            // 執行只抓畫面真實數值的導出函數
+                            exportSelectedToExcel();
+                        });
+                    }
+                }
+            });
+
+            // 當使用者在網頁畫面上直接修改數量或單價時，即時更新頂部 SUMMARY
+            $(document).on('input change', '.qty-input, .price-input', function () {
+                updateSummary();
+            });
+        });
+
+        // 即時過濾功能
+        var searchEl = document.getElementById('tableSearch');
+        if (searchEl) {
+            searchEl.addEventListener('keyup', function () {
+                let val = this.value.toLowerCase();
+                $("#detailTable tbody tr").filter(function () {
+                    $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
+                });
+            });
+        }
+
+        // 更新導航欄彙總數據的函數
+        function updateSummary() {
+            let totalQty = 0;
+            let count = 0;
+
+            // 遍歷當前畫面上所有的數量輸入框累加
+            document.querySelectorAll('.qty-input').forEach(input => {
+                totalQty += parseInt(input.value) || 0;
+                count++;
+            });
+
+            // 確保找到元素才賦值，防止拋錯
+            const totalQtyEl = document.getElementById('total_qty_display');
+            const selectedCountEl = document.getElementById('selected_count');
+            if (totalQtyEl) totalQtyEl.innerText = totalQty.toLocaleString();
+            if (selectedCountEl) selectedCountEl.innerText = count;
+        }
+
+        // 💡 專屬於編輯頁面的真實 DOM 數據導出函數 (絕對有資料)
+        function exportSelectedToExcel() {
+            const selectedRows = [];
+
+            // 抓取畫面上所有的數量輸入框 (代表目前所有的資料列)
+            const qtyInputs = document.querySelectorAll('.qty-input');
+
+            if (qtyInputs.length === 0) {
+                alert("目前表格中沒有任何明細資料可供導出！");
+                return;
+            }
+
+            qtyInputs.forEach(qtyInp => {
+                // 從 qty-input 的 dataset 屬性中直接抓取對應的基本資料
+                const style = qtyInp.getAttribute('data-style') || '';
+                const mpo = qtyInp.getAttribute('data-mpo') || '';
+                const buy = qtyInp.getAttribute('data-buy') || '';
+                const part = qtyInp.getAttribute('data-part') || '';
+                {#const fab = qtyInp.getAttribute('data-fab') || '';#}
+                {#const thread = qtyInp.getAttribute('data-thread') || '';#}
+                {#const label = qtyInp.getAttribute('data-label') || '';#}
+                // 抓取當前 input 的最新數值
+                const qty = qtyInp.value || 0;
+
+                // 透過 data-mpo 屬性精準鎖定同行對應的價格輸入框
+                const priceInput = document.querySelector(`.price-input[data-mpo="${mpo}"]`);
+                const price = priceInput ? priceInput.value : 0;
+
+                selectedRows.push({
+                    'STYLE': style,
+                    'BUY': buy,
+                    'PART': part,
+                    {#'FAB': fab,#}
+                    {#'THREAD': thread,#}
+                    {#'LABEL': label,#}
+                    'MPO': mpo,
+                    'QTY': qty,
+                    'PRICE': price
+                });
+            });
+
+            // 生成 CSV 格式內容 (加入 BOM \uFEFF 確保 Excel 開啟中文和特殊符號不會亂碼)
+            let csvContent = "\uFEFFSTYLE,BUY,MPO,PART,QTY,PRICE\n";
+            selectedRows.forEach(r => {
+                csvContent += `"${r.STYLE}","${r.BUY}","${r.MPO}","${r.PART}",${r.QTY},${r.PRICE}\n`;
+            });
+            // 建立虛擬節點觸發瀏覽器下載
+            const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "contract_details_fixed_export.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 核心管理邏輯 (更新/結案/作廢)
+        function manageContract(action) {
+            let msg = "";
+            if (action === 'cancel') msg = "WARNING: Voiding will permanently delete this contract. Proceed?";
+            else if (action === 'close') msg = "Close this contract? You will no longer be able to edit quantities.";
+            else msg = "Save all changes to this contract?";
+
+            if (!confirm(msg)) return;
+
+            const details = Array.from(document.querySelectorAll('.qty-input')).map(input => {
+                const mpo = input.dataset.mpo;
+                const style = input.dataset.style;
+                return {
+                    mpo: mpo,
+                    style: style,
+                    buy: input.dataset.buy,
+                    part: input.dataset.part,
+                    fab: input.dataset.fab,
+                    thread: input.dataset.thread,
+                    label: input.dataset.label,
+                    qty: input.value,
+                    price: document.querySelector(`.price-input[data-mpo="${mpo}"]`).value
+                };
+            });
+
+            let url = window.location.href;
+
+            if (action === 'cancel') {
+                const currentId = "{{ contract.id }}";
+                url = "{% url 'pkiapp:contract_delete' contract_id=0 %}".replace('0', currentId);
+            }
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: action === 'cancel' ? null : JSON.stringify({
+                    action: action,
+                    company: document.getElementById('contract_company').value,
+                    details: details
+                })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    alert(data.msg);
+                    if (data.status === 'success') {
+                        window.location.href = "{% url 'pkiapp:contract_list' %}";
+                    }
+                })
+                .catch(err => alert("System Error: " + err));
+        }
+    </script>
+
+    <style>
+        .qty-input:focus, .price-input:focus {
+            background-color: #fff9db !important;
+            outline: none;
+            box-shadow: 0 0 5px rgba(255, 193, 7, 0.5);
+        }
+
+        .sticky-top {
+            top: 0;
+            z-index: 1020;
+        }
+
+        #detailTable thead th {
+            background: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+        }
+    </style>
+{% endblock %}

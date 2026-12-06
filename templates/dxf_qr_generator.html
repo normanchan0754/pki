@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RDWorks SN DXF Generator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f5f6f8; }
+        .main-card { max-width: 480px; margin: 60px auto; }
+        .generate-btn { min-height: 58px; font-size: 1.1rem; font-weight: 600; }
+        #excelFile { display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card shadow-sm main-card">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0">RDWorks SN DXF Generator</h5>
+        </div>
+        <div class="card-body text-center p-4">
+            {% if error %}<div class="alert alert-danger text-start">{{ error }}</div>{% endif %}
+
+            <form method="POST" enctype="multipart/form-data" id="generatorForm"
+                  action="{% url 'pkiapp:dxf_qr_generator_rdworks' %}">
+                {% csrf_token %}
+
+                <!-- 預設 Excel 匯入 SN_TEXT；其餘設定隱藏並沿用原有預設排列。 -->
+                <input type="hidden" name="sn_mode" value="excel">
+                <input type="hidden" name="excel_column" value="SN_TEXT">
+                <input type="hidden" name="excel_has_header" value="on">
+                <input type="hidden" name="rows" value="8">
+                <input type="hidden" name="cols" value="10">
+                <input type="hidden" name="gap_x" value="0">
+                <input type="hidden" name="gap_y" value="0">
+
+                <input type="file" name="excel_file" id="excelFile" accept=".xlsx" required>
+                <button type="button" class="btn btn-success w-100 generate-btn" id="selectExcelBtn">
+                    選擇 Excel 並生成 RDWorks DXF
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+(() => {
+    const form = document.getElementById('generatorForm');
+    const fileInput = document.getElementById('excelFile');
+    const button = document.getElementById('selectExcelBtn');
+    const originalButtonText = button.textContent.trim();
+
+    button.addEventListener('click', () => {
+        if (!button.disabled) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async () => {
+        if (!fileInput.files || !fileInput.files.length) return;
+
+        const file = fileInput.files[0];
+        if (!file.name.toLowerCase().endsWith('.xlsx')) {
+            alert('請選擇 .xlsx 格式的 Excel 檔案。');
+            fileInput.value = '';
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = '正在生成 DXF，請稍候…';
+
+        try {
+            // 用 fetch 接收檔案回應，避免一般表單下載令頁面停留在 disabled 狀態。
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+
+            if (!response.ok) {
+                const message = await response.text();
+                throw new Error(message || `生成失敗（HTTP ${response.status}）`);
+            }
+
+            const blob = await response.blob();
+            const disposition = response.headers.get('Content-Disposition') || '';
+            const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+            const normalMatch = disposition.match(/filename="?([^";]+)"?/i);
+            const filename = utf8Match
+                ? decodeURIComponent(utf8Match[1])
+                : (normalMatch ? normalMatch[1] : 'RDWorks_SN_DXF.zip');
+
+            const downloadUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = downloadUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
+        } catch (error) {
+            alert(`RDWorks DXF 生成失敗：${error.message}`);
+        } finally {
+            // 無論成功或失敗，都恢復按鈕，並清空檔案欄位以便再次選檔。
+            button.disabled = false;
+            button.textContent = originalButtonText;
+            fileInput.value = '';
+        }
+    });
+})();
+</script>
+</body>
+</html>

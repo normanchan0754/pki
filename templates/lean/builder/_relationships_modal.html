@@ -1,0 +1,222 @@
+<div class="modal fade"
+         id="relationshipsEditorModal"
+         tabindex="-1"
+         aria-labelledby="relationshipsEditorModalLabel"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title"
+                        id="relationshipsEditorModalLabel">
+
+                        <i class="bi bi-diagram-3 me-2"></i>
+
+                        <span id="relationshipsModalTitle">
+        Machine Group Relationships
+    </span>
+
+                    </h5>
+                    <span id="relationshipsSyncStatus"
+                          class="badge bg-secondary ms-2">
+    Not checked
+</span>
+                    <div class="d-flex align-items-center ms-auto gap-2">
+
+                        <div class="form-check form-switch mb-0">
+
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   id="relationshipsShowAdded"
+                                    {#                   checked#}
+                                   onchange="toggleRelationshipsShowAdded()">
+
+                            <label class="form-check-label small mb-0"
+                                   for="relationshipsShowAdded">
+
+                                Show Added
+
+                            </label>
+
+                        </div>
+
+                        <span id="relationshipsAddedCount"
+                              class="badge bg-success">
+
+            Added: 0
+
+        </span>
+
+                    </div>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
+                </div>
+
+                <div class="modal-body p-0">
+
+                    <div id="relationshipsEditorLayout">
+
+                        <!-- 左侧 PROCESS LIST -->
+                        <aside id="relationshipsProcessPanel">
+
+                            <div class="relationships-process-header">
+
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-list-task"></i>
+
+                                    <span class="fw-bold"
+                                          id="relationshipsProcessListTitle">
+    MACHINE GROUP LIST
+</span>
+
+                                    <span id="relationshipsProcessCount"
+                                          class="badge bg-secondary">
+                        0
+                    </span>
+                                </div>
+
+                                <button type="button"
+                                        id="btnToggleRelationshipsProcessPanel"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        onclick="toggleRelationshipsProcessPanel()"
+                                        title="Collapse Process List">
+
+                                    <i class="bi bi-chevron-left"></i>
+
+                                </button>
+
+                            </div>
+
+                            <div class="relationships-process-search">
+
+                                <div class="input-group input-group-sm">
+
+        <span class="input-group-text">
+            <i class="bi bi-search"></i>
+        </span>
+
+                                    <input type="text"
+                                           id="relationshipsProcessSearch"
+                                           class="form-control"
+                                           placeholder="Search process..."
+                                           autocomplete="off">
+
+                                </div>
+
+
+                            </div>
+
+                            <div id="relationshipsProcessList">
+
+                                <div class="relationships-process-empty">
+
+                                    <i class="bi bi-inbox"></i>
+
+                                    <div class="mt-2">
+                                        No process loaded
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </aside>
+
+                        <!-- 右侧 Drawflow -->
+                        <main id="relationshipsCanvasPanel">
+
+                            <div id="relationshipsDrawflowWrapper">
+
+                                <div id="relationshipsDrawflow">
+                                </div>
+
+                                <div id="relationshipsDrawflowToolbar">
+
+                                    <button type="button"
+                                            onclick="relationshipsZoomOut()"
+                                            title="Zoom Out">
+
+                                        <i class="bi bi-zoom-out"></i>
+
+                                    </button>
+
+                                    <button type="button"
+                                            onclick="relationshipsZoomReset()"
+                                            title="Reset Zoom">
+
+                                        <i class="bi bi-search"></i>
+
+                                    </button>
+
+                                    <button type="button"
+                                            onclick="relationshipsZoomIn()"
+                                            title="Zoom In">
+
+                                        <i class="bi bi-zoom-in"></i>
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </main>
+
+                    </div>
+
+                </div>
+
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-danger me-auto"
+                            onclick="clearRelationshipsCanvas()">
+
+                        <i class="bi bi-trash me-1"></i>
+                        Clear Canvas
+
+                    </button>
+                    <button type="button"
+                            id="btnCleanInvalidRelationships"
+                            class="btn btn-outline-warning"
+                            onclick="cleanInvalidRelationshipsNodes()"
+                            disabled
+                            title="Remove invalid nodes only">
+
+                        <i class="bi bi-node-minus me-1"></i>
+
+                        <span id="cleanInvalidRelationshipsButtonText">
+        Clean Invalid
+    </span>
+
+                    </button>
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Close
+                    </button>
+
+                    <button type="button"
+                            id="btnSaveRelationships"
+                            class="btn btn-primary"
+                            onclick="saveRelationshipsToDatabase()"
+                            title="Save Relationships">
+
+                        <i class="bi bi-save me-1"></i>
+
+                        <span id="saveRelationshipsButtonText">
+        Save Relationships
+    </span>
+
+                    </button>
+
+                </div>
+
+            </div>
+        </div>
+    </div>

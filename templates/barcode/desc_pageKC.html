@@ -1,0 +1,119 @@
+{% load static %}
+
+{% block content %}
+    <style>
+        .custom-card-body {
+            align-items: stretch;
+        }
+
+        .image-container {
+            height: 100%;
+            width: 120px;
+        }
+
+        .icon-image {
+            width: 240px;
+            height: 120px;
+        }
+    </style>
+
+    <div class="container mt-4">
+        <div class="card bg-light mb-4 shadow-sm">
+            <div class="card-body custom-card-body d-flex p-4">
+                <div class="content-wrapper flex-grow-1 me-4">
+                    <h5 class="card-title text-primary mb-3">操作指南 (v1.0)</h5>
+                    <div class="mb-2">
+                        <p class="mb-0 text-success">
+                            <img src="/static/img/wechat.png" alt="ICON" height="30" width="30">
+                            WECHAT 按住 **【SAVE】** 按鍵可以發送掃描結果文件朋友。 MINI APP: PKI SCAN TOOL
+                        </p>
+                    </div>
+                    <div class="mb-0">
+                        <p class="mb-0 text-primary">
+                            <img src="/static/img/zalo.png" alt="ICON" height="30" width="30">
+                            ZALO 按住 **【SHARE】** 按鍵可以發送掃描結果文件到服務器和朋友。MINI APP:Norman PKI mini Scanner
+                        </p>
+                    </div>
+                </div>
+                <div class="image-container d-flex flex-row justify-content-center align-items-center h-100">
+                    <img src="/static/img/miniscanner.jpg" alt="QR" height="180" width="180" class="icon-image">
+                </div>
+            </div>
+        </div>
+
+        <button id="generateQRPdf" class="btn btn-primary btn-lg w-100 mb-4" data-bs-toggle="modal"
+                data-bs-target="#qrPdfModal">
+            <i class="fa fa-qrcode me-2"></i> 生成 QRCode
+        </button>
+
+        <div class="text-center p-3 border rounded">
+            <div id="output">
+                <img src="" class="img-fluid rounded shadow-sm" alt="生成中的 QR Code">
+            </div>
+            <p class="text-muted mt-2 mb-0">QRCode 將在此處顯示</p>
+        </div>
+    </div>
+   <div class="modal fade" id="qrPdfModal" tabindex="-1" aria-labelledby="qrPdfModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="qrPdfModalLabel"><i class="fa fa-qrcode"></i> 產生 QRCode PDF</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>請選擇要生成QRCODE的部門（可多選）：</p>
+                    <div class="form-check">
+                        <input class="form-check-input qr-option" type="checkbox" value="all" id="qrAll" checked>
+                        <label class="form-check-label" for="qrAll"><strong>全部資料</strong></label>
+                    </div>
+                    <hr>
+                    {% for dept in depts %}
+                        <div class="form-check">
+                            <input class="form-check-input qr-option" type="checkbox" value="{{ dept.barcodeDept }}"
+                                   id="qrSelected_{{ forloop.counter }}" checked>
+                            <label class="form-check-label"
+                                   for="qrSelected_{{ forloop.counter }}">{{ dept.barcodeDept }}</label>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="confirmQrPdf"><i class="fa fa-download"></i> 產生並下載
+                        PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // QRCode PDF Logic
+        $('#confirmQrPdf').on('click', function () {
+            const btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> 產生中...');
+            const options = $('.qr-option:checked').map(function () {
+                return $(this).val();
+            }).get();
+
+            $.ajax({
+                url: "{% url 'pkiapp:qrcodeKC_generate_pdf' %}",
+                type: 'POST',
+                data: JSON.stringify({
+                    options: options,
+                    barcodeDept: barcodeDept,
+                    process: process,
+                    show_printed: isChecked
+                }),
+                contentType: 'application/json',
+                headers: {"X-CSRFToken": "{{ csrf_token }}"},
+                success: function (data) {
+                    $('#output').html(data);
+                    $('#qrPdfModal').modal('hide');
+                },
+                complete: function () {
+                    btn.prop('disabled', false).html('<i class="fa fa-download"></i> 產生並下載 qrcode');
+                }
+            });
+        });
+    </script>
+{% endblock %}

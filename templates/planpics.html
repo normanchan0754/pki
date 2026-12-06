@@ -1,0 +1,159 @@
+{% extends 'basePRD26.html' %}
+{% block content %}
+    <div class="container mt-4">
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-primary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-search"></i> 图片排程</h5>
+            </div>
+            <div class="card-body">
+                <form id="searchForm" class="row g-3 align-items-end">
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">HALF YEAR</label>
+                        <select class="form-select" name="halfyear" id="chooiseHY">
+                            {% for k,v in halfyear %}
+                                <option value='{{ v }}'>{{ k }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">FACS</label>
+                        <select class="form-select" name="facs" id="chooiseFACS">
+                            {% for k,v in facs %}
+                                <option value='{{ v }}'>{{ k }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">PLAN</label>
+                        <select class="form-select" name="type" id="chooiseTYPE">
+                            <option value=0>TRONG</option>
+                            <option value=1>NHO</option>
+                            <option value=2>ALL</option>
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="button" class="btn btn-primary w-100" id="btnSearch">
+                            <i class="bi bi-funnel-fill"></i> QUERY
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-header bg-secondary text-white d-flex align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-table"></i> LIST</h5>
+            </div>
+            <div id="toolbar" class="d-flex align-items-center justify-content-between w-100 py-2">
+                <div class="d-flex align-items-center gap-2">
+                </div>
+            </div>
+            <div class="card-body">
+                <table id="table"
+                       data-toolbar="#toolbar"
+{#                       data-show-export="true"#}
+                       data-show-columns="true"
+                       class="table table-sm table-striped table-hover m-0"
+{#                       data-filter-control="true"#}
+{#                       data-show-search-clear-button="true"#}
+                       data-toggle="table">
+                    <thead>
+                    <tr>
+                        <th>LOADING...</th>
+                    </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script>
+        // 查詢按鈕檢查
+        $('#btnSearch').click(function () {
+            var halfyear = document.getElementById("chooiseHY").value;
+            var FACS = document.getElementById("chooiseFACS").value;
+            var TYPE = document.getElementById("chooiseTYPE").value;
+            {#var myurl = "{% url 'pkiapp:json_planpic' %}"#}
+            {#    + "?halfyear=" + encodeURIComponent(halfyear)#}
+            {#    + "&FACS=" + encodeURIComponent(FACS)#}
+            {#    + "&TYPE=" + encodeURIComponent(TYPE);#}
+
+            $('#table').bootstrapTable('refresh');
+            var $table = $("#table");
+            $table.bootstrapTable('destroy');
+            $table.bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: "{% url 'pkiapp:json_planpic' %}",
+                        type: "GET",
+                        dataType: "json",
+                        data: {
+                            halfyear: $("#chooiseHY").val(),
+                            FACS: $("#chooiseFACS").val(),
+                            TYPE: $("#chooiseTYPE").val()
+                        },
+                        success: function (res) {
+                            if (!res || res.length === 0) {
+                                $table.html('<thead><tr><th>no data</th></tr></thead>');
+                                return;
+                            }
+
+                            // 动态构建 Columns 映射配置
+                            var columnsArray = [];
+                            var firstRow = res[0];
+
+// 先固定加入班組，保证第一列
+                            columnsArray.push({
+                                title: "班組",
+                                field: "班組",
+                                align: "center",
+                                valign: "middle",
+                                class: "fw-bold"
+                            });
+
+// 再加入周欄位
+                            for (var property in firstRow) {
+                                if (firstRow.hasOwnProperty(property) && property !== "班組") {
+                                    columnsArray.push({
+                                        title: property,
+                                        field: property,
+                                        align: "center",
+                                        valign: "middle",
+                                        formatter: photoFormatter
+                                    });
+                                }
+                            }
+
+                            // 重新渲染表格
+                            $table.bootstrapTable('destroy').bootstrapTable({
+                                data: res,
+                                columns: columnsArray,
+                                striped: true,
+                                {#fixedColumns: true,#}
+                                {#fixedNumber: 1,#}
+                                {#height: 700#}
+                            });
+                        },
+                        error: function (xhr, status, error) {
+                            alert("ERROR");
+                        }
+                    });
+                }
+            });
+        });
+
+        function photoFormatter(value) {
+
+            if (!value)
+                return "";
+
+            if (value.style === "=")
+                return "<span style='font-size:12px'>＝</span>";
+
+            return `
+        <img src="${value.photo}" style="height:80x; width: 60px"><br>
+        <small>${value.style}</small>
+    `;
+        }
+    </script>
+
+
+{% endblock %}

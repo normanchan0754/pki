@@ -1,0 +1,910 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% block content %}
+    <head>
+        <title>LINE BALANCE</title>
+        <style>
+            .text-pre-wrap {
+                white-space: pre-wrap; /* Preserve whitespace and wrap lines */
+            }
+        </style>
+    </head>
+
+    <div class="container">
+        <h1 class="text-center mb-4">LINE BALANCE</h1>
+        <div class="col-sm-12 text-center border ">
+            <div class="row">
+                <div class="row  col-6">
+                    <form id="upload-form" method="post" enctype="multipart/form-data">
+                        <div class="d-flex align-items-start mb-3">
+                            <label for="excel_file" class="form-label"></label>
+                            <input type="file" class="form-control" id="excel_file" name="excel_file"
+                                   accept=".xlsx,.xls" onchange="uploadexcel(this)"
+                                   required>
+                            <button type="button"
+                                    class="btn btn-success btn-sm ms-2 me-2"
+                                    id="selectLayoutBtn">
+                                SELECT LAYOUT
+                            </button>
+                            <label for="style_text" class="form-label  me-2 mb-0 mt-1">STYLE</label>
+                            <input type="text" class="form-control  me-2 form-control-sm" id="style_text"
+                                   name="style_text">
+
+                            <button type="button" class="btn btn-primary btn-sm me-5" id="nodeListBtn">relationships
+                            </button>
+                            {% comment %}                        <button type="button" class="btn btn-primary" id="SAVE">SAVE</button>{% endcomment %}
+                        </div>
+                    </form>
+                </div>
+                <div class="row  col-6">
+                    <form id="banlance-form" method="post" enctype="multipart/form-data">
+                        <div class="d-flex align-items-start mb-3">
+                            <label for="station" class="form-label me-2 mb-0 mt-1">STATIONS</label>
+                            <input type="text" class="form-control me-2 form-control-sm" id="station" value="12"
+                                   required>
+                            <button type="button" class="btn btn-primary btn-sm me-5" id="stationBtn">STATIONS
+                            </button>
+
+                            <label for="balance" class="form-label me-2 mb-0 mt-1">CYCLE TIME</label>
+                            <input type="text" class="form-control me-2 form-control-sm" id="cycletime" value="1200">
+                            <button type="button" class="btn btn-secondary btn-sm me-3" id="">BALANCE
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="mt-4 text-start">
+                    <div id="errorMessage" class="mt-2 text-danger" style="display: none;"></div>
+                    <div id="displayedStyleText" class="border p-2 bg-light text-pre-wrap"></div>
+                </div>
+                <div class="row">
+                    <h5 class="text-center mb-8">RESULT</h5>
+                    <table
+                            id="ResultTable"
+                            data-toggle="table"
+                            data-search="true"
+                            data-pagination="true"
+                            data-show-export="true"
+                            data-show-columns="true"
+                            data-show-refresh="true"
+                            data-show-toggle="true"
+                            data-page-size="50"
+                            data-page-list="[50, 100, 150, All]">
+                        <thead>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                    <h5 class="text-center mb-8">INPUT</h5>
+                    <table
+                            id="excelContentTable"
+                            data-toggle="table"
+                            data-search="true"
+                            data-pagination="true"
+                            data-show-export="true"
+                            data-show-columns="true"
+                            data-show-refresh="true"
+                            data-show-toggle="true"
+                            data-page-size="50"
+                            data-page-list="[50, 100, 150, All]">
+                        <thead>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- BUILDER Layout 选择窗口 -->
+    <div class="modal fade"
+         id="layoutSelectModal"
+         tabindex="-1"
+         aria-labelledby="layoutSelectModalLabel"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="layoutSelectModalLabel">
+                        SELECT BUILDER LAYOUT
+                    </h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div id="layoutSelectError"
+                         class="alert alert-danger"
+                         style="display:none;">
+                    </div>
+
+                    <table id="layoutSelectTable"
+                           data-toggle="table"
+                           data-search="true"
+                           data-pagination="true"
+                           data-page-size="20"
+                           data-page-list="[20, 50, 100, All]"
+                           data-click-to-select="true"
+                           data-single-select="true">
+                    </table>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        CANCEL
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="confirmLayoutBtn">
+                        LOAD LAYOUT
+                    </button>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+    <!-- Loading Modal -->
+    <div class="modal fade" id="loadingModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Please wait...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function () {
+            const excelFileInput = $('#excel_file');
+            const styleTextInput = $('#style_text');
+            const uploadForm = $('#upload-form');
+            const nodeListBtn = $('#nodeListBtn');
+            const balanceBtn = $('#balanceBtn');
+            const loadingModal = new bootstrap.Modal(document.getElementById('loadingModal'));
+            const errorMessageDiv = $('#errorMessage');
+            const excelContentTable = $('#excelContentTable');
+            const ResultTable = $('#ResultTable');
+
+            const selectLayoutBtn = $('#selectLayoutBtn');
+            const confirmLayoutBtn = $('#confirmLayoutBtn');
+            const layoutSelectTable = $('#layoutSelectTable');
+            const layoutSelectError = $('#layoutSelectError');
+            const layoutSelectModal = new bootstrap.Modal(
+                document.getElementById('layoutSelectModal')
+            );
+            const stationInput = $('#station');
+            const cycletimeInput = $('#cycletime');
+            const banlanceform = $('#banlance-form');
+            const stationBtn = $('#stationBtn');
+            const cycletimeBtn = $('#cycletimeBtn');
+
+
+            const layoutTableColumns = [
+                {
+                    field: 'state',
+                    radio: true,
+                    align: 'center'
+                },
+                {
+                    field: 'id',
+                    title: 'LAYOUT ID',
+                    sortable: true
+                },
+                {
+                    field: 'style_no',
+                    title: 'STYLE',
+                    sortable: true
+                },
+                {
+                    field: 'version',
+                    title: 'VERSION',
+                    sortable: true
+                },
+                {
+                    field: 'line',
+                    title: 'LINE',
+                    sortable: true
+                },
+                {
+                    field: 'status',
+                    title: 'STATUS',
+                    sortable: true
+                }
+            ];
+            // 初始化Bootstrap Table (空数据)
+            excelContentTable.bootstrapTable();
+            ResultTable.bootstrapTable();
+
+            // 获取CSRF token的辅助函数
+            function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+
+            // 页面加载时尝试从 localStorage 恢复数据
+            const storedData = localStorage.getItem('excelTableData');
+            const relationshipsstr = localStorage.getItem('relationships');
+            if (storedData) {
+                try {
+                    const parsedData = JSON.parse(storedData);
+                    const relationships_data = JSON.parse(relationshipsstr || '{}');
+                    // 确保 parsedData.data 存在且是一个数组
+                    if (parsedData.data && Array.isArray(parsedData.data)) {
+                        // 遍历 parsedData.data 中的每一项，更新 Pre-process 字段
+                        parsedData.data.forEach(item => {
+                            const processKey = item.Process; // 获取当前项的 Process 名称
+                            if (processKey && relationships_data.hasOwnProperty(processKey)) {
+                                const preProcessList = relationships_data[processKey];
+
+                                item["Pre-process"] = preProcessList.join(", ");
+                            } else {
+                                item["Pre-process"] = "";
+                            }
+                        });
+                    }
+
+                    // *** 在这里，parsedData.data 已经包含了更新后的 Pre-process 字段 ***
+                    // 您现在可以使用更新后的 parsedData 来初始化或更新您的 Bootstrap Table
+                    // 示例：
+                    excelContentTable.bootstrapTable('destroy').bootstrapTable({
+                        columns: parsedData.columns, // 假设 parsedData 中也包含 columns 信息
+                        data: parsedData.data        // 这是更新后的数据
+                    });
+                    // alert('表格数据已从本地存储恢复并更新！');
+
+                } catch (e) {
+                    console.error("Error parsing storedData (excelTableData) from localStorage:", e);
+                    // 处理 JSON 解析失败的情况，例如清除无效数据，避免后续错误
+                    localStorage.removeItem('excelTableData');
+                    localStorage.removeItem('dataFromflow');
+                }
+            }
+            // --- Excel 文件上传和显示到表格的函数 ---
+            window.uploadexcel = function (fileInput) { // Made global for onchange attribute
+                const file = fileInput.files[0];
+                if (!file) {
+                    errorMessageDiv.text('请选择一个 Excel 文件。').show();
+                    return;
+                }
+
+                errorMessageDiv.hide().text(''); // 隐藏并清空错误信息
+
+                const formData = new FormData(); // 创建一个新的FormData对象
+                formData.append('excel_file', file);
+                formData.append('style_text', styleTextInput.val());
+                formData.append('csrfmiddlewaretoken', getCookie('csrftoken')); // 添加 CSRF token
+
+                $.ajax({
+                    url: '{% url "pkiapp:uploadexcelop" %}', // 上传 Excel 的后端 URL
+                    type: 'POST',
+                    dataType: 'json',
+                    data: formData,
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken') // Django CSRF token
+                    },
+                    processData: false, // 不处理数据
+                    contentType: false, // 不设置内容类型
+                    async: true, // 异步模式
+                    success: function (response) {
+                        if (response.status === 'success' && response.data && response.columns) {
+                            // 销毁并重新初始化 Bootstrap Table
+                            console.log('success load excel')
+                            excelContentTable.bootstrapTable('destroy').bootstrapTable({
+                                columns: response.columns,
+                                data: response.data,
+                                pagination: true,
+                                pageList: [50, 100, 150, 'All'],
+                                pageSize: 50,
+                                search: true,
+                                showColumns: true,
+                                showRefresh: true,
+                                showToggle: true,
+                            });
+
+                            // 将表格数据存储到 localStorage，以便其他页面或后续操作使用
+                            localStorage.removeItem('relationships');
+                            localStorage.removeItem('dataFromflow');
+                            localStorage.setItem(
+                                'excelTableData',
+                                JSON.stringify({
+                                    columns: response.columns,
+                                    data: response.data
+                                })
+                            );
+                            localStorage.setItem('styleText', styleTextInput.val()); // 存储 STYLE
+                            // 假设后端 `node_excel` 也会返回 `relationships` 数据
+                            if (response.relationships) {
+                                localStorage.setItem('dataFromflow', JSON.stringify(response.relationships));
+                            } else {
+                                // 如果没有返回，清除旧的或确保为空
+                                localStorage.removeItem('dataFromflow');
+                            }
+
+                            if (response.drawflow_data_json) {
+                                localStorage.setItem('graphjson', JSON.stringify(response.drawflow_data_json));
+                            } else {
+                                // 如果没有返回，清除旧的或确保为空
+                                localStorage.removeItem('graphjson');
+                            }
+
+                            if (response.process_data) {
+                                localStorage.setItem('process_data', JSON.stringify(response.process_data));
+                            } else {
+                                // 如果没有返回，清除旧的或确保为空
+                                localStorage.removeItem('process_data');
+                            }
+                            console.log('Excel 文件上传成功，表格已更新！');
+                        } else {
+                            errorMessageDiv.text(response.message || '文件处理失败，请检查数据。').show();
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        let msg = '服务器或网络错误，上传失败。';
+                        try {
+                            const errorResponse = JSON.parse(xhr.responseText);
+                            msg = errorResponse.message || msg;
+                        } catch (e) { /* ignore non-JSON error */
+                        }
+                        errorMessageDiv.text(msg).show();
+                        console.error("Upload error:", xhr.responseText);
+                    }
+                });
+            };
+            // =====================================================
+            // 加载选中的 BUILDER Layout
+            // =====================================================
+            confirmLayoutBtn.on('click', function () {
+
+                const selectedRows =
+                    layoutSelectTable.bootstrapTable('getSelections');
+
+                // 没有选择 Layout
+                if (!selectedRows || selectedRows.length === 0) {
+                    layoutSelectError
+                        .text('请选择一个 Layout。')
+                        .show();
+
+                    return;
+                }
+
+                const selectedLayout = selectedRows[0];
+
+                const layoutDataUrl = (
+                    '{% url "pkiapp:builder_layout_process_json" 999999 %}'
+                ).replace(
+                    '999999',
+                    selectedLayout.id
+                );
+
+                layoutSelectError.hide().text('');
+
+                // 防止重复点击
+                confirmLayoutBtn
+                    .prop('disabled', true)
+                    .text('LOADING...');
+
+                $.ajax({
+                    url: layoutDataUrl,
+                    type: 'GET',
+                    dataType: 'json',
+
+                    success: function (response) {
+
+                        console.log('Layout response:', response);
+
+                        if (
+                            response.status !== 'success'
+                            || !Array.isArray(response.data)
+                            || !Array.isArray(response.columns)
+                        ) {
+                            layoutSelectError
+                                .text(
+                                    response.message
+                                    || 'Layout 返回的数据格式不正确。'
+                                )
+                                .show();
+
+                            return;
+                        }
+
+                        // ==========================================
+                        // 1. 更新 STYLE 输入框
+                        // ==========================================
+                        styleTextInput.val(
+                            response.styleText
+                            || selectedLayout.style_no
+                            || ''
+                        );
+
+                        // ==========================================
+                        // 2. 更新 INPUT 表格
+                        // ==========================================
+// ==========================================
+// 由 process_data 生成完整的显示数据
+// ==========================================
+                        const processData = response.process_data || {};
+
+                        /*
+                         * process_data 格式：
+                         *
+                         * {
+                         *     "W01-0": {
+                         *         "LAYOUT_ID": 1,
+                         *         "WS": "W01",
+                         *         "SOURCE_WS": "WS01",
+                         *         "Name": "tra co",
+                         *         "Machine_Group_Name": "tra co",
+                         *         "Operation_Group_Name": "NORMAN",
+                         *         "Machine": "1 KIM",
+                         *         "Machine_Code": "1K",
+                         *         "IE": 328
+                         *     }
+                         * }
+                         *
+                         * Bootstrap Table 需要数组，因此在这里统一转换。
+                         */
+                        const processRows = Object.entries(processData).map(
+                            ([processCode, item]) => {
+                                return {
+                                    LAYOUT_ID: item.LAYOUT_ID ?? '',
+                                    STYLE: item.STYLE ?? '',
+                                    LINE: item.LINE ?? '',
+
+                                    WS: item.WS ?? '',
+                                    SOURCE_WS: item.SOURCE_WS ?? '',
+
+                                    Process: processCode,
+
+                                    /*
+                                     * Name 保留旧字段兼容。
+                                     * 新资料优先使用 Machine_Group_Name。
+                                     */
+                                    Name:
+                                        item.Machine_Group_Name
+                                        ?? item.Name
+                                        ?? '',
+
+                                    Machine_Group_Name:
+                                        item.Machine_Group_Name
+                                        ?? item.Name
+                                        ?? '',
+
+                                    Operation_Group_Name:
+                                        item.Operation_Group_Name
+                                        ?? '',
+
+                                    'Pre-process':
+                                        item['Pre-process']
+                                        ?? '',
+
+                                    Machine:
+                                        item.Machine
+                                        ?? '',
+
+                                    Machine_Code:
+                                        item.Machine_Code
+                                        ?? '',
+
+                                    IE:
+                                        item.IE
+                                        ?? ''
+                                };
+                            }
+                        );
+
+                        // ==========================================
+                        // 显示完整 process_data
+                        // ==========================================
+                        const processColumns = [
+                            {
+                                field: 'LAYOUT_ID',
+                                title: 'ID',
+                                sortable: true,
+                                visible: false
+                            },
+                            {
+                                field: 'STYLE',
+                                title: 'STYLE',
+                                sortable: true
+                            },
+                            {
+                                field: 'LINE',
+                                title: 'LINE',
+                                sortable: true
+                            },
+                            {
+                                field: 'WS',
+                                title: 'WS',
+                                sortable: true
+                            },
+                            {
+                                field: 'SOURCE_WS',
+                                title: 'SOURCE WS',
+                                sortable: true,
+                                visible: false
+                            },
+                            {
+                                field: 'Operation_Group_Name',
+                                title: 'OP GROUP',
+                                sortable: true,
+                                visible: true
+                            },
+                            {
+                                field: 'Process',
+                                title: 'PROCESS',
+                                sortable: true
+                            },
+                            {
+                                field: 'Machine_Group_Name',
+                                title: 'GROUP NAME',
+                                sortable: true
+                            },
+
+                            {
+                                field: 'Pre-process',
+                                title: 'PRE-PROCESS',
+                                sortable: true
+                            },
+                            {
+                                field: 'Machine_Code',
+                                title: 'MACHINE CODE',
+                                sortable: true
+                            },
+                            {
+                                field: 'Machine',
+                                title: 'MACHINE',
+                                sortable: true,
+                                visible: false
+                            },
+                            {
+                                field: 'IE',
+                                title: 'IE',
+                                sortable: true
+                            }
+                        ];
+
+                        excelContentTable
+                            .bootstrapTable('destroy')
+                            .bootstrapTable({
+                                columns: processColumns,
+                                data: processRows,
+                                pagination: true,
+                                pageSize: 50,
+                                pageList: [50, 100, 150, 'All'],
+                                search: true,
+                                showColumns: true,
+                                showRefresh: true,
+                                showToggle: true
+                            });
+                        localStorage.removeItem('relationships');
+                        localStorage.removeItem('dataFromflow');
+                        localStorage.setItem(
+                            'excelTableData',
+                            JSON.stringify({
+                                columns: processColumns,
+                                data: processRows
+                            })
+                        );
+
+                        // ==========================================
+                        // 4. 保存 Layout 基本资料
+                        // ==========================================
+                        localStorage.setItem(
+                            'styleText',
+                            response.styleText
+                            || selectedLayout.style_no
+                            || ''
+                        );
+
+                        localStorage.setItem(
+                            'layoutId',
+                            String(
+                                response.layout_id
+                                || selectedLayout.id
+                            )
+                        );
+
+                        localStorage.setItem(
+                            'layoutLine',
+                            response.line || ''
+                        );
+
+                        localStorage.setItem(
+                            'layoutVersion',
+                            response.version || ''
+                        );
+
+                        // ==========================================
+                        // 5. 保存 process_data
+                        // ==========================================
+                        const normalizedProcessData = {};
+
+                        processRows.forEach(row => {
+                            normalizedProcessData[row.Process] = {
+                                LAYOUT_ID: row.LAYOUT_ID,
+                                STYLE: row.STYLE,
+                                LINE: row.LINE,
+
+                                WS: row.WS,
+                                SOURCE_WS: row.SOURCE_WS,
+
+                                Name: row.Name,
+                                Machine_Group_Name: row.Machine_Group_Name,
+                                Operation_Group_Name: row.Operation_Group_Name,
+
+                                'Pre-process': row['Pre-process'],
+
+                                Machine: row.Machine,
+                                Machine_Code: row.Machine_Code,
+
+                                IE: row.IE
+                            };
+                        });
+
+                        localStorage.setItem(
+                            'process_data',
+                            JSON.stringify(normalizedProcessData)
+                        );
+
+                        // ==========================================
+                        // 6. 保存 Drawflow 数据
+                        // ==========================================
+                        if (response.drawflow_data_json) {
+                            localStorage.setItem(
+                                'graphjson',
+                                JSON.stringify(
+                                    response.drawflow_data_json
+                                )
+                            );
+                        } else {
+                            localStorage.removeItem('graphjson');
+                        }
+
+                        // 当前数据来自 BUILDER，清除 Excel 选择
+                        excelFileInput.val('');
+
+                        // ==========================================
+                        // 7. 关闭 Modal
+                        // ==========================================
+                        layoutSelectModal.hide();
+
+                        console.log(
+                            'BUILDER Layout 加载完成：',
+                            selectedLayout.id
+                        );
+                    },
+
+                    error: function (xhr, status, error) {
+
+                        let message = '读取 Layout 工序数据失败。';
+
+                        try {
+                            const errorResponse =
+                                JSON.parse(xhr.responseText);
+
+                            message =
+                                errorResponse.message || message;
+                        } catch (e) {
+                            console.error(
+                                'Non-JSON response:',
+                                xhr.responseText
+                            );
+                        }
+
+                        layoutSelectError
+                            .text(message)
+                            .show();
+
+                        console.error(
+                            'Layout load error:',
+                            status,
+                            error,
+                            xhr.responseText
+                        );
+                    },
+
+                    complete: function () {
+                        confirmLayoutBtn
+                            .prop('disabled', false)
+                            .text('LOAD LAYOUT');
+                    }
+                });
+            });
+            // =====================================================
+            // 打开 BUILDER Layout 选择窗口
+            // =====================================================
+            selectLayoutBtn.on('click', function () {
+                console.log('select click')
+                layoutSelectError.hide().text('');
+                layoutSelectTable.bootstrapTable('destroy').bootstrapTable({
+                    columns: layoutTableColumns,
+                    data: [],
+                    search: true,
+                    pagination: true,
+                    pageSize: 20,
+                    pageList: [20, 50, 100, 'All'],
+                    clickToSelect: true,
+                    singleSelect: true
+                });
+
+                layoutSelectModal.show();
+
+                $.ajax({
+                    url: '{% url "pkiapp:builder_layout_list_json" %}',
+                    type: 'GET',
+                    dataType: 'json',
+
+                    success: function (response) {
+
+                        if (
+                            response.status === 'success'
+                            && Array.isArray(response.data)
+                        ) {
+                            layoutSelectTable.bootstrapTable(
+                                'load',
+                                response.data
+                            );
+                        } else {
+                            layoutSelectError
+                                .text(response.message || '无法读取 Layout 列表。')
+                                .show();
+                        }
+                    },
+
+                    error: function (xhr) {
+
+                        let message = '读取 Layout 列表失败。';
+
+                        try {
+                            const response = JSON.parse(xhr.responseText);
+                            message = response.message || message;
+                        } catch (e) {
+                            console.error(e);
+                        }
+
+                        layoutSelectError
+                            .text(message)
+                            .show();
+                    }
+                });
+            });
+            // --- "工序关系" 按钮点击事件处理 ---
+            $('#nodeListBtn').on('click', function () {
+                const styleText = localStorage.getItem('styleText') || 'ABC';
+                const process_data = localStorage.getItem('process_data');
+                const graphjson = localStorage.getItem('graphjson');
+                const dataToSend = {
+                    graphjson: graphjson,    //不要存为JSON, false 会变成 False
+                    process_data: JSON.parse(process_data), // Parse to object
+                    styleText: styleText
+                };
+
+
+                $.ajax({
+                    url: '{% url "pkiapp:node_excel" %}',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    dataType: 'json',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    data: JSON.stringify(dataToSend),
+                    success: function (response) {
+                        if (response.status === 'success') {
+                            alert(response.message || '数据已发送到后端并成功处理，正在跳转...');
+                            // 关键一步：通过 JavaScript 控制浏览器跳转
+                            window.location.href = '{% url "pkiapp:nodelist" %}'; // Redirect to node_editor.html
+                        } else {
+                            $('#errorMessageDiv').text(response.message || 'Failed to send data to backend').show();
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        let msg = 'Server or network error. Unable to send data.';
+                        try {
+                            const errorResponse = JSON.parse(xhr.responseText);
+                            msg = errorResponse.message || msg;
+                        } catch (e) {
+                            console.error('Non-JSON response:', xhr.responseText);
+                        }
+                        $('#errorMessageDiv').text(msg).show();
+                        console.error('NodeList AJAX error:', xhr.responseText);
+                    }
+                });
+            });
+
+            $('#stationBtn').on('click', function () {
+                const stationInt = stationInput.val();
+                const cycletimeInt = cycletimeInput.val();
+                const styleText = localStorage.getItem('styleText') || 'ABC';
+                const process_data = localStorage.getItem('excelTableData');
+                const dataToSend = {
+                    process_data: JSON.parse(process_data), // Parse to object
+                    styleText: styleText,
+                    stationsInt: stationInt,
+                    cycletimeInt: cycletimeInt
+                };
+
+                $.ajax({
+                    url: '{% url "pkiapp:processopt" %}',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    dataType: 'json',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    data: JSON.stringify(dataToSend),
+                    success: function (response) {
+                        if (response.status === 'success') {
+
+                            let styleTextContent = response.logs || [''];
+                            // 将字符串中的所有 '\n' 替换为 HTML 的 '<br>' 标签
+                            {#styleTextContent = styleTextContent.replace(/\n/g, '<br>');#}
+                            if (Array.isArray(styleTextContent)) {
+                                // 如果是数组，使用 '\n' 将所有元素连接起来
+                                styleTextContent = styleTextContent.join('\n');
+                            } else {
+                                // 如果不是数组 (例如，后端返回了单个字符串或null)，则保持原样或设置为默认值
+                                styleTextContent = styleTextContent || 'N/A';
+                            }
+                            $('#displayedStyleText').html(styleTextContent); // 使用 .html() 而不是 .text()
+                            ResultTable.bootstrapTable('destroy').bootstrapTable({
+                                columns: response.columns,
+                                data: response.data,
+                                pagination: true,
+                                pageList: [50, 100, 150, 'All'],
+                                pageSize: 50,
+                                search: true,
+                                showColumns: true,
+                                showRefresh: true,
+                                showToggle: true,
+                            });
+                        } else {
+                            $('#errorMessageDiv').text(response.message || 'Failed to send data to backend').show();
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        let msg = 'Server or network error. Unable to send data.';
+                        try {
+                            const errorResponse = JSON.parse(xhr.responseText);
+                            msg = errorResponse.message || msg;
+                        } catch (e) {
+                            console.error('Non-JSON response:', xhr.responseText);
+                        }
+                        $('#errorMessageDiv').text(msg).show();
+                        console.error('NodeList AJAX error:', xhr.responseText);
+                    }
+                });
+            });
+
+        })
+    </script>
+
+{% endblock %}

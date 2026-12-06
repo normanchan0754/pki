@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+{% load static %}
+{#python manage.py collectstatic#}
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
+    <title>越南寶仁</title>
+    <style>
+        .table-responsive {
+            margin: 20px 0;
+        }
+
+        .table th {
+            background-color: #e9ecef;
+        }
+
+        .card {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+            border: 1px solid #e3e6f0;
+            border-top: 3px solid #4e73df; /* 為卡片頂部加上專業的藍色邊條 */
+        }
+
+        .navbar {
+            margin-bottom: 25px;
+        }
+
+        .card-header {
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #e3e6f0;
+        }
+
+        /* 子頁面圖標按鈕樣式 */
+        .page-link-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 8px;
+            color: #4e73df;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .page-link-item:hover {
+            background-color: #f0f2f9;
+            color: #2e59d9;
+            transform: scale(1.05);
+        }
+
+        .page-link-item i {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+
+        .page-link-item span {
+            font-size: 0.85rem;
+            font-weight: 500;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+<div class="container mx-auto col-lg-12 py-4">
+    <main>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark rounded shadow-sm">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-bold" href="#">越南寶仁 PKI 系統</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarsMain">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarsMain">
+                    <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                        <li class="nav-item">
+                            <a class="nav-link btn btn-primary btn-sm text-white px-3"
+                               href="{% url 'pkiapp:dashboard' %}">舊版本
+                            </a>
+                        </li>
+                        <li class=" nav-item">
+                            <a class="nav-link btn btn-outline-light btn-sm text-white px-3"
+                               href="{% url 'admin:index' %}">進入系統後台
+                                (ADMIN)</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <h4 class="text-muted mb-3 fw-bold"><i class="bi bi-table me-2"></i>KEY FUNCTION</h4>
+        <div class="row g-4 mb-5">
+            <div class="col-12 col-md-12 col-lg-12">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 fw-bold text-primary"><i class="bi bi-building me-2"></i>厂部管理</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row row-cols-8 g-2">
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:Style_polist_Search1208' 'style_text' %}','STYLES_window');">
+                                    <i class="bi bi-images text-primary"></i>
+                                    <span>STYLES</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:dashbaorad26' %}','Dashboard26_window');">
+                                    <i class="bi bi-speedometer text-info"></i>
+                                    <span>DASHBOARD</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:cmt' 'A' 10 %}','DailyFOB_window');">
+                                    <i class="bi bi-cash-coin text-danger"></i>
+                                    <span>產值</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open(
+                                           '{% url 'pkiapp:check_planprog' mon='A' fac='A' %}',
+                                           'planprog_window'
+                                           );">
+                                    <i class="bi bi-calendar3 text-warning"></i>
+                                    <span>PLAN PROGRESS</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:cmtheatmap' fac='A' %}','HEATMAP_window');">
+                                    <i class="bi bi-grid-3x3-gap text-danger"></i>
+                                    <span>HEATMAP</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:SUNRISE' 'SUNA' %}','HANG_window');">
+                                    <i class="bi bi-infinity text-danger"></i>
+                                    <span>吊掛線</span>
+                                </a>
+                            </div>
+
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:video_search' %}','VEDIOS_window');">
+                                    <i class="bi bi-person-video2 text-primary"></i>
+                                    <span>VEDIOS</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:dailyplan_home' %}','WEEKLY_PLAN_window');">
+                                    <i class="bi bi-calendar-week text-primary"></i>
+                                    <span>WEEKLY PLAN</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+
+        <h4 class="text-muted mb-4 fw-bold"><i class="bi bi-grid-fill me-2"></i>Workbench</h4>
+
+        <div class="row g-4 mb-5">
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 fw-bold text-primary"><i class="bi bi-building me-2"></i>厂部管理</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row row-cols-3 g-2">
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:work_order_list' %}','WDPROGRESS_window');">
+                                    <i class="bi i bi-clipboard-data-fill text-primary"></i>
+                                    <span>單據狀態</span>
+                                </a>
+                            </div>
+
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:analysisview' %}','ANA_window');">
+                                    <i class="bi bi-bar-chart-steps text-primary"></i>
+                                    <span>數據分析</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm" style="border-top-color: #1cc88a;">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 fw-bold text-success"><i class="bi bi-cpu me-2"></i>生產現場</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row row-cols-3 g-2">
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:gc_homepage' %}','GC_window');">
+                                    <i class="bi bi-flower1 text-danger"></i>
+                                    <span>GC PAGE</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:dmsview' %}','DAILYRPT_window');">
+                                    <i class="bi bi-calendar4-range text-warning"></i>
+                                    <span>DAILY REPORT</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:project_show' 'SMS' %}','SMS_window');">
+                                    <i class="bi bi-list-check text-danger"></i>
+                                    <span>SMS & TS</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:backto_ogac_view' %}','backto_ogac_view_window');">
+                                    <i class="bi bi-truck text-danger"></i>
+                                    <span>OGAC</span>
+                                </a>
+                            </div>
+
+                            {#                            <div class="col">#}
+                            {#                                <a href="{% url 'pkiapp:po_master_list' typetext='MAY TUI' %}" class="page-link-item">#}
+                            {#                                    <i class="bi bi-folder-symlink text-success"></i>#}
+                            {#                                    <span>特機 (MAY TUI)</span>#}
+                            {#                                </a>#}
+                            {#                            </div>#}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <div class="card h-100 shadow-sm" style="border-top-color: #36b9cc;">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 fw-bold text-info"><i class="bi bi-tools me-2"></i>CONG CU 工具箱</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row row-cols-4 g-2">
+{#                            <div class="col">#}
+{#                                <a href="javascript:void(0)"#}
+{#                                   class="page-link-item"#}
+{#                                   onclick="window.open('{% url 'pkiapp:GenRpt_plan_layout2' %}','UPLOADPLAN_window');">#}
+{#                                    <i class="bi bi-cloud-upload text-primary"></i>#}
+{#                                    <span>上傳排程</span>#}
+{#                                </a>#}
+{#                            </div>#}
+{#                            <div class="col">#}
+{#                                <a href="javascript:void(0)"#}
+{#                                   class="page-link-item"#}
+{#                                   onclick="window.open('{% url 'pkiapp:polist_excel' %}','DLPOLIST_window');">#}
+{#                                    <i class="bi bi-file-earmark-arrow-down text-success"></i>#}
+{#                                    <span>下載POLIST</span>#}
+{#                                </a>#}
+{#                            </div>#}
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:polist1pic' %}','ONEPIC_window');">
+                                    <i class="bi bi-image text-warning"></i>
+                                    <span>POLIST一圖</span>
+                                </a>
+                            </div>
+<div class="col">
+    <a href="javascript:void(0)"
+       id="downloadPlanExcelLink"
+       class="page-link-item"
+       onclick="downloadPlanExcel('{% url 'pkiapp:tnfoutput' %}');">
+        <i id="downloadPlanExcelIcon" class="bi bi-file-earmark-excel text-success"></i>
+        <span id="downloadPlanExcelText">TNF LINE</span>
+    </a>
+</div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:task_monitor' %}','MONITOR_window');">
+                                    <i class="bi bi-display text-secondary"></i>
+                                    <span>MONITOR</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-4">
+                <div class="card h-100 shadow-sm" style="border-top-color: #36b9cc;">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 fw-bold text-info"><i class="bi bi-tools me-2"></i>LEAN</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row row-cols-4 g-2">
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:StyleExcelUploadView' %}','UPLOADIE_window');">
+                                    <i class="bi bi-clock-history text-success"></i>
+                                    <span>UPLOAD IE</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:planie_list' %}','PLAN IE_window');">
+                                    <i class="bi bi-diagram-3 text-primary"></i>
+                                    <span>PLAN IE</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:layout_list' %}','OP_window');">
+                                    <i class="bi bi-shuffle text-primary"></i>
+                                    <span>OP Layout</span>
+                                </a>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-12 col-lg-12">
+                <div class="card h-100 shadow-sm" style="border-top-color: #36b9cc;">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 fw-bold text-warning"><i class="bi bi-tools me-2"></i>PLAN</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row row-cols-12 g-2">
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:dashboard' %}','xvdashboard_window');">
+                                    <i class="bi bi-speedometer text-primary"></i>
+                                    <span>DASHBOARD</span>
+                                </a>
+                            </div>
+                                                        <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:production_timeline' %}');">
+                                    <i class="bi bi-bar-chart text-secondary"></i>
+                                    <span>PLAN GANTT</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:prdplan' 'json_fac_sch' %}','MASTER_PLAN_window');">
+                                    <i class="bi bi-graph-up text-warning"></i>
+                                    <span>MASTER PLAN</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:prdplan' 'json_fac_output' %}','PLANFOB_window');">
+                                    <i class="bi bi-currency-dollar text-primary"></i>
+                                    <span>PLAN FOB</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:prdplanqty' 'json_fac_targetqty' %}','DAILY_TARGET_window');">
+                                    <i class="bi bi-bullseye text-success"></i>
+                                    <span>DAILY TARGET</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:historypic' %}','PLAN_HIS_window');">
+                                    <i class="bi bi-journal-text text-success"></i>
+                                    <span>PLAN HISTORY</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:planpicsview' %}','PLANPIC_window');">
+                                    <i class="bi bi-grid-fill text-success"></i>
+                                    <span>PLAN PIC</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:poprog_cal_list' %}','poprog_cal_list_window');">
+                                    <i class="bi bi-exclamation-triangle-fill text-danger"></i>
+                                    <span>SHIPPING</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:search' %}','search_window');">
+                                    <i class="bi bi-search text-secondary"></i>
+                                    <span>SEARCH</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <h4 class="text-muted mb-3 fw-bold"><i class="bi bi-table me-2"></i>指標對照參考</h4>
+        <div class="row">
+            <div class="col-lg-12 mb-4">
+                <div class="card shadow-sm" style="border-top: none;">
+                    <div class="card-header">
+                        <h5 class="mb-0 text-muted fs-6 fw-bold">效率表 (時均)</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive my-0">
+                            <table class="table table-striped table-hover mb-0 text-center">
+                                <thead>
+                                <tr>
+                                    <th>時均</th>
+                                    <th>6.5</th>
+                                    <th>6.0</th>
+                                    <th>5.5</th>
+                                    <th>5.0</th>
+                                    <th>4.5</th>
+                                    <th>4.0</th>
+                                    <th>3.5</th>
+                                    <th>3.0</th>
+                                    <th>2.5</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td class="fw-bold text-secondary">效率</td>
+                                    <td>91%</td>
+                                    <td>84%</td>
+                                    <td>77%</td>
+                                    <td>70%</td>
+                                    <td>63%</td>
+                                    <td>56%</td>
+                                    <td>49%</td>
+                                    <td>42%</td>
+                                    <td>35%</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 mb-4">
+                <div class="card shadow-sm" style="border-top: none;">
+                    <div class="card-header">
+                        <h5 class="mb-0 text-muted fs-6 fw-bold">学习曲线 (IE)</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive my-0">
+                            <table class="table table-striped table-hover mb-0 text-center">
+                                <thead>
+                                <tr>
+                                    <th>IE</th>
+                                    <th><0.5</th>
+                                    <th>0.5 - 1.5</th>
+                                    <th>>1.5-2.0</th>
+                                    <th>>2.0</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td class="fw-bold text-secondary">学习曲线</td>
+                                    <td>7</td>
+                                    <td>8</td>
+                                    <td>10</td>
+                                    <td>12</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 mb-4">
+                <div class="card shadow-sm" style="border-top: none;">
+                    <div class="card-header">
+                        <h5 class="mb-0 text-muted fs-6 fw-bold">效率类型</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive my-0">
+                            <table class="table table-striped table-hover mb-0 text-center">
+                                <thead>
+                                <tr>
+                                    <th>类型</th>
+                                    <th>NIK</th>
+                                    <th>TNF</th>
+                                    <th>特别</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td class="fw-bold text-secondary">效率</td>
+                                    <td>70%</td>
+                                    <td>80%</td>
+                                    <td>55%</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+<script>
+async function downloadPlanExcel(url) {
+    const link = document.getElementById('downloadPlanExcelLink');
+    const icon = document.getElementById('downloadPlanExcelIcon');
+    const text = document.getElementById('downloadPlanExcelText');
+
+    if (link.dataset.running === '1') return;
+
+    link.dataset.running = '1';
+    icon.className = 'spinner-border spinner-border-sm text-primary';
+    text.textContent = '正在生成 Excel…';
+    link.style.pointerEvents = 'none';
+    link.style.opacity = '0.6';
+
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('JSON 讀取失敗');
+
+        const data = await response.json();
+
+        text.textContent = '正在下載 Excel…';
+
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '生產交期');
+        XLSX.writeFile(wb, 'production_crd.xlsx');
+    } catch (error) {
+        console.error(error);
+        alert('Excel 生成失敗，請檢查 JSON URL 或網路連線。');
+    } finally {
+        link.dataset.running = '0';
+        icon.className = 'bi bi-file-earmark-excel text-success';
+        text.textContent = '下載 Excel';
+        link.style.pointerEvents = '';
+        link.style.opacity = '';
+    }
+}
+</script>
+</body>
+</html>

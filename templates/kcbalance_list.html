@@ -1,0 +1,168 @@
+{% extends "basePRD.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post" id="id_form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="{{ form.barcodeDept.id_for_label }}">DEPT</label>
+                {{ form.barcodeDept }}
+                {% if form.barcodeDept.errors %}
+                    <span class="error">{{ form.barcodeDept.errors }}</span>
+                {% endif %}
+                <label for="{{ form.start_date.id_for_label }}">CRD START:</label>
+                {{ form.start_date }}
+                {% if form.start_date.errors %}
+                    <span class="error">{{ form.start_date.errors }}</span>
+                {% endif %}
+
+                <label for="{{ form.end_date.id_for_label }}">END:</label>
+                {{ form.end_date }}
+                {% if form.end_date.errors %}
+                    <span class="error">{{ form.end_date.errors }}</span>
+                {% endif %}
+
+                <label for="{{ form.di_from.id_for_label }}">DI FROM</label>
+                {{ form.di_from }}
+                {% if form.di_from.errors %}
+                    <span class="error">{{ form.di_from.errors }}</span>
+                {% endif %}
+                <button class='btn btn-bd-download' type="submit" name="json" value="json_kcbalancelist">LIST</button>
+                <button class='btn btn-bd-download' type="submit" name="json" value="json_kcbalancedetail">DETAIL
+                </button>
+            </div>
+        </form>
+    </div>
+    <div class="container-fluid">
+        <h5>BALANCE REPORT</h5>
+        <div class="row">
+            <div class="col-12">
+                <table id="tablettl" style="width: 100%;"
+                       data-toolbar="#toolbar"
+                       class="table table-striped"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <table id="tablepolist" style="width: 100%;"
+                       data-toolbar="#toolbar"
+                       data-show-export="true"
+                       data-show-columns="true"
+                       class="table table-striped"
+                       data-filter-control="true"
+                       data-show-search-clear-button="true"
+                       data-toggle="table">
+                    <thead>
+                    <th></th>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var myttlurl = "{{ ttlurl }}"
+        var myurl = "{{ dataurl }}"
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: true,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#id_form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+            flatpickr(".flatpickr", {
+                allowInput: false,
+                // 其他 flatpickr 的設定
+            });
+        });
+        $(document).ready(function () {
+            $("#tablettl").bootstrapTable({
+                // 為了讓表格正確顯示「沒有數據」提示，我們可以設定 formatNoMatches 選項
+                formatNoMatches: function () {
+                    return '沒有數據可顯示。'; // 設定為您想要的提示語
+                },
+                ajax: function (request) {
+                    $.ajax({
+                        url: myttlurl,
+                        type: "get",
+                        dataType: "json",
+                        success: function (data) {
+                            var columnsArray = [];
+                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                var property = (Object.keys(data[0]))[i];//id   username
+                                columnsArray.push({
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm",
+                                });
+                            }
+                            $("#tablettl").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                            })
+                        }
+                    })
+                }
+            });
+            $("#tablepolist").bootstrapTable({
+                formatNoMatches: function () {
+                    return '沒有數據可顯示。'; // 設定為您想要的提示語
+                },
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+                        success: function (data) {
+                            var columnsArray = [];
+                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                var property = (Object.keys(data[0]))[i];//id   username
+                                columnsArray.push({
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm",
+                                    "sortable": "true",
+
+                                });
+                            }
+                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                exportTypes: ['excel'],
+                                exportOptions: {
+                                    //type: ['excel', 'pdf'],
+                                    preventInjection: false
+                                },
+                            })
+                        }
+                    })
+                }
+            });
+        })
+
+
+    </script>
+{% endblock content %}

@@ -1,0 +1,384 @@
+{% extends 'basePRD26.html' %}{% load static %}
+
+{% block content %}
+    <style>
+        /* 查詢條件 */
+        .dailyplan-report .report-filters .form-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+
+        .dailyplan-report .report-filters .form-control,
+        .dailyplan-report .report-filters .form-select {
+            font-size: 12px;
+            min-height: 31px;
+            padding: 4px 8px;
+        }
+
+        .dailyplan-report .report-filters .btn {
+            font-size: 12px;
+            min-height: 31px;
+        }
+
+        /* GRID */
+        .dailyplan-report .fixed-table-container {
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .dailyplan-report .fixed-table-header th {
+            background: #f1f4f8 !important;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-align: middle !important;
+        }
+
+        /* 表頭允許換行 */
+        .dailyplan-report .fixed-table-header th .th-inner {
+            font-size: 12px;
+            white-space: normal !important;
+            word-break: break-word !important;
+            overflow-wrap: anywhere;
+            line-height: 1.25;
+            padding: 4px 8px;
+        }
+
+        /* 資料列保持單行 */
+        .dailyplan-report .fixed-table-body td {
+            font-size: 12px;
+            padding: 4px 8px;
+            vertical-align: middle !important;
+            white-space: nowrap !important;
+        }
+
+        .dailyplan-report .fixed-table-body {
+            font-size: 12px;
+        }
+
+        .dailyplan-report #toolbar {
+            margin-bottom: 8px;
+        }
+
+        .dailyplan-report #toolbar .btn {
+            font-size: 12px;
+        }
+    </style>
+    <div class="container-fluid mt-3 dailyplan-report">
+        <h5 class="mb-3">
+            DAILY PRODUCTION PLAN REPORT </h5>
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-end report-filters">
+                    <div class="col-md-2">
+                        <label class="form-label">FACTORY</label> <select id="factory"
+                                                                          class="form-select form-select-sm">
+                        <option value="">-- SELECT FACTORY --</option>
+                    </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">GROUP</label> <select id="group_text"
+                                                                        class="form-select form-select-sm">
+                        <option value="">ALL</option>
+                    </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">START DATE</label> <input type="date" id="start_date"
+                                                                            class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">END DATE</label> <input type="date" id="end_date"
+                                                                          class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label d-block"> INCLUDE DRAFT </label>
+                        <div class="form-check form-switch" style="height:38px;display:flex;align-items:center;">
+                            <input class="form-check-input mt-0" type="checkbox" id="include_draft">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary btn-sm" id="btn-search">
+                            <i class="bi bi-search"></i> Search
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="toolbar">
+            <button class="btn btn-outline-success btn-sm" id="btn-excel">
+                <i class="bi bi-file-earmark-excel"></i> Excel
+            </button>
+        </div>
+        <table id="report-table"></table>
+    </div>
+
+    <script>
+        $(function () {
+            const apiUrl = "{% url 'pkiapp:dailyplan_report_data' %}";
+            const FACTORY_STORAGE_KEY = 'dailyplan_factory';
+
+function saveFactorySelection(factory) {
+    if (factory) {
+        localStorage.setItem(FACTORY_STORAGE_KEY, factory);
+    } else {
+        localStorage.removeItem(FACTORY_STORAGE_KEY);
+    }
+}
+
+function getFactorySelection(factories) {
+    const saved = localStorage.getItem(FACTORY_STORAGE_KEY) || '';
+    return factories.includes(saved) ? saved : '';
+}
+            function localISO(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            // 預設最近30天
+            const today = new Date();
+            const endDate = new Date(today);
+            endDate.setDate(endDate.getDate() + 30);
+            $('#start_date').val(localISO(today));
+            $('#end_date').val(localISO(endDate));
+            // FACTORY
+            function loadGroups() {
+                const factory = $('#factory').val();
+                const $group = $('#group_text');
+                $group.empty();
+                if (!factory) {
+                    $group
+                        .append($('<option>').val('').text('-- SELECT FACTORY FIRST --'))
+                        .prop('disabled', true);
+                    return;
+                }
+                $group
+                    .append($('<option>').val('').text('ALL'))
+                    .prop('disabled', false);
+                $.getJSON(apiUrl, {
+                    mode: 'groups',
+                    factory: factory
+                }, function (res) {
+                    if (!res.success) return;
+                    (res.data || []).forEach(group => {
+                        $group.append(
+                            $('<option>').val(group).text(group)
+                        );
+                    });
+                });
+            }
+            $.getJSON(apiUrl, {
+                mode: 'factories'
+            }, function (res) {
+                if (!res.success) return;
+                const $factory = $('#factory');
+                $factory.empty().append(
+                    $('<option>').val('').text('-- SELECT FACTORY --')
+                );
+                (res.data || []).forEach(factory => {
+                    $factory.append(
+                        $('<option>').val(factory).text(factory)
+                    );
+                });
+                {#$factory.val('');#}
+                {#loadGroups();#}
+
+                const savedFactory = getFactorySelection(res.data || []);
+
+$factory.val(savedFactory);
+
+if (savedFactory) {
+    loadGroups();
+} else {
+    $('#group_text')
+        .empty()
+        .append(
+            $('<option>').val('').text('SELECT FACTORY FIRST')
+        )
+        .prop('disabled', true);
+}
+
+            });
+$('#factory').on('change', function () {
+    saveFactorySelection(this.value);
+    loadGroups();
+});
+            function dateList(start, end) {
+                const result = [];
+                let day = new Date(start + 'T12:00:00');
+                const last = new Date(end + 'T12:00:00');
+                while (day <= last) {
+                    result.push(localISO(day));
+                    day.setDate(day.getDate() + 1);
+                }
+                return result;
+            }
+            function numberFormatter(value) {
+                const n = Number(value || 0);
+                return n === 0 ? '' : n.toLocaleString();
+            }
+            function buildColumns(dates) {
+                const columns = [
+                    {field: 'plan_name', title: 'PLAN NAME', sortable: true},
+                    {
+                        field: 'status',
+                        title: 'STATUS',
+                        sortable: true,
+                        formatter: function (value) {
+                            if (!value) return '';
+                            return value === 'DRAFT'
+                                ? '<span class="badge bg-warning text-dark">DRAFT</span>'
+                                : '<span class="badge bg-success">CONFIRMED</span>';
+                        }
+                    },
+                    {field: 'wd', title: 'WD', sortable: true},
+                    {field: 'buy', title: 'BUY', sortable: true},
+                    {field: 'style', title: 'STYLE', sortable: true},
+                    {field: 'Similar_text', title: 'FTY-S', sortable: true},
+                    {
+                        field: 'pc_qty',
+                        title: 'PC QTY',
+                        align: 'right',
+                        formatter: numberFormatter
+                    },
+                    {field: 'mpo', title: 'MPO', sortable: true},
+                    {field: 'col', title: 'COL', sortable: true},
+                    {field: 'size', title: 'SIZE', sortable: true},
+                    {
+                        field: 'proctype',
+                        title: '加工類型'
+                    }
+                ];
+                dates.forEach(day => {
+                    const parts = day.split('-');
+                    columns.push({
+                        field: day,
+                        title: `${Number(parts[1])}-${Number(parts[2])}`,
+                        align: 'right',
+                        formatter: numberFormatter
+                    });
+                });
+                return columns;
+            }
+            function searchReport() {
+                if (!$('#factory').val()) {
+    alert('請先選擇 FACTORY');
+    return;
+}
+                const start = $('#start_date').val();
+                const end = $('#end_date').val();
+                if (!start || !end || start > end) {
+                    alert('日期範圍不正確');
+                    return;
+                }
+                $.getJSON(apiUrl, {
+                    factory: $('#factory').val(),
+                    group_text: $('#group_text').val(),
+                    start_date: start,
+                    end_date: end,
+                    include_draft: $('#include_draft').is(':checked')
+                }).done(function (res) {
+                    if (!res.success) {
+                        alert(res.error || '查詢失敗');
+                        return;
+                    }
+                    const dates = res.work_dates || [];
+                    const rows = (res.data || []).map(row => {
+                        const result = {...row};
+                        dates.forEach(day => {
+                            result[day] = row.dates?.[day] || 0;
+                        });
+                        return result;
+                    });
+                    $('#report-table').bootstrapTable('destroy');
+                    $('#report-table').bootstrapTable({
+                        classes: 'table table-bordered table-sm table-hover',
+                        columns: buildColumns(dates),
+                        data: rows,
+                        toolbar: '#toolbar',
+                        search: true,
+                        pagination: true,
+                        pageSize: 50,
+                        pageList: [50, 100, 200, 'All'],
+                        showColumns: true,
+                        showExport: false,
+                        exportTypes: ['excel'],
+                        exportOptions: {
+                            fileName: 'DAILY_PLAN_REPORT_' + start + '_' + end,
+                            worksheetName: 'Daily Plan',
+                            preventInjection: false
+                        }
+                    });
+                }).fail(function (xhr) {
+                    alert(
+                        xhr.responseJSON?.error ||
+                        '報表查詢失敗'
+                    );
+                });
+            }
+            $('#btn-search').on('click', searchReport);
+            $('#btn-excel').on('click', function () {
+                const $table = $('#report-table');
+                // 取得目前查詢及排序後的全部資料
+                const originalRows = $table.bootstrapTable(
+                    'getData',
+                    {useCurrentPage: false}
+                );
+                const exportRows = originalRows.map(row => ({...row}));
+                // 需要合併顯示的欄位
+                const duplicateFields = [
+                    'plan_name',
+                    'status',
+                    'wd',
+                    'buy',
+                    'style',
+                    'pc_qty',
+                    'mpo',
+                    'col'
+                ];
+                // 與上一行相同則清空
+                for (let i = 1; i < originalRows.length; i++) {
+                    duplicateFields.forEach(field => {
+                        const currentValue = originalRows[i][field];
+                        const previousValue = originalRows[i - 1][field];
+                        if (
+                            currentValue !== null &&
+                            currentValue !== undefined &&
+                            String(currentValue) === String(previousValue ?? '')
+                        ) {
+                            exportRows[i][field] = '';
+                        }
+                    });
+                }
+                const currentPage = $table.bootstrapTable(
+                    'getOptions'
+                ).pageNumber || 1;
+                try {
+                    $table.bootstrapTable(
+                        'refreshOptions',
+                        {pagination: false}
+                    );
+                    $table.bootstrapTable('load', exportRows);
+                    $table.tableExport({
+                        type: 'excel',
+                        fileName: 'DAILY_PLAN_REPORT',
+                        escape: false
+                    });
+                } finally {
+                    // 還原原始資料，畫面不受影響
+                    $table.bootstrapTable('load', originalRows);
+                    $table.bootstrapTable(
+                        'refreshOptions',
+                        {
+                            pagination: true,
+                            pageNumber: currentPage
+                        }
+                    );
+                }
+            });
+            {#searchReport();#}
+        });
+    </script>
+
+{% endblock %}

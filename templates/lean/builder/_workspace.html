@@ -1,0 +1,69 @@
+<div id="workAreaPanel" class="col-9">
+    <div class="section-workspace">
+        <div class="section-block">
+            <div class="card mb-2">
+                <div class="card-header py-2 section-head-sticky">
+                    <div class="d-flex align-items-center">
+                        <h5 class="mb-0 me-3">🧵 Chinh</h5>
+
+                        <div id="chinhSummary"
+                             class="flex-grow-1 text-center">
+                        </div>
+
+                        <span class="section-tool ms-2"
+                              onclick="toggleAllCards('CHINH',this)"
+                              title="收合/展開所有工序">
+                            ⊟
+                        </span>
+
+                        <span class="section-tool ms-2"
+                              onclick="toggleWorkspace('workspace_sewing',this)"
+                              title="收合/展開區域">
+                            ▼
+                        </span>
+                    </div>
+
+                    <div id="workspace_sewing_wrapper">
+                        <div id="workspace_sewing"
+                             class="workspace-grid"
+                             data-section="CHINH">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-block mt-3">
+            <div class="card">
+                <div class="card-header py-2 section-head-sticky">
+                    <div class="d-flex align-items-center">
+                        <h5 class="mb-0 me-3">📦 Phu</h5>
+
+                        <div id="phuSummary"
+                             class="flex-grow-1 text-center">
+                        </div>
+
+                        <span class="section-tool ms-2"
+                              onclick="toggleAllCards('PHU',this)"
+                              title="收合/展開所有工序">
+                            ⊟
+                        </span>
+
+                        <span class="section-tool ms-2"
+                              onclick="toggleWorkspace('workspace_finishing',this)"
+                              title="收合/展開區域">
+                            ▼
+                        </span>
+                    </div>
+
+                    <div id="workspace_finishing_wrapper">
+                        <div id="workspace_finishing"
+                             class="workspace-grid"
+                             data-section="PHU">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,84 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<div class="container">
+    <div>
+    </div>
+    <!--    #可以filter-->
+    <!--    <input class="form-control" id="myInput" type="text" placeholder="Search..">-->
+    <div>
+        <ul class="list-unstyled">
+            <div class="row">
+            </div>
+            <div class="row">
+                <div class="accordion-body">
+                    <table data-toggle="table"
+                           data-url={{ dataurl }}
+                           id="table"
+                           data-side-pagination="client"
+                           data-pagination="true"
+                           data-page-size="100"
+                           data-show-export="true"
+                           data-show-button-text="true"
+                           data-show-button-icons="true"
+                           class="table table-sm table-striped"
+                           data-buttons-align="left"
+                           data-show-footer="true"
+                           data-filter-control="true">
+                        <thead>
+                        <tr>
+                            <th data-field="DELAY" data-filter-control="select" data-formatter="formatYesNo">DELAY</th>
+                            <th data-field="訂單類型" data-filter-control="select">訂單類型</th>
+                            <th data-field="客戶" data-filter-control="select">客戶</th>
+                            <th data-field="季別" data-filter-control="select">季別</th>
+                            <th data-field="BUY" data-filter-control="select">BUY</th>
+                            <th data-field="STYLE" data-filter-control="input">STYLE</th>
+                            <th data-field="MPO" data-filter-control="input">MPO</th>
+                            <th data-field="色組" data-filter-control="input">色組</th>
+                            <th data-field="國別" data-filter-control="input">國別</th>
+                            <th data-field="CPO" data-filter-control="input">CPO</th>
+                            <th data-field="最新交期" data-filter-control="input">最新交期</th>
+                            <th data-field="客戶P.O.">客戶P.O.</th>
+                            <th data-field="PO ITEM">ITEM</th>
+                            <th data-field="訂單數" data-falign="right" >訂單數</th>
+                            <th data-field="加裁數" data-falign="right" >加裁數</th>
+                            <th data-field="目標日期" data-filter-control="input">目標日期</th>
+                            <th data-field="工廠" data-filter-control="select">工廠</th>
+                        </tr>
+                        </thead>
+<!--                        <tbody>-->
+<!--                        {% for tr in trows %}-->
+<!--                        <tr>-->
+<!--                            {% for k,v in tr.items %}-->
+<!--                            <th class="text-end">{{ v }}</th>-->
+<!--                            {% endfor %}-->
+<!--                        </tr>-->
+<!--                        {% endfor %}-->
+<!--                        </tbody>-->
+                    </table>
+                    <script>
+                        $(function () {
+                            $('#table').bootstrapTable({
+                                exportDataType: 'all',
+                                exportTypes: ['excel', 'pdf',],
+                            })
+                        })
+
+                        function formatYesNo(value, row, index) {
+                            return value == 0 ? 'N' : 'Y';
+
+                        }
+
+
+                    </script>
+                </div>
+            </div>
+        </ul>
+    </div>
+    {% endblock %}
+
+
+
+
+
+
+

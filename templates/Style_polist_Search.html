@@ -1,0 +1,778 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load core_tags_filters %}
+{% load pki_tag %}
+
+{% block content %}
+    {#    顯示HINT 是否會影響其它，還不知道#}
+    {#    <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>#}
+
+
+    {% comment %}    <style>
+        .navbar-custom {
+            height: 20px;
+        }`
+    </style>{% endcomment %}
+    <style>
+        /* 触发弹窗图片的样式 */
+        #Img {
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        #Img:hover {
+            opacity: 0.7;
+        }
+
+        /* 弹窗背景 */
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed; /* Stay in place */
+            z-index: 1; /* Sit on top */
+            padding-top: 50px; /* Location of the box */
+            left: 0;
+            top: 0;
+            width: 100%; /* Full width */
+            height: 100%; /* Full height */
+            overflow: auto; /* Enable scroll if needed */
+            background-color: rgb(0, 0, 0); /* Fallback color */
+            background-color: rgba(0, 0, 0, 0.9); /* Black w/ opacity */
+        }
+
+        /* 图片 */
+        .modal-content {
+            margin: auto;
+            display: block;
+            height: 90%;
+        {#max-width: 75%;#} width: auto;
+            hiddentext max-width: 700px;
+        }
+
+        /* 文本内容 */
+        #caption {
+            margin: auto;
+            display: block;
+            width: 80%;
+            max-width: 700px;
+            text-align: center;
+            color: #ccc;
+            padding: 10px 0;
+            height: 50px;
+        }
+
+        /* 添加动画 */
+        .modal-content, #caption {
+            -webkit-animation-name: zoom;
+            -webkit-animation-duration: 0.6s;
+            animation-name: zoom;
+            animation-duration: 0.6s;
+        }
+
+        /* 彈窗的关闭按钮 */
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        /*  */
+        .close:hover,
+        .close:focus {
+            color: #bbb;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        /* 小屏幕中图片宽度为 100% , 與彈窗無關*/
+        @media only screen and (max-width: 700px) {
+            .modal-content {
+                width: 100%;
+            }
+        }
+    </style>
+    <div id="myModal" class="modal">
+        <!-- 关闭按钮 -->
+        <span class="close" onclick="document.getElementById('myModal').style.display='none'">&times;</span>
+        <!-- 弹窗内容 -->
+        <img class="modal-content" id="img01">
+        <!-- 文本描述 -->
+        <div id="caption"></div>
+    </div>
+    <script>
+        // 获取弹窗
+        var modal = document.getElementById('myModal');
+        // 获取图片插入到弹窗 - 使用 "alt" 属性作为文本部分的内容
+        {#var img = document.getElementById('myImg');#}
+        var modalImg = document.getElementById("img01");
+        var captionText = document.getElementById("caption");
+
+        function showbigpic(event) {
+            modal.style.display = "block";
+            var currentElement = event.target;
+            console.log(currentElement)
+            modalImg.src = currentElement.src;
+            captionText.innerHTML = currentElement.alt;
+        }
+
+        // 获取 <span> 元素，设置关闭按钮
+        var span = document.getElementsByClassName("close")[0];
+
+        // 当点击 (x), 关闭弹窗
+        span.onclick = function () {
+            modal.style.display = "none";
+        }
+    </script>
+
+
+
+    <div class="container ">
+        <form class="d-flex" method="get" action="{% url 'pkiapp:Style_polist_Search' 'style_text' %}">
+            <div class="input-group">
+                <input class="form-control me-2" type="text" name="q"
+                       value="{% if filter.form.q.value %}{{ filter.form.q.value }}{% endif %}"
+                       class="form-control" id="id_q" placeholder="关键词或款号,如：33RG">
+                <button class="btn btn-outline-success" type="submit">Search</button>
+            </div>
+            {#            <a href="{% url 'pkiapp:Style_polist_download' 'style_text' %}" class="btn btn-info" role="button">DL</a>#}
+        </form>
+    </div>
+
+
+    <div class="container">
+        <div>
+            <a class="d-block p-2 bg-secondary text-white" data-bs-toggle="collapse" href="#collapseExample" role="button"
+               aria-expanded="false" aria-controls="collapseExample">
+                FILTER >
+            </a>
+        </div>
+        <div class="collapse show" id="collapseExample">
+            <div class="card card-body">
+                <table class="mb-4" style="font-size:14px">
+                    <tbody>
+                    <tr class="mt-2">
+                        <td class="align-text-top" style="width:40px;"><span><b>訂單</b></span></td>
+                        {% with field=filter.form.bulk_text %}
+                            <!-- checkbox -->
+                            <td class="tb-filter-item">
+                            <a href="?{% param_replace bulk_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.bulk_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if forloop.counter0 != 0 %}
+                                    <a href="?{% param_replace bulk_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+                        <td class="align-text-top" style="width:40px;"><span><b>排序</b></span></td>
+                        <td>
+                            {#                    <a class="fas fa-sort-up nav-link" href="{% url 'pkiapp:Style_polist_Search' 'style_text' %}">款號</a>#}
+                            {#                    <a class="fa fa-venus-double nav-link"#}
+                            {#                       href="{% url 'pkiapp:Style_polist_Search' 'Similar_text' %}">同款</a>#}
+                            <a href="?{% param_replace orderfield='style_text' %}" class="fas fa-sort-up nav-link">
+                                <span>款號</span>
+                            </a>
+                            <a href="?{% param_replace orderfield='Similar_text' %}"
+                               class="fa fa-venus-double nav-link">
+                                <span>同款</span>
+                            </a>
+                            <a href="?{% param_replace orderfield='-series_text' %}" class="fa fa-book nav-link">
+                                <span>系列</span>
+                            </a>
+                            <a href="?{% param_replace orderfield='-QTY' %}" class="fa fa-hashtag nav-link">
+                                <span>數量</span>
+                            </a>
+                        </td>
+                        <td class="align-text-top" style="width:40px;"><span><b>選項</b></span></td>
+                        <td>
+                            <a href="#" onclick="changeparam('name','photo')" class="fas fa-camera nav-link">照相</a>
+                            <a href="#" onclick="changeparam('name','photolarge')" class="fas fa-image nav-link">圖形</a>
+                            {% if user.is_authenticated %}
+                                {#                        <a href="?{% param_replace name='photo' %}" class="fas fa-list nav-link">#}
+                                {#                            <span>照相</span>#}
+                                {#                        </a>#}
+                                {#                        <a href="?{% param_replace name='photolarge' %}" class="fas fa-warehouse nav-link">#}
+                                {#                            <span>圖形</span>#}
+                                {#                        </a>#}
+                                <a href="?{% param_replace DELIVERY='1' %}" class="fas fa-list nav-link">
+                                    <span>全部貨期</span>
+                                </a>
+                                <a href="?{% param_replace DELIVERY='0' %}" class="fas fa-warehouse nav-link">
+                                    <span>未出貨</span>
+                                </a>
+                            {% endif %}
+                        </td>
+
+
+                    </tr>
+
+                    {#从这里开始#}
+
+
+                    <tr class="mt-2">
+                        <td class="align-text-top" style="width:40px;"><span><b>客户</b></span></td>
+                        {% with field=filter.form.customer_text %}
+                            <!-- checkbox -->
+                            <td class="tb-filter-item" colspan="3">
+                            <a href="?{% param_replace customer_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.customer_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if forloop.counter0 != 0 %}
+                                    <a href="?{% param_replace customer_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+                        <td class="align-text-top" style="width:40px;"><span><b>季节</b></span></td>
+                        {% with field=filter.form.sea_text %}
+
+                            <td class="tb-filter-item">
+                            <a href="?{% param_replace sea_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.sea_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if not forloop.first %}
+                                    <a href="?{% param_replace sea_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+                    </tr>
+
+                    <tr class="mt-2">
+                        <td class="align-text-top" style="width:40px;"><span><b>工厂</b></span></td>
+                        {% with field=filter.form.planfty_text %}
+                            <td class="tb-filter-item" colspan="3">
+                            <a href="?{% param_replace planfty_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.planfty_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if not forloop.first %}
+                                    <a href="?{% param_replace planfty_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+
+                        <td class="align-text-top" style="width:40px;"><span><b>款式</b></span></td>
+                        {% with field=filter.form.prodtype_text %}
+
+                            <td class="tb-filter-item">
+                            <a href="?{% param_replace prodtype_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.prodtype_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if not forloop.first %}
+                                    <a href="?{% param_replace prodtype_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+                    </tr>
+
+                    <tr class="mt-2">
+                        <td class="align-text-top" style="width:40px;"><span><b>BUY</b></span></td>
+                        {% with field=filter.form.buy_text %}
+                            <td class="tb-filter-item" colspan="3">
+                            <a href="?{% param_replace buy_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.buy_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if not forloop.first %}
+                                    <a href="?{% param_replace buy_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+                        <td class="align-text-top" style="width:40px;"><span><b>CRD</b></span></td>
+                        {% with field=filter.form.crdmon_text %}
+                            <td class="tb-filter-item">
+                            <a href="?{% param_replace crdmon_text='' %}">
+                                <input type="checkbox"
+                                        {% if not request.GET.crdmon_text %}
+                                       checked="checked"
+                                        {% endif %}
+                                       disabled/>
+                                <span>全部</span>
+                            </a>
+                            {% for pk, choice in field.field.widget.choices %}
+                                {% if not forloop.first %}
+                                    <a href="?{% param_replace crdmon_text=pk %}" class="align-items-center">
+                                        <input id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}"
+                                               type="checkbox" value="{{ pk }}" class=""
+                                                {% if field.value == pk %}
+                                               checked="checked"
+                                                {% endif %} disabled/>
+                                        <span>{{ choice }}</span>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                        </td>
+
+                    </tr>
+
+                    <tr class="mt-2">
+                        <td class="align-text-top" colspan="1" style="width:40px;">
+                 <span class="dropdown float-right">
+                    <a href="{{ request.path }}">
+                    <button type="button" class="btn btn-primary btn-sm py-1 my-0" aria-expanded="false">X</button>
+                    </a>
+                 </span>
+                        </td>
+                        <td class="text-center text-light bg-primary fw-bold" colspan="3">
+                            <h6>CURRENT PAGE TTL FOB:<span
+                                    class="text-warning">{{ fobqty.TTLFOB | floatformat:"0g" }}</span>
+                                QTY:<span class="text-warning">{{ fobqty.TTLQTY | floatformat:"0g" }}</span> PRICE:<span
+                                        class="text-warning">{{ fobqty.PRICE | floatformat:"0g" }}</span></h6>
+                        </td>
+
+                        <td>
+                            {% if request.user|has_group:"DK_ADMIN" %}
+                                <a class="fa fa-shopping-cart btn btn-primary" href="{% url 'pkiapp:cart' %}"></a>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if request.user|has_group:"DK_ADMIN" %}
+                                <a class="fa fa-folder-plus btn btn-primary" onclick="showmessage()" id="mypage">
+                                    ALL
+                                </a>
+                                {#                        <a class="fa fa-image btn btn-primary" onclick="picexcel()" id="mydownload">#}
+                                {#                            DL#}
+                                {#                        </a>#}
+                            {% endif %}
+                            <span id="hiddentext"></span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="container">
+        <div class="container-fluid">
+            <div class="row row-cols-sm-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-6 row-cols-xxl-6">
+                {% if page_obj %}
+                    {% for item in page_obj %}
+                        <div class="thumbnail">
+                            {#                        <div class="lh-1 "><small><a href='/media/{{ item.photolarge }}'>大圖</a> ({{ item.styletype }} - {{ item.proctype_text }}) </small></div>#}
+                            <div class="lh-1"><small>
+                                {% if user.is_authenticated %}
+                                    <a class="fas fa-plus-circle" href="javascript:void(0)"
+                                       data-whatever='{{ item.photo }}'
+                                       onclick="getAjax('{% url 'pkiapp:addcart' item.styleid %}', '{{ item.style_text }}', 'false');"></a>
+                                    {% if request.user|has_group:"DK_ADMIN" %}
+                                        <a class="fa fa-images"
+                                           href="{% url 'pkiapp:style_spec_play' item.style_text %}"></a>
+                                    {% endif %}
+                                    <a class="fas fa-pen"
+                                            {#                                       href='../../../../../admin/pki/style_fty/{{ item.styleid }}/change/'#}
+                                       href="{% url 'admin:pki_style_fty_change' item.styleid %}"
+                                       target="_detail"></a>
+                                    {% if request.user|has_group:"DK_ADMIN" %}
+                                        <a class="fa fa-pen-square"
+                                           href="{% url 'pkiapp:polist_style_spec' item.styleid %}"></a>
+                                    {% endif %}
+                                {% endif %}
+
+                                <span style='white-space: nowrap;text-overflow:ellipsis; overflow:hidden; display: inline-block;width:120px;'>
+                                    ({{ item.styletype }} - {{ item.proctype_text }})
+                                </span></small></div>
+
+                            {#                            <a href='/media/{{ item.photo }}'>#}
+                            {#                                <img src='/media/{{ item.photo }}' style="height:160px; width: 120px">#}
+                            {#                            </a>#}
+                            <div class="lh-1 mt-0">
+                            <span class="d-inline-block"
+                                  data-bs-trigger="hover focus"
+                                  data-bs-title="MEMO"
+                                  data-container="body"
+                                  data-bs-toggle="popover"
+                                  data-html="true"
+                                  data-bs-content=": {{ item.Specfiles_text }}">
+
+                            {% if request.GET.name == 'photolarge' %}
+                                <a href='/media/{{ item.photolarge }}'>
+                                <img src='/media/{{ item.photolarge }}' style="height:160px; width: 120px">
+                            </a>
+                                {#                                    <img src='/media/{{ item.photolarge }}'#}
+                                {#                                         style="height:160px; width: 120px" onclick="showbigpic(event)">#}
+                            {% else %}
+                                <a href='/media/{{ item.photo }}'>
+                                <img src='/media/{{ item.photo }}' style="height:160px; width: 120px">
+                            </a>
+                                {#                                   <img src='/media/{{ item.photo }}'#}
+                                {#                                        style="height:160px; width: 120px" onclick="showbigpic(event)">#}
+                                {#                                        onclick="window.open(this.src,'name','toolbar=yes,menubar=yes')"#}
+                            {% endif %}
+                            </span>
+                            </div>
+                            {#                           {% if 'photolarge' in request.get_full_path %}#}
+                            <div class="lh-1 mt-0">
+                                <small>
+                                    <a class="nav-link"
+                                       href={% url 'pkiapp:polist_style_detail' item.style_text item.sea_text %}>
+                                        {{ item.style_text }}
+                                    </a>
+                                    <a class="fa fa-venus-double text-decoration-none"
+                                       href='{% url 'admin:pki_style_fty_changelist' %}?q={{ item.Similar_text }}'
+                                       target="_blank"
+                                       style='white-space: nowrap;text-overflow:ellipsis; overflow:hidden; display: inline-block;width:140px;'>
+                                        {{ item.Similar_text }}
+                                    </a>
+                                </small>
+                            </div>
+                            <div class="lh-1"><small><span class="fw-bold">{{ item.planfty_text }}</span>廠
+                                {{ item.sea_text }}{% if item.planfty_text != item.factoryname_text %}
+                                    [<a href='../../../../../admin/pki/style_fty/{{ item.styleid }}/change/'
+                                        target="_blank">{{ item.factoryname_text }}</a>]{% endif %}</small>
+                            </div>
+                            <div class="lh-1 "><small>{{ item.FOB | floatformat:"0g" }}
+                                HKD({{ item.PRICE | floatformat:"0g" }})</small></div>
+                            <div class="lh-1 fw-bold"><small>{{ item.QTY | floatformat:"0g" }} PCS
+                                {% if item.isnewstyle_bool == 0 %}
+                                    (CO){% endif %}</small></div>
+                            <p></p>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+
+
+        {% if is_paginated %}
+            <ul class="pagination">
+                <nav aria-label="...">
+                    <ul class="pagination pagination-sm">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item"><a class="page-link"
+                                                     href="?{% param_replace page=page_obj.previous_page_number %}"><</a>
+                            </li>
+                        {% endif %}
+                        {% for i in pages %}
+                            {% if page_obj.number == i %}
+                                <li class="page-item active"><a class="page-link" href="#">{{ i }}</a></li>
+                            {% else %}
+                                <li class="page-item"><a class="page-link"
+                                                         href="?{% param_replace page=i %}">{{ i }}</a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if page_obj.has_next %}
+                            <li class="page-item"><a class="page-link"
+                                                     href="?{% param_replace page=page_obj.next_page_number %}">></a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </ul>
+        {% endif %}
+        <input type="hidden" id="mypage" name="variable" value="{{ page_obj }}">
+    </div>
+
+
+
+
+    {#    # 先中圖片顯示#}
+    <div class="modal fade" id="picModal" tabindex="-1" aria-labelledby="picModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="picModalLabel">加入清單</h5>
+                </div>
+                <div class="modal-body">
+                    <form>
+                        <div>
+                            <label for="style-name" class="col-form-label" id="style">款號:</label>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]')
+        const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl))
+    </script>
+    <script>
+        function changeparam(name, myval) {
+            var thisURL = location.href
+            if (thisURL.indexOf(name + '=') > 0) {
+                var v = getUrlParam(name);
+
+                if (v != null) {
+                    // 是否包含参数
+                    thisURL = thisURL.replace(name + '=' + v, name + '=' + myval);
+                } else {
+                    thisURL = thisURL.replace(name + '=', name + '=' + myval);
+                }
+            } else {
+                if (thisURL.indexOf("?") > 0) {
+                    thisURL = thisURL + "&" + name + "=" + myval;
+                } else {
+                    thisURL = thisURL + "?" + name + "=" + myval;
+                }
+            }
+            console.log(thisURL)
+            location.href = thisURL;
+        };
+
+        function getUrlParam(name) {
+            var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+            var r = window.location.search.substr(1).match(reg);
+            if (r != null) return unescape(r[2]);
+            return null;
+        }
+
+    </script>
+    <script type="text/javascript">
+        function getCookie(c_name) {
+            var c_value = document.cookie;
+            var c_start = c_value.indexOf(" " + c_name + "=");
+            if (c_start == -1) {
+                c_start = c_value.indexOf(c_name + "=");
+            }
+            if (c_start == -1) {
+                c_value = null;
+            } else {
+                c_start = c_value.indexOf("=", c_start) + 1;
+                var c_end = c_value.indexOf(";", c_start);
+                if (c_end == -1) {
+                    c_end = c_value.length;
+                }
+                {#c_value = unescape(c_value.substring(c_start, c_end));#}
+                c_value = c_value.substring(c_start, c_end);
+            }
+            return c_value;
+        }
+
+        function setCookie(c_name, value, exdays) {
+            var exdate = new Date();
+            exdate.setDate(exdate.getDate() + exdays);
+            {#var c_value = escape(value) + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());#}
+            var c_value = value + ((exdays == null) ? "" : "; expires=" + exdate.toUTCString());
+            document.cookie = c_name + "=" + c_value + "; path=/";
+        }
+
+        function decode(str) {
+            return str.replace(/\\x(\w{2})/g, function (_, $1) {
+                return String.fromCharCode(parseInt($1, 16))
+            });
+        }
+
+        function encode(str) {
+            return str.replace(/(\w)/g, function (_, $1) {
+                return "\\x" + $1.charCodeAt(0).toString(16)
+            });
+        }
+
+        function showmessage(obj) {
+            {#var js_list = "{{jsonid}}";#}
+            {#console.log("js_list",js_list)#}
+            //要先有一個款，才能加上來  //jsonid => style.id
+            var myDjangoList = (("{{jsonid |safe}}").replace(/&(l|g|quo)t;/g, function (a, b) {
+                return {
+                    l: '<',
+                    g: '>',
+                    quo: '"'
+                }[b];
+            }));
+            {#myDjangoList = myDjangoList.replace(/u'/g, '')#}
+            myDjangoList = myDjangoList.replace(/u'/g, '\'')
+            {#myDjangoList = myDjangoList.replace(/'/g, '')#}
+            myDjangoList = myDjangoList.replace(/'/g, '\"')
+
+            myData = JSON.stringify(myDjangoList);
+            {# 只有一個是有沒題，因為沒有SPLIT,多了斜杠#}
+            myData = myData.split(',')
+            console.log("myData:", myData)
+            let mycookie = getCookie("cart")
+            if (mycookie) {
+                console.log("cookie:", mycookie)
+
+
+                mycookie = mycookie.replace(new RegExp("\"\\[", "g"), "\'[")
+                    .replace(new RegExp("\\]\"", "g"), "]\'")
+                    .replace(new RegExp("\"\\{", ""), "\'{")
+                    .replace(new RegExp("\\}\"", ""), "}\'");
+                var mycookiejson = eval('(' + mycookie + ')');
+                mycookiejson = JSON.parse(mycookiejson)
+                console.log(mycookiejson)
+            } else {
+                setCookie("cart", "\"{}\"");
+            }
+            for (var val in myData) {
+                {#console.log(myData[val].replace("\"", "").replaceAll(" ", "").replaceAll("[", "").replaceAll("]", ""))#}
+                mykey = myData[val].replaceAll("\"", "").replaceAll(" ", "").replaceAll("[", "").replaceAll("]", "")
+                mykey = mykey.toString()
+                console.log("mykey:", mykey)
+                mycookiejson[mykey] = {'count': 1}
+                {#console.log(mykey)#}
+                {% comment %}                if (mykey.toString() in mycookiejson){
+                                    console.log(mykey," yes ")
+                                }
+                                else{
+                                    mycookiejson[mykey] = {'count': 1}
+                                }{% endcomment %}
+            }
+
+            var jsonstr = "\"" + JSON.stringify(mycookiejson).replaceAll("\"", "\\\"") + "\""
+            {#console.log("is str:",jsonstr)#}
+            setCookie("cart", jsonstr);
+            alert('本頁面款式已加入')
+            {#mycookie = document.cookie.toString().indexOf("cart" + "=");#}
+
+            {#alert(JSON.parse(mycookie))#}
+
+
+            {#console.log(Buffer.from("Hello World").toString('base64'));#}
+            {#var styleid_list = document.getElementById("mypage").value.split(",");#}
+
+            {#var dataBase64 = Buffer.from(mycookie).toString('base64');#}
+            {#new Buffer('Hello, world!').toString('base64');#}
+            {#new Buffer('SGVsbG8sIHdvcmxkIQ==', 'base64').toString('ascii');#}
+            {#JSON.stringify() var json = JSON.stringify({a: 'Hello', b: 'World'}); //结果是 '{"a": "Hello", "b": "World"}'#}
+            {#JSON.parse() var obj = JSON.parse('{"a": "Hello", "b": "World"}'); //结果是 {a: 'Hello', b: 'World'}  一个对象#}
+            {#    document.getElementById("hiddentext").innerHTML = styleid_list[x];#}
+
+        }
+
+        function findNamesByFavoriteFood(favoriteFood) {
+            alter('hahaha');
+            const objectList = [
+                {id: 10, name: "Jane", favoriteFood: "eggs"},
+                {id: 36, name: "Steven", favoriteFood: "bread"},
+                {id: 58, name: "Stephanie", favoriteFood: "bread"}];
+            return objectList.filter((obj) => obj.favoriteFood === favoriteFood).map((obj) => obj.name);
+        }
+
+        $("#picModal").on('show.bs.modal', function () {
+            window.setTimeout(function () {
+                $("#picModal").modal("hide");
+            }, 500);
+        });
+
+        function getAjax(url, msg, reload) {
+            $.get(url, function (data, status) {
+                document.getElementById("hiddentext").innerHTML = msg + ' 已加入列表';
+                $("#picModal").modal('show');
+                {#alert(msg + '已加入')#}
+                {% comment %}                Swal.fire({
+                                    icon: 'success',
+                                    title: msg,
+                                    showConfirmButton: false,
+                                    timer: 1500
+                                }).then((result) => {
+                                    if (reload == 'true') {
+                                        location.reload()
+                                    }
+                                }){% endcomment %}
+            });
+        }
+
+
+        function getUrlParam(name) {
+            var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+            var r = window.location.search.substr(1).match(reg);
+            if (r != null) return unescape(r[2]);
+            return null;
+        }
+
+
+        {% comment %}        // Construct URLSearchParams object instance from current URL querystring.
+                var queryParams = new URLSearchParams(window.location.search);
+
+                // Set new or modify existing parameter value.
+                queryParams.set("myParam", "myValue");{% endcomment %}
+    </script>
+
+    {#                {% if list %}#}
+    {#                    {% for item in list %}#}
+    {#                        {{ item.style_text }}#}
+    {#                    {% endfor %}#}
+    {#                {% endif %}#}
+{% endblock %}
+
+
+

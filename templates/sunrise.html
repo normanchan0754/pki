@@ -1,0 +1,81 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.3/dist/Chart.min.js"></script>
+    <div class="mx-auto col-lg-12">
+        <table
+                data-toggle="table"
+                id="table"
+                data-show-export="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                {% for data in df %}
+                    <th data-field="{{ data }}">{{ data }}</th>
+                {% endfor %}
+                <th> QTY/H</th>
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for id, record in df.iterrows %}
+                <tr>
+                    {% for value in record %}
+                        <td class="fs-6 text-end">{{ value }}</td>
+                    {% endfor %}
+                    {% if not id|divisibleby:2 %}
+                        <td>
+                            <div>
+                                <canvas id="myChart{{ forloop.counter0 }}" width="120"
+                                        height="60"></canvas>
+                            </div>
+                            <script>
+                                var ctx = document.getElementById('myChart{{ forloop.counter0 }}').getContext('2d');
+                                var myChart = new Chart(ctx, {
+                                    type: 'line',
+                                    data: {
+                                        datasets: [{
+                                            data: {{ chartdata }}[{{ forloop.counter0 }}],
+                                            backgroundColor: 'rgb(0,128,0)',
+                                            label: 'CMT'
+                                        }],
+                                        labels: {{ chartlabels|safe }}
+                                    },
+                                    options: {
+                                        responsive: false,
+                                        legend: {
+                                            display: false
+                                        },
+                                        scales: {
+                                            yAxes: [{display: false,}],
+                                            xAxes: [{display: false}]
+                                        },
+                                    }
+                                })
+                            </script>
+                        </td>
+                    {% else %}
+                        <td>
+                            <a href={{ chart_url }}{{ record.WorkLine }} >
+                               BAR CHART
+                            </a>
+                        </td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            $(function () {
+                $('#table').bootstrapTable({
+                    exportDataType: $(this).val(),
+                    exportTypes: ['excel', 'pdf',],
+                })
+            })
+        </script>
+    </div>
+    <div class="mx-auto col-lg-12">
+
+    </div>
+{% endblock %}

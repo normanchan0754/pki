@@ -1,0 +1,137 @@
+{% extends 'baseMC.html' %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <p>PO OUTSOURCING BACK TO PKI </p>
+        <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+
+    </div>
+    <div class="mx-auto col-lg-12 table-responsive text-nowrap">
+        <table
+                data-toggle="table"
+                id="table"
+                data-side-pagination="client"
+                data-pagination="true"
+                data-page-size="200"
+                data-show-footer="true"
+                data-filter-control="true"
+                data-show-export="true"
+                data-show-button-text="true"
+                data-show-button-icons="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                {% if request.user|has_group:"DK_ADMIN" %}
+                    <th data-field="operate" data-formatter="operateFormatter"
+                        data-events="operateEvents">
+                        <a
+                                href="{% url 'admin:pki_po_outsourcing_changelist' %}"
+                                target="_detail">S</a>
+                    </th>
+                {% endif %}
+                <th data-field="ftyname_text" data-filter-control="select">廠</th>
+                <th data-field="mpo_text" data-filter-control="select">MPO</th>
+                <th data-field="buy_text" data-filter-control="select">BUY</th>
+                <th data-field="style_text" data-filter-control="select">STYLE</th>
+                <th data-field="col_text" data-filter-control="select">CL </th>
+                <th data-field="po_text" data-filter-control="select">CPO</th>
+                <th data-field="cpo_text" data-filter-control="select">PO</th>
+                <th data-field="poitem_text" data-filter-control="select">Item</th>
+                <th data-field="crd_date" data-filter-control="select">CRD</th>
+                <th data-field="poqty_int" data-filter-control="select">訂單</th>
+                <th data-field="qty_int" data-filter-control="select">加裁</th>
+                <th data-field="QTY_PC" data-filter-control="select">派工</th>
+                <th data-field="QTY_PO" data-filter-control="select">出貨</th>
+
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for tr in data %}
+                <tr>
+                    {% if request.user|has_group:"DK_ADMIN" %}
+                        <th class="fs-6"></th>
+                    {% endif %}
+                    <th class="fs-6 ">{{ tr.ftyname_text }}</th>
+                    <th class="fs-6 ">{{ tr.mpo_text }}</th>
+                    <th class="fs-6 ">{{ tr.buy_text }}</th>
+                    <th class="fs-6 ">{{ tr.style_text }}</th>
+                    <th class="fs-6 ">{{ tr.col_text }}</th>
+                    <th class="fs-6 ">{{ tr.po_text  }}</th>
+                    <th class="fs-6 ">{{ tr.cpo_text  }}</th>
+                    <th class="fs-6 ">{{ tr.poitem_text }}</th>
+                    <th class="fs-6 ">{{ tr.crd_date | date:"m/d/y" }}</th>
+                    <th class="fs-6 ">{{ tr.poqty_int | floatformat:"0g" }}</th>
+                    <th class="fs-6 ">{{ tr.qty_int | floatformat:"0g"}}</th>
+                    <th class="fs-6 ">{{ tr.QTY_PC | floatformat:"0g"}}</th>
+                    <th class="fs-6 ">{{ tr.QTY_PO | floatformat:"0g"}}</th>
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+
+
+        <script>
+            var $table = $('#table')
+
+            function operateFormatter(value, row, index) {
+                return [
+                    '<a class="like" href="javascript:void(0)" title="小訂單">',
+                    '<i class="fa fa-heart"></i>',
+                    '</a>  ',
+                    {#'<a class="remove" href="javascript:void(0)" title="Remove">',#}
+                    {#'<i class="fa fa-trash"></i>',#}
+                    {#'</a>'#}
+                ].join('')
+            }
+
+            window.operateEvents = {
+                'click .like': function (e, value, row, index) {
+                    const itemName = "示例项";
+                    const itemDescription = "这是一个示例项的描述。";
+                    $.ajax({
+                        //url: '/add-addoutsourcing/',
+                        url: '{% url "pkiapp:addoutsourcing" %}',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({
+                            buy_text: row.buy_text,
+                            style_text: row.style_text,
+                            mpo_text: row.mpo_text,
+                            poqty_int: row.QTY,
+                            pocrd_date: row.crd_date,
+                            ftyname_text: row.planfty_text,
+                            Similar_text: row.Similar_text,
+                            FMaterial_date: row.FMaterial_date,
+                        }),
+                        success: function (response) {
+                            alert("外發回廠添加成功：" + response.item_id);
+                            console.log('项目成功添加！: ' + response.item_id);
+                        },
+                        error: function (xhr, status, error) {
+                            alert("外發回廠添加出错:" + error);
+                            console.error('添加项目时出错: ' + error);
+                        }
+                    });
+                }
+            }
+        </script>
+
+    </div>
+
+
+{% endblock %}
+
+
+
+
+
+
+
+

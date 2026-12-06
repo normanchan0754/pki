@@ -1,0 +1,60 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<div class="container">
+    <div>
+        <ul class="list-unstyled">
+            <div class="row">
+            </div>
+            <div class="row">
+                <div class="accordion-body">
+                    <table data-toggle="table"
+                           data-url={{ dataurl }}
+                           id="table"
+                           data-side-pagination="client"
+                           data-pagination="true"
+                           data-page-size="100"
+                           data-show-export="true"
+                           data-show-button-text="true"
+                           data-show-button-icons="true"
+                           class="table table-sm table-striped"
+                           data-buttons-align="left"
+                           data-filter-control="true"
+                           data-show-footer="true">
+
+                    <thead>
+                    <tr>
+                       {% for tr in theads %}
+                           <th class="text-end" data-field={{ tr }} data-filter-control="input">{{ tr }}</th>
+                       {% endfor %}
+
+                    </tr>
+                    </thead>
+                       <tbody>
+
+                        </tbody>
+                    </table>
+                    <script>
+                        $(function () {
+                            $('#table').bootstrapTable({
+                                exportDataType: 'all',
+                                exportTypes: ['excel', 'pdf',],
+                            })
+                        })
+
+                        function formatYesNo(value, row, index) {
+                            return value == 0 ? 'N' : 'Y';
+                        }
+
+                    </script>
+                </div>
+            </div>
+        </ul>
+    </div>
+    {% endblock %}
+
+
+
+
+
+
+

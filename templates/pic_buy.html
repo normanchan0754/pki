@@ -1,0 +1,95 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+<div class="mx-auto col-lg-12">
+<h3>搜索筛选：共 {{ filter.qs | length }}个结果。</h3>
+<div class="well">
+    <form action="" method="get">
+{{ filter.form.as_p }}
+        <input type="submit" />
+    </form>
+<div class="mx-auto col-lg-12">
+    <table
+            data-toggle="table"
+            id="table"
+            data-filter-control="true"
+            data-search="true"
+            data-search-align="left"
+            data-show-export="true"
+            class="table table-sm table-striped">
+        <thead>
+        <tr>
+            {% for data in df %}
+                {% if data == 'STYLE' %}
+                    <th data-field="{{ data }}" data-formatter="showpic">{{ data }}</th>
+
+                {% else %}
+                    <th data-field="{{ data }}" data-filter-control="select">{{ data }}</th>
+                {% endif %}
+            {% endfor %}
+        <tr>
+
+        </thead>
+        <tbody>
+        {% for _, record in df.iterrows %}
+        <tr>
+            {% for value in record %}
+            <td class="fs-6 text-end">{{ value }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+
+        </tbody>
+    </table>
+    <script>
+        $(function () {
+            $('#table').bootstrapTable({
+                                            exportDataType: $(this).val(),
+                                            exportTypes: ['excel','pdf',],
+                                        })
+        })
+
+
+        $(function () {
+
+            $(document).mousemove(function (en) {
+                var xPos = parseInt(en.pageX + 15) + "px";
+                var yPos = parseInt(en.pageY + 12) + "px";
+                $("div").css("left", xPos);
+                $("div").css("top", yPos);
+            });
+
+            $("a").hover(
+                function () {
+                    $("div").fadeIn(100);
+                },
+                function () {
+                    $("div").fadeOut(100);
+                }
+            );
+
+        })
+
+
+        function showpic(value) {
+            if (value.length > 5) {
+                return '<a>' +
+                    '<a href="../../../poliststylesearch/style_text/?q=' + value+'"></a>'+
+                    {#'<div style="display:none; position: absolute">'+#}
+                    '<img src="/media/' + value + '.jpg" style="height:80x; width: 60px">'+value+'</div>'
+            }
+            else
+            {
+              return value;
+            }
+            ;
+
+        }
+
+
+    </script>
+
+</div>
+
+
+
+{% endblock %}

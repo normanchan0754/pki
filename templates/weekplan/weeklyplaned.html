@@ -1,0 +1,198 @@
+{% extends "baseWP.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    {#    <div class="container mt-4">#}
+    <!-- A表：PO_MASTER數據 -->
+    <h3>周計劃 TUAN KEHOACH </h3>
+    <div class="accordion-body mx-auto col-lg-12">
+        <div id="toolbar" class="toolbar">
+            <button id="genrpt" class="btn btn-primary" disabled>
+                <i class="fa fa-send"></i> EXPORT
+            </button>
+        </div>
+        <table id="masterTable" class="table table-bordered"
+               data-toolbar="#toolbar"
+               data-toggle="table"
+               data-pagination="true"
+               data-search="true"
+               data-page-list="[30, 50, 100, all]"
+               data-click-to-select="false">
+            <thead>
+            <tr>
+                <th data-checkbox="true">SELECT</th>
+                <th data-field="id">ID</th>
+                <th data-field="dept_text">FTY</th>
+                <th data-field="group_text">Group</th>
+                <th data-field="work_order_no">WD</th>
+                <th data-field="style_text">Style</th>
+                <th data-field="start_date">START DATE</th>
+                <th data-field="opoqty_int" class="text-end">TTL QTY</th>
+                <th data-field="poqty_int" class="text-end">PLAN QTY</th>
+                <th data-field="colorlist">COL</th>
+                <th data-field="sizelist">Size</th>
+                <th data-field="action" data-formatter="actionFormatter">ACTION</th>
+            </tr>
+            </thead>
+        </table>
+
+        <!-- B表：PO_PLAN數據 -->
+        <h5 class="mt-5">DETAIL</h5>
+        <table id="planTable" class="table table-bordered"
+               data-toggle="table"
+               data-pagination="true"
+               data-side-pagination="client"
+               data-show-export="true"
+               data-page-size="100"
+               data-page-list="[30, 50, 100, all]"
+               data-search="true">
+            <thead>
+            <tr>
+                <th data-field="SN">SN</th>
+                <th data-field="DATE">DATE</th>
+                <th data-field="COL">COL</th>
+                <th data-field="SIZE">SIZE</th>
+                <th data-field="QTY">QTY</th>
+            </tr>
+            </thead>
+        </table>
+    </div>
+
+    <script>
+        var deleteMasterUrl = "{% url 'pkiapp:delete_weekplan' 999 %}".replace('999', '{id}');
+        const $genrpt = $('#genrpt')    //print button
+        const $masterTable = $('#masterTable')
+        let selections = []
+        $(document).ready(function () {
+            // 載入A表數據
+            $.ajax({
+                url: '{% url "pkiapp:json_pcmaster" 1 %}',
+                method: 'GET',
+                success: function (data) {
+                    $('#masterTable').bootstrapTable('load', data);
+                },
+                error: function (xhr, status, error) {
+                    alert('無法載入主表數據: ' + error);
+                }
+            });
+
+            // 點擊A表記錄時，過濾B表數據
+            $('#masterTable').on('click-row.bs.table', function (e, row, $element) {
+                $.ajax({
+                    url: '{% url "pkiapp:weeklyplaned_detail" %}',
+                    method: 'GET',
+                    data: {pomaster_id: row.id},
+                    success: function (data) {
+                        $('#planTable').bootstrapTable('load', data);
+                    },
+                    error: function (xhr, status, error) {
+                        alert('無法載入從表數據: ' + error);
+                    }
+                });
+            });
+
+            // 刪除按鈕事件
+            $(document).on('click', '.delete-btn', function () {
+                var masterId = $(this).data('id');
+                if (confirm('確定要刪除此主表記錄及其所有從表數據？')) {
+                    $.ajax({
+                        url: deleteMasterUrl.replace('{id}', masterId),
+                        method: 'POST',
+                        success: function (response) {
+                            alert(response.message);
+                            $('#masterTable').bootstrapTable('refresh');
+                            $('#planTable').bootstrapTable('load', []); // 清空從表
+                            location.reload();
+                        },
+                        error: function (xhr, status, error) {
+                            alert('刪除失敗: ' + error);
+                        }
+                    });
+                }
+            });
+
+            function getIdSelections() {
+                return $.map($masterTable.bootstrapTable('getSelections'), function (row) {
+                    console.log(row['id'])
+                    return parseInt(row['id'])
+                })
+            }
+
+            function initTable() {
+                $masterTable.bootstrapTable('destroy').bootstrapTable({
+                    height: 550,
+                    locale: $('#locale').val()
+                })
+                $masterTable.on('check.bs.table uncheck.bs.table ' +
+                    'check-all.bs.table uncheck-all.bs.table',
+                    function () {
+                        $genrpt.prop('disabled', !$masterTable.bootstrapTable('getSelections').length)
+                        selections = getIdSelections()
+                        console.log(selections)
+                    })
+                $genrpt.click(function () {
+                    const selectedData = $masterTable.bootstrapTable('getSelections'); // 获取选中的完整数据
+                    if (selectedData && selectedData.length > 0) {
+                        const ids_selected = $.map(selectedData, function (row) {
+                            return row['id']; // 提取选中行的 #id
+                        });
+                        console.log('ids_selected', ids_selected)
+                        $.ajax({
+                            url: "{% url "pkiapp:weeklyplan_rpt" %}",
+                            type: 'POST',
+                            contentType: 'application/json',  // 发送 JSON 数据,這個重要，不要亂加
+                            //contentType: 'application/json',  // 改為 x-www-form-urlencoded
+                            {#contentType: 'application/x-www-form-urlencoded',#}
+                            headers: {
+                                "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                            },
+                            data: JSON.stringify(ids_selected),
+                            processData: false,  // 防止 jQuery 自动处理数据
+                            xhrFields: {
+                                responseType: 'blob'  // 强制要求响应为 Blob（现代浏览器支持）
+                            },
+                            success: function (response) {
+                                console.log('数据发送成功:', response);
+                                // 创建 Blob 对象并触发下载
+                                const blob = new Blob([response], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                                const downloadUrl = window.URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = downloadUrl;
+                                a.download = 'weeklyplan.xlsx';  // 指定下载文件名
+                                document.body.appendChild(a);
+                                a.click();
+                                window.URL.revokeObjectURL(downloadUrl);
+                                document.body.removeChild(a);
+
+                                {% comment %}                                // 更新表格状态
+                                                                $table.bootstrapTable('remove', {
+                                                                    field: 'id',
+                                                                    values: ids_selected
+                                                                });
+                                                                $sendbackend.prop('disabled', true);{% endcomment %}
+                            },
+                            error: function (xhr, status, error) {
+                                console.error('数据发送失败:', error);
+                                alert('数据发送失败，请检查控制台错误信息。');
+                            }
+                        });
+                    } else {
+                        alert('请先在表格中选择需要发送的数据。');
+                    }
+                });
+            }
+
+            $(function () {
+                initTable()
+                $('#locale').change(initTable)
+            })
+        });
+
+        // 格式化操作列
+        function actionFormatter(value, row) {
+            return '<button class="btn btn-danger btn-sm delete-btn" data-id="' + row.id + '">Delete</button>';
+        }
+
+
+    </script>
+{% endblock content %}

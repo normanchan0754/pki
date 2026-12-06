@@ -1,0 +1,127 @@
+<div class="card bg-white shadow-sm mb-4 p-3">
+    <div class="d-flex align-items-center justify-content-between">
+        <h4 class="mb-0 text-primary">
+            <i class="fa fa-qrcode me-2"></i> HIST PAGE
+        </h4>
+        <div class="d-flex align-items-center">
+            <div class="input-group">
+{#                <span class="input-group-text">DEPT:</span>#}
+{#                <span id="id_dept" class="input-group-text"></span>#}
+                <span class="input-group-text">DAYS:</span>
+                <input type="number" id="id_qty_hist" class="form-control" value="1" min="0" step="1"
+                       style="width: 80px;">
+                <button type="button" id="btn_query_hist" class="btn btn-primary">
+                    <i class="fa fa-search"></i> Query
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="accordion-body mx-auto col-lg-12">
+    <div class="card border shadow-sm">
+        <div class="card-body p-2">
+            <table id="tablehist"
+                   data-url='{% url 'pkiapp:json_barcodeKC_printed' barcodeDept lt %}'
+                   data-toolbar="#toolbarhist"
+                    {#                   data-detail-view="true"#}
+                    {#                   data-detail-formatter="detailFormatter"#}
+                    {#                   data-show-refresh="true"#}
+                    {#                   data-show-toggle="true"#}
+                    {#                   data-show-fullscreen="true"#}
+                    {#                   data-show-columns="true"#}
+                    {#                   data-show-columns-toggle-all="true"#}
+                    {#                   data-show-export="true"#}
+                    {#                   data-click-to-select="true"#}
+                    {#                   data-show-pagination-switch="true"#}
+                   data-pagination="true"
+                    {#                   data-side-pagination="client"#}
+                    {#                   data-id-field="id"#}
+                    {#                   data-page-list="[50, 100, all]"#}
+                    {#                   data-search="true"#}
+                                       data-filter-control="true"
+                   class="table table-sm table-striped">
+            </table>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    const $tablehist = $('#tablehist');
+    const $btnQuery = $('#btn_query_hist');
+    const $qtyInput = $('#id_qty_hist');
+    $(function () {
+        // 點擊按鈕時觸發
+        $btnQuery.on('click', function () {
+            const days = $qtyInput.val();
+            {#const el = document.getElementById('id_dept');#}
+            {#const barcodeDept = el.textConten;#}
+            {#console.log(barcodeDept)#}
+
+            // 獲取當前的基礎 URL 模板
+            // 注意：這裡我們假設後端 URL 接受 lt 參數
+            // 技巧：先用一個占位符 999，然後用 JS 替換
+            let baseUrl = "{% url 'pkiapp:json_barcodeKC_printed' barcodeDept 999 %}";
+            let newUrl = baseUrl.replace('999', days).replace('barcodeDept', barcodeDept);
+
+
+            console.log("切換歷史數據天數至:", days);
+            initTablehist()
+            // 刷新表格數據
+            $tablehist.bootstrapTable('refresh', {
+                url: newUrl
+            });
+        });
+
+        // 處理 Enter 鍵防止它提交 SCAN 頁面的 Form
+        $qtyInput.on('keydown', function (e) {
+            if (e.keyCode === 13) {
+                e.preventDefault(); // 阻止默認提交
+                $btnQuery.click();  // 模擬點擊查詢按鈕
+                return false;
+            }
+        });
+    });
+
+    function initTablehist() {
+        $tablehist.bootstrapTable('destroy').bootstrapTable({
+            height: 550,
+            columns: [
+                [
+                    {
+                        title: 'FILE NO',
+                        field: 'order_no',
+                        align: 'left',
+                        valign: 'top',
+                        sortable: true,
+                        formatter: function (value, row, index) {
+                            // 1. 拼接 PDF 的 URL 路徑
+                            var pdfUrl = '/media/pdf_barcode/' + row.dept + '/' + value + '.pdf';
+
+                            // 2. 構建圖示 HTML (使用 Bootstrap 的 PDF 圖示)
+                            // glyphicons-file 是標準文件圖示，也可考慮專門的 pdf 圖示
+                            var iconHtml = '<span class="fa fa-file-pdf" style="color: #d9534f; margin-right: 5px;"></span>';
+
+                            // 3. 返回組合後的 HTML
+                            return '<a href="' + pdfUrl + '" target="_blank" style="text-decoration: none;">' +
+                                iconHtml + value + '</a>';
+                        }
+                    },
+                    {field: 'jobno_text', title: 'WD', sortable: true, align: 'center', valign: 'top'},
+                    {field: 'dept', title: 'dept', sortable: true, filterControl: "select",align: 'center', valign: 'top'},
+                    {field: 'total_qty', title: 'QTY', sortable: true, align: 'right', valign: 'top'},
+                    {
+                        title: 'Date',
+                        field: 'date2',
+                        align: 'center',
+                        valign: 'top',
+                        sortable: true,
+                    }
+                ]
+            ]
+        });
+    }
+
+</script>
+

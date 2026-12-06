@@ -1,0 +1,140 @@
+{% extends "baseWP.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post" id="id_form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="{{ form.fty_choice.id_for_label }}">类型:</label>
+                {{ form.fty_choice }}
+                {% if form.fty_choice.errors %}
+                    <span class="error">{{ form.fty_choice.errors }}</span>
+                {% endif %}
+                <label for="{{ form.start_date.id_for_label }}">START:</label>
+                {{ form.start_date }}
+                {% if form.start_date.errors %}
+                    <span class="error">{{ form.start_date.errors }}</span>
+                {% endif %}
+
+                <label for="{{ form.end_date.id_for_label }}">END:</label>
+                {{ form.end_date }}
+                {% if form.end_date.errors %}
+                    <span class="error">{{ form.end_date.errors }}</span>
+                {% endif %}
+                <button id="genexcel" type="submit" >QUERY</button>
+            </div>
+        </form>
+{% comment %}        {% if success_message %}
+            <script>
+                alert("{{ success_message|escapejs }}");
+                // Alternatively, use a more sophisticated library like SweetAlert
+                // Swal.fire({
+                //     title: 'Success',
+                //     text: "{{ success_message|escapejs }}",
+                //     icon: 'success',
+                //     confirmButtonText: 'OK'
+                // });
+            </script>
+        {% endif %}{% endcomment %}
+    </div>
+
+    <script>
+        const $genexcel = $('#genexcel')    //print button
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: true,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#id_form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            const endDate = document.querySelector('#{{ form.end_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+            if (endDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                endDate.value = endDate.value.replace(/\//g, '-');
+            }
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+            flatpickr(".flatpickr", {
+                allowInput: false,
+                // 其他 flatpickr 的設定
+            });
+        });
+{% comment %}        $genexcel.click(function () {
+            $.ajax({
+                url: "{% url "pkiapp:weeklyplanexcel" %}",
+                type: 'POST',
+                contentType: 'application/json',  // 发送 JSON 数据,這個重要，不要亂加
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                },
+                data: {},
+                processData: false,  // 防止 jQuery 自动处理数据
+                xhrFields: {
+                    responseType: 'blob'  // 强制要求响应为 Blob（现代浏览器支持）
+                },
+                success: function (response) {
+                    console.log('数据发送成功:', response);
+                    // 创建 Blob 对象并触发下载
+                    const blob = new Blob([response], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                    const downloadUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = 'weeklyplan.xlsx';  // 指定下载文件名
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(downloadUrl);
+                    document.body.removeChild(a);
+                    alert('数据发送成功，请检查控制台。');
+                },
+                error: function (xhr, status, error) {
+                    console.error('数据发送失败:', error);
+                    alert('数据发送失败，请检查控制台错误信息。');
+                }
+            });
+
+        });{% endcomment %}
+        {% comment %}                $(document).ready(function () {
+                            $("#tablepolist").bootstrapTable({
+                                ajax: function (request) {
+                                    $.ajax({
+                                        url: myurl,
+                                        type: "get",
+                                        dataType: "json",
+                                        success: function (data) {
+                                            var columnsArray = [];
+                                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                var property = (Object.keys(data[0]))[i];//id   username
+                                                columnsArray.push({
+                                                    "title": property,
+                                                    "field": property,
+                                                    "class": "text-end th-sm",
+                                                    "sortable": "true",
+                                                    "filterControl": "input",
+
+                                                });
+                                            }
+                                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                                data: data,
+                                                columns: columnsArray,
+                                                striped: true,
+                                                search: true,
+                                                exportTypes: ['excel'],
+                                                exportOptions: {
+                                                    //type: ['excel', 'pdf'],
+                                                    preventInjection: false
+                                                },
+                                            })
+                                        }
+                                    })
+                                }
+                            });{% endcomment %}
+
+
+    </script>
+{% endblock content %}

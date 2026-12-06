@@ -1,0 +1,181 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load core_tags_filters %}
+
+{% block content %}
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+
+        <div>
+            {% for code,name in factory_list %}
+                <a class="btn btn-sm
+                {% if code == 'ALL' %} btn-primary
+                {% elif code == 'PKI' %} btn-dark
+                {% elif code == 'A' %} btn-success
+                {% elif code == 'B' %} btn-warning
+                {% elif code == 'C' %} btn-danger
+                {% elif code == 'LNN_A' %} btn-secondary
+                {% else %} btn-outline-secondary
+                {% endif %}
+                {% if fac == code %} border border-3 border-light {% endif %}"
+                   href="{% url 'pkiapp:cmt' code lt %}">
+                    {{ name }}
+                </a>
+            {% endfor %}
+        </div>
+        <div>
+            <h4>PKI {{ fac }} FOB</h4>
+        </div>
+        <div class="fw-bold">
+            DATE: {{ chartlabels|last }}
+        </div>
+
+    </div>
+    <div>
+        <ul class="list-unstyled">
+            <div class="table-responsive">
+                <table id="myTable" class="table table-dark table-sm">
+                    <thead>
+                    <tr>
+                        {% for thead in theads %}
+                            <th> {{ thead }} </th>
+                        {% endfor %}
+
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for tr in trows %}
+                        <tr>
+                            <td>
+                                <li class="fs-4 fw-bold">
+                                    <a class="text-white bg-dark" style="text-decoration:none"
+                                       href="{% url 'pkiapp:cmtdetail' tr.fty_text tr.group_text %}">
+                                        {{ tr.group_text }}</a>
+                                </li>
+                                <li class="fs-6 text-white-50"><a class="text-secondary"
+                                                                  style="text-decoration:none"
+{#                                                                  href="{% url 'pkiapp:Style_polist_Search1208' 'style_text' %}?q={{ tr.STY }}">{{ tr.STY }}</a>#}
+                                                                    href="{% url 'pkiapp:polist_style_detail' tr.STY 'SEASON' %}">{{ tr.STY }}</a>
+                                </li>
+                            </td>
+                            <td>
+                                <li class="fs-4 fw-bold">{{ tr.WK | floatformat:"-0g" }}</li>
+                                <li class="fs-6 text-white-50">{{ tr.HRS }}</li>
+
+                            </td>
+                            <td>
+                                <li class="fs-4 fw-bold">
+                                    <a href='/media/{{ tr.filename }}'>
+                                        <img src='/media/{{ tr.filename }}'
+                                             style="height:60px; width: 40px">
+                                    </a>
+                                </li>
+                            </td>
+                            <td>
+                                <div>
+                                    <div id='myChart{{ forloop.counter0 }}'></div>
+                                </div>
+                                <script type="text/javascript">
+                                    google.charts.load('current', {'packages': ['corechart']});
+                                    google.charts.setOnLoadCallback(drawChart);
+
+                                    function drawChart() {
+                                        var data = google.visualization.arrayToDataTable({{ chartdata|safe }}[{{ forloop.counter0 }}]);
+                                        var options = {
+                                            curveType: 'function',
+                                            pointSize: 5,
+                                            width: 120,
+                                            height: 60,
+                                            colors: ['#008000'],
+                                            areaOpacity: 1,
+                                            backgroundColor: '#212529',
+                                            legend: 'none', // 隐藏图例
+                                            //axisFontSize : 0,
+                                            chartArea: {
+                                                left: 0,
+                                                top: 0,
+                                                bottom: 0,
+                                                width: '100%',
+                                                height: '75%'
+                                            },
+                                            //legend: {position: 'bottom'},
+                                            hAxis: {
+                                                textPosition: 'none'
+                                            }, // 隐藏X轴标签
+                                            vAxis: {
+                                                textPosition: 'none', // 隐藏Y轴标签
+                                                maxValue: 1.0,
+                                                minValue: 0.3,
+                                                gridlines: {
+                                                    {#color: 'transparent'#}
+                                                    color: '#333', minSpacing: 20
+                                                }
+                                            }
+                                        };
+
+                                        var chart = new google.visualization.AreaChart(document.getElementById('myChart{{ forloop.counter0 }}'));
+                                        chart.draw(data, options);
+                                    }
+                                </script>
+                            </td>
+                            <td>
+                                {% if tr.nextfilename != '' %}
+                                    <li class="fs-4 fw-bold">
+
+                                        <a class="fs-6 text-white-50"
+                                           style="text-decoration:none"
+                                           href="{% url 'pkiapp:Style_polist_Search1208' 'style_text' %}?q={{ tr.nextstyle }}">{{ tr.nextstyle }}</a>
+
+
+                                    </li>
+                                    <li class="fs-6 text-start {% get_datecol tr.nextstartdate %}">{{ tr.nextstartdate }}</li>
+                                    </li>
+
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if tr.nextfilename != '' %}
+                                    <a href='/media/{{ tr.nextfilename }}'><img
+                                            src='/media/{{ tr.nextfilename }}'
+                                            style="height:60px; width: 40px"></a>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <li class="fs-5 text-end {% get_cmtcol tr.CMT_H %}">
+
+                                    {{ tr.CMT_H | floatformat:"-2g" }}
+
+                                </li>
+                                {% if  '-' in tr.CMT_P %}
+                                    <li class="bg-danger text-white text-end"> {{ tr.CMT_P }} </li>
+                                {% else %}
+                                    <li class="bg-success text-white text-end">{{ tr.CMT_P }} </li>
+                                {% endif %}
+
+                            </td>
+                            <td>
+
+                                <li class="fs-5 text-end {% get_ieratecol tr.WKRATE %}"> {{ tr.WKRATE }} </li>
+                                <li class="text-end"></li>
+                            </td>
+                            <td>
+
+                                <li class="fs-5 text-end"> {{ tr.FOB }}</li>
+                                <li class="text-end">{{ tr.QTY }}</li>
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+                    </tbody>
+                </table>
+        </ul>
+    </div>
+
+{% endblock %}
+
+
+
+
+
+
+
+

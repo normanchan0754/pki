@@ -1,0 +1,287 @@
+{% extends "basePRD.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <h5>只能加在被拆的PO, 拆出的來的PO, 都是不能加裁的？</h5>
+    {#    <button id="saveState" class="btn btn-primary">保存状态</button>#}
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+        <form method="post">
+            {{ form.as_table }}
+            {% csrf_token %}
+            <input type="submit" value="OK">
+        </form>
+
+    </div>
+    <div class="mx-auto col-lg-12 ">
+        <table
+                data-toggle="table"
+                data-toolbar=".toolbar"
+                {#                data-click-to-select="true"#}
+                data-maintain-meta-data="true"   {# 保持 分頁的狀態#}
+                data-show-columns="true"
+                data-show-columns-toggle-all="true"
+                data-visible="true/false"
+                data-show-export="true"
+                {#                data-export-options='{"type": ["excel"]}'#}
+                id="table"
+                data-side-pagination="client"
+                data-pagination="true"
+                data-page-size="50"
+                data-page-list="[50, 100, all]"
+                data-show-footer="false"
+                data-filter-control="true"
+                data-show-button-text="true"
+                data-show-button-icons="true"
+                data-buttons="buttons"
+                data-use-row-attr-func="true"
+                data-reorderable-rows="true"
+                data-search="true"
+                data-export-data-type="all"
+                data-export-types='["excel"]'
+                {% comment %}data-export-data-type="basic" data-export-types='["json", "xml", "csv", "txt", "sql", "excel", "pdf"]'{% endcomment %}
+                class="table table-sm table-striped ">
+            <thead>
+            <tr>
+                {% if request.user|has_group:"DK_ADMIN" %}
+                    <th data-field="operate" data-formatter="operateFormatter"
+                        data-events="operateEvents">
+                        <a
+                                href='{% url 'admin:pki_po_oa_changelist' %}'
+                                target="_detail">S</a>
+                    </th>
+                {% endif %}
+
+                {% for col in column_names %}
+                    <th data-field={{ col }} data-filter-control="select">{{ col }}</th>
+                {% endfor %}
+            </tr>
+            </thead>
+
+            <tbody>
+
+            {% for row in data_list %}
+                <tr>
+                    {% if request.user|has_group:"DK_ADMIN" %}
+                        <th class="fs-6">S</th>
+                    {% endif %}
+                    {% for col in column_names %}
+                        <td class="text-end">{{ row|get_item:col }}</td>
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+    </div>
+
+    {% comment %}    <script src="https://unpkg.com/bootstrap-table@1.18.3/dist/bootstrap-table.min.js"></script>
+    <script src="{% static 'js/bootstrap-table.min.js' %}"></script>{% endcomment %}
+    {# 保持列的狀態 #}
+    {% comment %}    <script>
+        $(function() {
+            var $table = $('#table');
+
+            // 初始化表格时恢复列状态
+            restoreColumnState();
+
+            // 保存列状态按钮点击事件
+            $('#saveState').click(function() {
+                saveColumnState();
+                alert('列状态已保存！');
+            });
+
+            // 保存列的显示/隐藏状态到 localStorage
+            function saveColumnState() {
+                var visibleColumns = $table.bootstrapTable('getVisibleColumns');
+                var hiddenColumns = $table.bootstrapTable('getHiddenColumns');
+
+                // 保存显示的列字段
+                var visibleFields = visibleColumns.map(function(column) {
+                    return column.field;
+                });
+                localStorage.setItem('visibleColumns', JSON.stringify(visibleFields));
+
+                // 保存隐藏的列字段
+                var hiddenFields = hiddenColumns.map(function(column) {
+                    return column.field;
+                });
+                localStorage.setItem('hiddenColumns', JSON.stringify(hiddenFields));
+            }
+
+            // 恢复列的显示/隐藏状态
+            function restoreColumnState() {
+                var visibleFields = JSON.parse(localStorage.getItem('visibleColumns') || '[]');
+                var hiddenFields = JSON.parse(localStorage.getItem('hiddenColumns') || '[]');
+
+                // 如果没有保存的状态，则使用表格默认状态
+                if (visibleFields.length === 0 && hiddenFields.length === 0) {
+                    return;
+                }
+
+                // 获取所有列
+                var allColumns = $table.bootstrapTable('getOptions').columns[0]; // 假设是单层表头
+
+                // 先隐藏所有列
+                allColumns.forEach(function(column) {
+                    $table.bootstrapTable('hideColumn', column.field);
+                });
+
+                // 恢复显示的列
+                visibleFields.forEach(function(field) {
+                    $table.bootstrapTable('showColumn', field);
+                });
+
+                // 确保隐藏的列保持隐藏状态（可选，视需求而定）
+                hiddenFields.forEach(function(field) {
+                    $table.bootstrapTable('hideColumn', field);
+                });
+            }
+
+            // 监听列切换事件（可选，用于实时保存）
+            $table.on('column-switch.bs.table', function(e, field, checked) {
+                saveColumnState(); // 用户切换列时自动保存
+            });
+        });
+    </script>{% endcomment %}
+    {% comment %}
+    #保持選中的行，分頁，每頁大小
+    <script>
+        $(function() {
+            var $table = $('#table');
+
+            // 初始化表格，尝试恢复保存的状态
+            restoreTableState();
+
+            // 保存状态按钮点击事件
+            $('#saveState').click(function() {
+                saveTableState();
+                alert('状态已保存！');
+            });
+
+            // 保存表格状态到 localStorage
+            function saveTableState() {
+                //var selections = $table.bootstrapTable('getSelections'); // 获取选中的行
+                var options = $table.bootstrapTable('getOptions');   // 获取表格选项
+
+                // 保存选中的行（只保存 ID，假设 ID 是唯一的）
+                var selectedIds = selections.map(function(row) {
+                    return row.id;
+                });
+                localStorage.setItem('selectedRows', JSON.stringify(selectedIds));
+
+                // 保存分页信息
+                localStorage.setItem('pageNumber', options.pageNumber);
+                localStorage.setItem('pageSize', options.pageSize);
+            }
+
+            // 恢复表格状态
+            function restoreTableState() {
+                var selectedIds = JSON.parse(localStorage.getItem('selectedRows') || '[]');
+                var pageNumber = parseInt(localStorage.getItem('pageNumber')) || 1;
+                var pageSize = parseInt(localStorage.getItem('pageSize')) || 10;
+
+                // 设置分页
+                $table.bootstrapTable('refreshOptions', {
+                    pageNumber: pageNumber,
+                    pageSize: pageSize
+                });
+
+                // 恢复选中的行
+                $table.on('load-success.bs.table', function() {
+                    var data = $table.bootstrapTable('getData');
+                    data.forEach(function(row, index) {
+                        if (selectedIds.includes(row.id)) {
+                            $table.bootstrapTable('check', index); // 选中对应行
+                        }
+                    });
+                });
+            }
+        });
+    </script>{% endcomment %}
+    <script>
+        // var $table = $('#table')
+        $(function () {
+            $('#table').bootstrapTable({
+                exportDataType: $(this).val(),
+                exportTypes: ['excel',],
+                exportOptions: {
+                    fileName: 'OA',
+                    preventInjection: false   //防止負數前有引號
+                }
+            });
+
+        });
+
+        {% comment %}        function buttons() {
+                    return {
+                        btnExcel: {
+                            text: 'PIC EXCEL',
+                            icon: 'fa-download',
+                            event: function () {
+                                saveColumnState();
+                                alert('列状态已保存！');
+                            },
+                            attributes: {
+                                title: 'SAVE STATUS'
+                            }
+                        },
+                    }
+                }{% endcomment %}
+
+        function operateFormatter(value, row, index) {
+            return [
+                '<a class="like" href="javascript:void(0)" title="OA">',
+                '<i class="fa fa-plus-circle"></i>',
+                '</a>  ',
+                {#'<a class="remove" href="javascript:void(0)" title="Remove">',#}
+                {#'<i class="fa fa-trash"></i>',#}
+                {#'</a>'#}
+            ].join('')
+        }
+
+        window.operateEvents = {
+            'click .like': function (e, value, row, index) {
+
+                // 获取 CSRF token
+                const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+                $.ajaxSetup({
+                    headers: {
+                        'X-CSRFToken': csrftoken
+                    }
+                });
+
+                $.ajax({
+                    url: '{% url "pkiapp:addoapo" %}',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        oa_mpo_text: row.MPO,
+                        oa_cpo_text: row.CPO,
+                        oa_col_text: row.COL,
+                        oa_size_text: row.SIZE,
+                        adjust_qty_int: row.DIV,
+                    }),
+                    success: function (response) {
+                        alert("外發回廠添加成功");
+                        location.reload();
+                    },
+                    error: function (xhr, status, error) {
+                        alert("外發回廠添加出错:" + error);
+                        console.error('添加项目时出错: ' + error);
+                    }
+                });
+
+                //alert('You click like action, row: ' + JSON.stringify(row))
+                //console.log(row.sea_text)
+            },
+
+            {% comment %}            'click .remove': function (e, value, row, index) {
+                            $table.bootstrapTable('remove', {
+                                field: 'id',
+                                values: [row.id]
+                            })
+                        }{% endcomment %}
+        }
+    </script>
+{% endblock content %}

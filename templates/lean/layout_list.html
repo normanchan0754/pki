@@ -1,0 +1,544 @@
+{% extends 'basePRD26.html' %}
+{% block content %}
+    <div class="container-fluid">
+        <div class="card">
+            <div class="card-header
+                    d-flex
+                    justify-content-between">
+                <h5 class="mb-0">
+                    Layout Management
+                </h5>
+
+            </div>
+            <div class="card mb-2">
+                <div class="card-body py-2">
+
+                    <div class="row g-2 align-items-end">
+
+                        <div class="col-md-4">
+
+                            <label class="form-label mb-1">
+                                Style No
+                            </label>
+
+                            <input
+                                    id="search_style"
+                                    class="form-control" placeholder="关键词或款号,如：NF0A33RG">
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label mb-1">
+                                Update Date ≥
+                            </label>
+
+                            <input
+                                    id="search_date"
+                                    type="date"
+                                    class="form-control">
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <button
+                                    class="btn btn-primary"
+                                    onclick="searchLayout()">
+
+                                Search
+
+                            </button>
+
+                            <button
+                                    class="btn btn-secondary"
+                                    onclick="resetSearch()">
+
+                                Reset
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+            <div class="card-body">
+                <div id='toolbar' class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                    <button
+                            class="btn btn-primary"
+                            data-bs-toggle="modal"
+                            data-bs-target="#layoutModal">
+
+                        NEW
+
+                    </button>
+                </div>
+                <table
+                        id="layoutTable"
+                        data-toolbar="#toolbar"
+                        class="table table-bordered">
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade"
+         id="layoutModal">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5>
+                        新增 Layout
+                    </h5>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2" style="position: relative;">
+                        <label>
+                            Style No
+                        </label>
+                        <input
+                                id="style_no"
+                                class="form-control"
+                                placeholder="輸入關鍵字自動匹配款號..."
+                                autocomplete="off">
+
+                        <div id="layout-style-autocomplete-list"
+                             class="list-group"
+                             style="position: absolute; width: 100%; z-index: 2000; display: none; box-shadow: 0px 4px 6px rgba(0,0,0,0.1);">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label>
+                            Description
+                        </label>
+                        <input
+                                id="description"
+                                class="form-control">
+                    </div>
+                    {#                    <div class="mb-2">#}
+                    {#                        <label>#}
+                    {#                            GROUP#}
+                    {#                        </label>#}
+                    {#                        <input#}
+                    {#                                id="version_no"#}
+                    {#                                class="form-control"#}
+                    {#                                value="" placeholder="Input Group Name: A01 ">#}
+                    {#                    </div>#}
+                    <label>
+                        GROUP
+                    </label>
+                    <input
+                            id="version_no"
+                            class="form-control"
+                            placeholder="輸入關鍵字自動匹配班別..."
+                            autocomplete="off">
+                    <div id="layout-group-autocomplete-list"
+                         class="list-group"
+                         style="position: absolute; width: 100%; z-index: 2000; display: none; box-shadow: 0px 4px 6px rgba(0,0,0,0.1);">
+                    </div>
+                    <div class="mb-2">
+                        <label>
+                            Excel
+                        </label>
+                        <input
+                                id="excel_file"
+                                type="file"
+                                class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button
+                            class="btn btn-primary"
+                            onclick="createLayout()">
+
+                        建立
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+    <script>
+        $(function () {
+            $('#layoutTable').bootstrapTable({
+
+                url:
+                    "{% url 'pkiapp:layout_json' %}",
+
+                search: true,
+
+                pagination: true,
+
+                pageSize: 20,
+
+                columns: [
+
+                    {
+                        field: 'style_no',
+                        title: 'STYLE'
+                    },
+
+                    {
+                        field: 'version',
+                        title: 'LINE'
+                    },
+
+                    {
+                        field: 'remark',
+                        title: 'REMARK'
+                    },
+                    {
+                        field: 'ws',
+                        title: 'WS'
+                    },
+                    {
+                        field: 'total_ie',
+                        title: 'TOTAL IE'
+                    },
+                    {
+                        field: 'chinh_ie',
+                        title: 'CHINH IE'
+                    },
+                    {
+                        field: 'chinh_takt',
+                        title: 'CHINH TT'
+                    },
+                    {
+                        field: 'chinh_pcs_hour',
+                        title: 'PCS/H'
+                    },
+                    {
+                        field: 'phu_ie',
+                        title: 'PHU IE'
+                    },
+
+
+                    {
+                        field: 'ie_ratio',
+                        title: 'IE%',
+                        align: 'right',
+                        formatter: function (value) {
+                            value = Math.round(value || 0);
+                            let cls = 'text-success';
+                            if (value >= 15)
+                                cls = 'text-danger';
+                            else if (value >= 10)
+                                cls = 'text-warning';
+                            return `<span class="${cls} fw-bold">${value}%</span>`;
+                        }
+                    },
+
+                    {
+                        field: 'balance',
+                        title: 'BAL%',
+                        align: 'right',
+                        formatter: function (value) {
+                            value = Math.round(value || 0);
+                            let cls = 'text-danger';
+                            if (value >= 90)
+                                cls = 'text-success';
+                            else if (value >= 80)
+                                cls = 'text-warning';
+                            return `<span class="${cls} fw-bold">${value}%</span>`;
+                        }
+                    },
+                    {
+                        field: 'status',
+                        title: 'STATUS'
+                    },
+
+
+                    {
+                        field: 'update_date',
+                        title: 'LAST UPDATE'
+                    },
+                    {
+                        field: 'id',
+                        title: 'ACTION',
+
+                        formatter:
+                        actionFormatter
+                    }
+                ]
+
+            });
+        })
+
+        function searchLayout() {
+
+            $('#layoutTable')
+                .bootstrapTable(
+                    'refresh',
+                    {
+                        query: {
+
+                            style_no:
+                                $('#search_style').val(),
+
+                            update_date:
+                                $('#search_date').val()
+
+                        }
+                    }
+                );
+
+        }
+
+        function resetSearch() {
+
+            $('#search_style').val('');
+
+            $('#search_date').val('');
+
+            $('#layoutTable')
+                .bootstrapTable(
+                    'refresh'
+                );
+
+        }
+
+        function actionFormatter(value, row) {
+            let baseUrl = "{% url 'pkiapp:builder' 0 %}";
+            let realUrl = baseUrl.replace('/0/', `/${value}/`);
+
+            return `
+        <a href="${realUrl}"
+           target="builder_${value}"
+           class="btn btn-sm btn-success me-1"
+           title="Builder">
+            <i class="bi bi-hammer"></i>
+        </a>
+
+        <button type="button"
+                class="btn btn-sm btn-danger"
+                title="Delete"
+                onclick="deleteLayout(${value}, '${row.style_no}', '${row.version}')">
+            <i class="bi bi-trash"></i>
+        </button>
+    `;
+        }
+
+        function createLayout() {
+
+            let formData =
+                new FormData();
+
+            formData.append(
+                'style_no',
+                $('#style_no').val()
+            );
+
+            formData.append(
+                'version_no',
+                $('#version_no').val()
+            );
+
+            formData.append(
+                'description',
+                $('#description').val()
+            );
+
+            formData.append(
+                'excel_file',
+                $('#excel_file')[0].files[0]
+            );
+
+            fetch(
+                "{% url 'pkiapp:create_layout' %}",
+                {
+                    method: 'POST',
+
+                    headers: {
+                        "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                    },
+
+                    body: formData
+                }
+            )
+                .then(
+                    r => r.json()
+                )
+                .then(data => {
+                    if (data.success) {
+                        // 成功：重新整理表格、關閉彈出視窗
+                        $('#layoutTable').bootstrapTable('refresh');
+                        bootstrap.Modal.getInstance(document.getElementById('layoutModal')).hide();
+
+                        // 可選：清空欄位（為了下次新增）
+                        $('#style_no').val('');
+                        $('#description').val('');
+                        $('#version_no').val('');
+                    } else {
+                        // 失敗：跳出後端傳來的錯誤訊息，且不關閉視窗
+                        alert("建立失敗: " + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('網路或系統發生錯誤！');
+                });
+        }
+
+        function deleteLayout(layoutId, styleNo, version) {
+            if (!confirm(`Delete Layout？\n\nSTYLE: ${styleNo}\nLINE: ${version}\n\nDeletion cannot be recovered。`)) {
+                return;
+            }
+
+            let deleteUrl = "{% url 'pkiapp:delete_layout' 0 %}";
+            deleteUrl = deleteUrl.replace('/0/', `/${layoutId}/`);
+
+            fetch(deleteUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': "{{ csrf_token }}"
+                }
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Layout 已删除');
+                        $('#layoutTable').bootstrapTable('refresh');
+                    } else {
+                        alert(data.message || '删除失败');
+                    }
+                })
+                .catch(error => {
+                    console.error(error);
+                    alert('删除失败');
+                });
+        }
+
+        {% comment %}        document.addEventListener('DOMContentLoaded', function () {
+                    const input = document.getElementById('style_no');
+                    const listContainer = document.getElementById('layout-style-autocomplete-list');
+
+                    if (!input || !listContainer) return;
+
+                    input.addEventListener('input', function () {
+                        const query = this.value.trim();
+
+                        if (query.length < 1) {
+                            listContainer.style.display = 'none';
+                            return;
+                        }
+
+                        fetch("{% url 'pkiapp:style_autocomplete' %}?term=" + encodeURIComponent(query))
+                            .then(response => response.json())
+                            .then(data => {
+                                listContainer.innerHTML = '';
+
+                                if (data.length > 0) {
+                                    data.forEach(style => {
+                                        const item = document.createElement('a');
+                                        item.href = '#';
+                                        item.className = 'list-group-item list-group-item-action py-2';
+                                        item.textContent = style;
+
+                                        item.addEventListener('click', function (e) {
+                                            e.preventDefault();
+                                            input.value = style;
+                                            listContainer.style.display = 'none';
+                                        });
+
+                                        listContainer.appendChild(item);
+                                    });
+
+                                    listContainer.style.display = 'block';
+                                } else {
+                                    listContainer.style.display = 'none';
+                                }
+                            })
+                            .catch(err => console.error('Autocomplete error:', err));
+                    });
+
+                    document.addEventListener('click', function (e) {
+                        if (e.target !== input && !listContainer.contains(e.target)) {
+                            listContainer.style.display = 'none';
+                        }
+                    });
+                });{% endcomment %}
+
+        function setupAutocomplete(inputId, listId, url) {
+
+            const input = document.getElementById(inputId);
+            const listContainer = document.getElementById(listId);
+
+            if (!input || !listContainer) return;
+
+            input.addEventListener('input', function () {
+
+                const query = this.value.trim();
+
+                if (query.length < 1) {
+                    listContainer.style.display = 'none';
+                    return;
+                }
+
+                fetch(url + "?term=" + encodeURIComponent(query))
+                    .then(response => response.json())
+                    .then(data => {
+
+                        listContainer.innerHTML = '';
+
+                        if (data.length > 0) {
+
+                            data.forEach(value => {
+
+                                const item = document.createElement('a');
+                                item.href = '#';
+                                item.className = 'list-group-item list-group-item-action py-2';
+                                item.textContent = value;
+
+                                item.addEventListener('click', function (e) {
+                                    e.preventDefault();
+                                    input.value = value;
+                                    listContainer.style.display = 'none';
+                                });
+
+                                listContainer.appendChild(item);
+
+                            });
+
+                            listContainer.style.display = 'block';
+
+                        } else {
+                            listContainer.style.display = 'none';
+                        }
+
+                    })
+                    .catch(err => console.error('Autocomplete error:', err));
+            });
+
+            document.addEventListener('click', function (e) {
+                if (e.target !== input && !listContainer.contains(e.target)) {
+                    listContainer.style.display = 'none';
+                }
+            });
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            setupAutocomplete(
+                'style_no',
+                'layout-style-autocomplete-list',
+                "{% url 'pkiapp:style_autocomplete' %}"
+            );
+            setupAutocomplete(
+                'version_no',
+                'layout-group-autocomplete-list',
+                "{% url 'pkiapp:group_autocomplete' %}"
+            );
+
+        });
+        // 當 layoutModal 完全隱藏後，自動清空欄位
+        $('#layoutModal').on('hidden.bs.modal', function () {
+            $('#style_no').val('');
+            $('#description').val('');
+            $('#version_no').val('');
+            $('#excel_file').val(''); // 清除檔案
+        });
+    </script>
+{% endblock %}

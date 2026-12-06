@@ -1,0 +1,704 @@
+{% extends 'basePRD26.html' %}{% load static %}
+
+{% block content %}
+    <div class="container-fluid mt-3">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    <i class="fa fa-chart-bar me-2"></i> NON-KC DI / VE REPORT </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <!-- 公司 -->
+                    <div class="col-md-1">
+                        <label class="form-label">公司</label> <select id="company" class="form-select">
+                        <option value="">ALL</option>
+                        {% for company in companies %}
+                            <option value="{{ company }}">
+                                {{ company }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    </div>
+                    <!-- 款號 -->
+                    <div class="col-md-2">
+                        <label class="form-label">款號</label> <input id="style" class="form-control"
+                                                                      placeholder="STYLE">
+                    </div>
+                    <!-- 派工單號 -->
+                    <div class="col-md-2">
+                        <label class="form-label">派工單號</label> <input id="jobno" class="form-control"
+                                                                          placeholder="WD">
+                    </div>
+                    <!-- 開始日期 -->
+                    <div class="col-md-2">
+                        <label class="form-label">開始日期</label> <input id="date_from" type="date"
+                                                                          class="form-control" value="{{ date_from }}">
+                    </div>
+                    <!-- 結束日期 -->
+                    <div class="col-md-2">
+                        <label class="form-label">結束日期</label> <input id="date_to" type="date" class="form-control"
+                                                                          value="{{ date_to }}">
+                    </div>
+                    <!-- 忽略 SIZE -->
+                    <div class="col-md-1 form-check form-switch mb-0 text-center">
+                        <label class="form-label d-block text-center" for="ignore_size"> KO SIZE </label>
+                        <div class="d-flex justify-content-center align-items-center" style="height: 38px;">
+                            <input class="form-check-input mt-0 ms-0" type="checkbox" id="ignore_size" checked>
+                        </div>
+                    </div>
+                    <!-- QUERY -->
+                    <div class="col-md-2">
+                        <button id="btnQuery" class="btn btn-primary">
+                            <i class="fa fa-search"></i> QUERY
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+<!-- ================= SUMMARY ================= -->
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+
+        <div class="fw-bold text-secondary mb-2">
+            SUMMARY
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm
+                          table-hover align-middle mb-0 text-center">
+                <thead class="table-light">
+                <tr>
+                    <th>公司</th>
+                    <th>款數</th>
+                    <th>派工數</th>
+                    <th>送出 DI</th>
+                    <th>未送</th>
+                    <th>回廠 VE</th>
+                    <th>未回</th>
+                </tr>
+                </thead>
+                <tbody id="summaryContainer"></tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+        <!-- =========================================== -->
+        <!-- ================= REPORT TABS ================= -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white pb-0">
+                <ul class="nav nav-tabs card-header-tabs" id="reportTabs" role="tablist">
+                    <!-- TAB 1 -->
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="detail-tab" data-bs-toggle="tab"
+                                data-bs-target="#tab-detail" type="button" role="tab">
+                            <i class="bi bi-table me-1"></i> 明細
+                        </button>
+                    </li>
+                    <!-- TAB 2 -->
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="style-tab" data-bs-toggle="tab" data-bs-target="#tab-style"
+                                type="button" role="tab">
+                            <i class="bi bi-grid-3x3-gap me-1"></i> 7天進度
+                        </button>
+                    </li>
+                    <!-- TAB 3 -->
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="dept-tab" data-bs-toggle="tab" data-bs-target="#tab-dept"
+                                type="button" role="tab">
+                            <i class="bi bi-building me-1"></i> CRD
+                        </button>
+                    </li>
+                    <!-- TAB 4 -->
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="daily-tab" data-bs-toggle="tab" data-bs-target="#tab-daily"
+                                type="button" role="tab">
+                            <i class="bi bi-calendar3 me-1"></i> 待定
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="reportTabContent">
+                    <!-- ================= TAB 1 ================= -->
+                    <div class="tab-pane fade show active" id="tab-detail" role="tabpanel" aria-labelledby="detail-tab">
+                        <div id="reportToolbar">
+                            <button id="btnExport" class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-file-earmark-excel"></i> EXCEL DETAIL
+                            </button>
+                        </div>
+                        <!-- 保留原本 Bootstrap Table ID -->
+                        <table id="reportTable"></table>
+                    </div>
+                    <!-- ================= TAB 2 ================= -->
+                    <div class="tab-pane fade" id="tab-style" role="tabpanel" aria-labelledby="style-tab">
+                        <div class="text-muted py-4 text-center">
+                            <div id="dailyToolbar">
+                                <button id="btnDailyExport" class="btn btn-outline-success btn-sm">
+                                    <i class="bi bi-file-earmark-excel"></i> EXCEL STYLE
+                                </button>
+                            </div>
+                            <table id="dailyReportTable"></table>
+                        </div>
+                    </div>
+                    <!-- ================= TAB 3 ================= -->
+                    <div class="tab-pane fade" id="tab-dept" role="tabpanel" aria-labelledby="dept-tab">
+                        <div class="text-muted py-4 text-center">
+                            <div id="cpoToolbar">
+                                <button id="btnCpoExport" class="btn btn-outline-success btn-sm">
+                                    <i class="bi bi-file-earmark-excel"></i> EXCEL CRD
+                                </button>
+                            </div>
+                            <table id="cpoReportTable"></table>
+                        </div>
+                    </div>
+                    <!-- ================= TAB 4 ================= -->
+                    <div class="tab-pane fade" id="tab-daily" role="tabpanel" aria-labelledby="daily-tab">
+                        <div class="text-muted py-4 text-center">
+                            每日進度報表
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- =============================================== -->
+    </div>
+
+    <script>
+        $(function () {
+            const $table = $('#reportTable');
+            function updateSummary(rows) {
+                const summary = {};
+                const uniqueOrders = {};
+                rows.forEach(row => {
+                    const company = row.company || 'UNKNOWN';
+                    if (!summary[company]) {
+                        summary[company] = {
+                            company: company,
+                            styles: new Set(),
+                            orderqty: 0,
+                            di_qty: 0,
+                            ve_qty: 0
+                        };
+                        uniqueOrders[company] = {};
+                    }
+                    const s = summary[company];
+                    // 款數：不同 STYLE
+                    if (row.style_text) {
+                        s.styles.add(row.style_text);
+                    }
+                    // 派工數：避免不同製程重複計算
+                    // 忽略 SIZE 時，後端已經合併 SIZE
+                    const orderKey = [
+                        row.jobno_text,
+                        row.mpo_text,
+                        row.col_text,
+                        $('#ignore_size').is(':checked')
+                            ? 'ALL'
+                            : row.size_text
+                    ].join('|');
+                    const qty = Number(row.orderqty) || 0;
+                    if (!(orderKey in uniqueOrders[company])) {
+                        uniqueOrders[company][orderKey] = qty;
+                        s.orderqty += qty;
+                    } else {
+                        // 同一派工明細出現在多個製程時不重複加總
+                        const previous = uniqueOrders[company][orderKey];
+                        if (qty > previous) {
+                            s.orderqty += qty - previous;
+                            uniqueOrders[company][orderKey] = qty;
+                        }
+                    }
+                    s.di_qty += Number(row.di_qty) || 0;
+                    s.ve_qty += Number(row.ve_qty) || 0;
+                });
+const fmt = n => Number(n || 0).toLocaleString();
+
+const companies = Object.values(summary)
+    .sort((a, b) => a.company.localeCompare(b.company));
+
+let html = '';
+
+companies.forEach(s => {
+
+    const notSent = s.orderqty - s.di_qty;
+    const notReturned = s.di_qty - s.ve_qty;
+
+    html += `
+        <tr>
+            <td class="fw-bold text-primary">
+                ${$('<div>').text(s.company).html()}
+            </td>
+
+            <td>${fmt(s.styles.size)}</td>
+
+            <td class="text-info fw-bold">
+                ${fmt(s.orderqty)}
+            </td>
+
+            <td class="text-primary fw-bold">
+                ${fmt(s.di_qty)}
+            </td>
+
+            <td class="text-danger fw-bold">
+                ${fmt(notSent)}
+            </td>
+
+            <td class="text-success fw-bold">
+                ${fmt(s.ve_qty)}
+            </td>
+
+            <td class="text-warning fw-bold">
+                ${fmt(notReturned)}
+            </td>
+        </tr>
+    `;
+});
+
+$('#summaryContainer').html(
+    html || '<tr><td colspan="7" class="text-muted">沒有資料</td></tr>'
+);
+            }
+            function numberFormatter(value) {
+                return Number(value || 0).toLocaleString();
+            }
+            function balanceFormatter(value) {
+                const n = Number(value || 0);
+                const cls = n < 0 ? 'text-danger fw-bold' : '';
+                return `<span class="${cls}">${numberFormatter(n)}</span>`;
+            }
+            function queryParams() {
+                return {
+                    company: $('#company').val(),
+                    style: $('#style').val().trim(),
+                    jobno: $('#jobno').val().trim(),
+                    date_from: $('#date_from').val(),
+                    date_to: $('#date_to').val(),
+                    ignore_size: $('#ignore_size').is(':checked') ? '1' : '0'
+                };
+            }
+            $table.bootstrapTable({
+                url: "{% url 'pkiapp:json_barcode_non_kc_report' %}",
+                method: 'get',
+                queryParams: queryParams,
+                responseHandler: function (res) {
+                    if (!res.success) {
+                        alert(res.message || '查詢失敗');
+                        return [];
+                    }
+                    return res.rows || [];
+                },
+                // 記住欄位顯示設定
+                cookie: true,
+                cookieIdTable: 'barcode_non_kc_report',
+                cookieStorage: 'localStorage',
+                cookiesEnabled: ['bs.table.columns'],
+                pagination: true,
+                pageSize: 50,
+                pageList: [50, 100, 200, 'All'],
+                search: true,
+                showColumns: true,
+                showFullscreen: true,
+                showExport: false,
+                toolbar: '#reportToolbar',
+                exportTypes: ['excel'],
+                columns: [
+                    {
+                        field: 'company',
+                        title: '公司',
+                        sortable: true
+                    },
+                    {
+                        field: 'department',
+                        title: '部門',
+                        sortable: true
+                    },
+                    {
+                        field: 'style_text',
+                        title: '款式',
+                        sortable: true
+                    },
+                    {
+                        field: 'group_text',
+                        title: '班組',
+                        sortable: true
+                    },
+                    {
+                        field: 'jobno_text',
+                        title: '派工單號',
+                        sortable: true
+                    },
+                    {
+                        field: 'total_planqty',
+                        title: '派工總數',
+                        align: 'right',
+                        formatter: numberFormatter
+                    },
+                    {
+                        field: 'mpo_text',
+                        title: 'MPO',
+                        sortable: true
+                    },
+                    {
+                        field: 'col_text',
+                        title: '色組',
+                        sortable: true
+                    },
+                    {
+                        field: 'size_text',
+                        title: 'SIZE',
+                        sortable: true
+                    },
+                    {
+                        field: 'orderqty',
+                        title: '派工數',
+                        align: 'right',
+                        formatter: numberFormatter
+                    },
+                    {
+                        field: 'di_qty',
+                        title: '送出 (DI)',
+                        align: 'right',
+                        formatter: numberFormatter
+                    },
+                    {
+                        field: 'di_first',
+                        title: '最早送出',
+                        align: 'center',
+                        sortable: true
+                    },
+                    {
+                        field: 'di_last',
+                        title: '最晚送出',
+                        align: 'center',
+                        sortable: true
+                    },
+                    {
+                        field: 'not_sent',
+                        title: '未送',
+                        align: 'right',
+                        formatter: balanceFormatter
+                    },
+                    {
+                        field: 've_qty',
+                        title: '回廠 (VE)',
+                        align: 'right',
+                        formatter: numberFormatter
+                    },
+                    {
+                        field: 've_first',
+                        title: '最早回廠',
+                        align: 'center',
+                        sortable: true
+                    },
+                    {
+                        field: 've_last',
+                        title: '最晚回廠',
+                        align: 'center',
+                        sortable: true
+                    },
+                    {
+                        field: 'not_returned',
+                        title: '未回',
+                        align: 'right',
+                        formatter: balanceFormatter
+                    }
+                ],
+                onLoadSuccess: function (data) {
+                    const rows = Array.isArray(data)
+                        ? data
+                        : (data.rows || []);
+                    updateSummary(rows);
+                },
+                onLoadError: function () {
+                    updateSummary([]);
+                },
+            });
+            // ========================================
+            // TAB 2：最近 7 個非星期日日期
+            // ========================================
+            const $dailyTable = $('#dailyReportTable');
+            let dailyLoaded = false;
+            function dailyQueryParams() {
+                return {
+                    company: $('#company').val(),
+                    style: $('#style').val().trim(),
+                    jobno: $('#jobno').val().trim(),
+                    date_to: $('#date_to').val()
+                };
+            }
+            function dailyNumberFormatter(value) {
+                const n = Number(value || 0);
+                return n === 0 ? '' : n.toLocaleString();
+            }
+            function dailyBalanceFormatter(value) {
+                const n = Number(value || 0);
+                if (n === 0) return '';
+                return n < 0
+                    ? `<span class="text-danger fw-bold">${n.toLocaleString()}</span>`
+                    : n.toLocaleString();
+            }
+            function buildDailyColumns(dates) {
+                const columns = [
+                    {
+                        field: 'style_text',
+                        title: '款號',
+                        sortable: true
+                    },
+                    {
+                        field: 'group_text',
+                        title: '班組',
+                        sortable: true
+                    },
+                    {
+                        field: 'orderqty',
+                        title: '派工數',
+                        align: 'right',
+                        formatter: dailyNumberFormatter
+                    },
+                    {
+                        field: 'item',
+                        title: '項目',
+                        formatter: function (value) {
+                            if (value === '累計未回') {
+                                return `<span class="text-danger fw-bold">${value}</span>`;
+                            }
+                            return value;
+                        }
+                    },
+                    {
+                        field: 'qty',
+                        title: '數量',
+                        align: 'right',
+                        formatter: dailyBalanceFormatter
+                    }
+                ];
+                dates.forEach(function (day) {
+                    columns.push({
+                        field: day,
+                        title: day.slice(5).replace('-', '/'),
+                        align: 'right',
+                        formatter: dailyBalanceFormatter
+                    });
+                });
+                return columns;
+            }
+            function loadDailyReport() {
+                const params = dailyQueryParams();
+                $.ajax({
+                    url: "{% url 'pkiapp:json_barcode_non_kc_daily' %}",
+                    type: 'GET',
+                    data: params,
+                    dataType: 'json',
+                    success: function (res) {
+                        if (!res.success) {
+                            alert(res.message || '查詢失敗');
+                            return;
+                        }
+                        const columns = buildDailyColumns(res.dates || []);
+                        if (dailyLoaded) {
+                            $dailyTable.bootstrapTable('destroy');
+                        }
+                        $dailyTable.bootstrapTable({
+                            columns: columns,
+                            data: res.rows || [],
+                            pagination: true,
+                            pageSize: 60,
+                            pageList: [60, 120, 300, 'All'],
+                            search: true,
+                            showColumns: true,
+                            showFullscreen: true,
+                            toolbar: '#dailyToolbar',
+                            cookie: true,
+                            cookieIdTable: 'nonkc_daily_7days',
+                            cookieStorage: 'localStorage',
+                            cookiesEnabled: ['bs.table.columns'],
+                            classes: 'table table-bordered table-hover table-sm',
+                            rowStyle: function (row) {
+                                if (row.item === '累計未回') {
+                                    return {
+                                        classes: 'table-light'
+                                    };
+                                }
+                                return {};
+                            }
+                        });
+                        dailyLoaded = true;
+                    },
+                    error: function (xhr) {
+                        alert(
+                            xhr.responseJSON?.message ||
+                            '近 7 天進度查詢失敗'
+                        );
+                    }
+                });
+            }
+            // ========================================
+            // TAB 3：CPO 報表
+            // ========================================
+            const $cpoTable = $('#cpoReportTable');
+let cpoLoaded = false;
+
+function cpoQueryParams() {
+    return {
+        company: $('#company').val(),
+        style: $('#style').val().trim(),
+        jobno: $('#jobno').val().trim(),
+        date_from: $('#date_from').val(),
+        date_to: $('#date_to').val(),
+        ignore_size: $('#ignore_size').is(':checked') ? '1' : '0'
+    };
+}
+
+function cpoQtyFormatter(value) {
+    const n = Number(value || 0);
+    return n === 0 ? '' : n.toLocaleString();
+}
+
+function loadCpoReport() {
+
+    $.ajax({
+        url: "{% url 'pkiapp:json_barcode_non_kc_cpo' %}",
+        type: 'GET',
+        data: cpoQueryParams(),
+        dataType: 'json',
+
+        success: function (res) {
+            if (!res.success) {
+                alert(res.message || '查詢失敗');
+                return;
+            }
+
+            if (cpoLoaded) {
+                $cpoTable.bootstrapTable('destroy');
+            }
+
+            $cpoTable.bootstrapTable({
+                data: res.rows || [],
+                columns: [
+                    {field: 'company', title: '公司', sortable: true},
+                    {field: 'department', title: '部門', sortable: true},
+                    {field: 'style_text', title: 'STYLE', sortable: true},
+                    {field: 'group_text', title: 'GROUP', sortable: true},
+                    {field: 'jobno_text', title: 'WD', sortable: true},
+                    {field: 'total_planqty', title: '派工總數', align: 'right', formatter: cpoQtyFormatter},
+                    {field: 'mpo_text', title: 'MPO', sortable: true},
+                    {field: 'col_text', title: 'COLOR'},
+                    {field: 'size_text', title: 'SIZE', visible: !$('#ignore_size').is(':checked')},
+                    {field: 'cpo_text', title: 'CPO', sortable: true},
+                    {field: 'pocrd_date', title: '貨期', sortable: true},
+                    {field: 'orderqty', title: '派工數', align: 'right', formatter: cpoQtyFormatter},
+                    {field: 'di_qty', title: '送出 DI', align: 'right', formatter: cpoQtyFormatter},
+                    {field: 'di_first', title: 'DI FIRST'},
+                    {field: 'di_last', title: 'DI LAST'},
+                    {field: 'not_sent', title: '未送', align: 'right', formatter: cpoQtyFormatter},
+                    {field: 've_qty', title: '回廠 VE', align: 'right', formatter: cpoQtyFormatter},
+                    {field: 've_first', title: 'VE FIRST'},
+                    {field: 've_last', title: 'VE LAST'},
+                    {field: 'not_returned', title: '未回', align: 'right', formatter: cpoQtyFormatter},
+                ],
+                pagination: true,
+                pageSize: 50,
+                pageList: [50, 100, 200, 'All'],
+                search: true,
+                showColumns: true,
+                showFullscreen: true,
+                toolbar: '#cpoToolbar',
+                classes: 'table table-bordered table-hover table-sm',
+
+                cookie: true,
+                cookieIdTable: 'nonkc_cpo_delivery',
+                cookieStorage: 'localStorage',
+                cookiesEnabled: ['bs.table.columns'],
+            });
+
+            cpoLoaded = true;
+        },
+
+        error: function (xhr) {
+            alert(
+                xhr.responseJSON?.message ||
+                'CPO 貨期報表查詢失敗'
+            );
+        }
+    });
+}
+
+$('#btnCpoExport').on('click', function () {
+    $cpoTable.tableExport({
+        type: 'excel',
+        fileName: 'NON_KC_CPO_' + $('#date_to').val(),
+        escape: false
+    });
+});
+            // 切換 Tab
+            $('#reportTabs button[data-bs-toggle="tab"]').on(
+                'shown.bs.tab',
+                function (event) {
+                    const tabId = $(event.target).attr('data-bs-target');
+                    console.log('Current TAB:', tabId);
+                    // 第一個 TAB 恢復時，重新計算表格尺寸
+                    if (tabId === '#tab-detail') {
+                        $table.bootstrapTable('resetView');
+                    }
+                    if (tabId === '#tab-style') {
+                        loadDailyReport();
+                    }
+                    if (tabId === '#tab-dept') {
+    loadCpoReport();
+}
+                }
+            );
+            $('#ignore_size').on('change', function () {
+                const ignoreSize = $(this).is(':checked');
+                if (ignoreSize) {
+                    $table.bootstrapTable('hideColumn', 'size_text');
+                } else {
+                    $table.bootstrapTable('showColumn', 'size_text');
+                }
+                $table.bootstrapTable('refresh', {
+                    pageNumber: 1
+                });
+            });
+            $('#btnQuery').on('click', function () {
+                if ($('#date_from').val() > $('#date_to').val()) {
+                    alert('開始日期不能大於結束日期');
+                    return;
+                }
+                const activeTab = $('#reportTabs .nav-link.active')
+                    .attr('data-bs-target');
+if (activeTab === '#tab-dept') {
+    loadCpoReport();
+} else if (activeTab === '#tab-style') {
+    loadDailyReport();
+} else {
+    $table.bootstrapTable('refresh', {
+        pageNumber: 1
+    });
+}
+            });
+            $('#btnExport').on('click', function () {
+                $table.tableExport({
+                    type: 'excel',
+                    fileName: 'NON_KC_DI_VE_' +
+                        new Date().toISOString().slice(0, 10),
+                    escape: false
+                });
+            });
+            $('#btnDailyExport').on('click', function () {
+                $dailyTable.tableExport({
+                    type: 'excel',
+                    fileName: 'NON_KC_DAILY_' +
+                        $('#date_to').val(),
+                    escape: false
+                });
+            });
+            $('#style, #jobno').on('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    $('#btnQuery').trigger('click');
+                }
+            });
+        });
+    </script>
+{% endblock %}

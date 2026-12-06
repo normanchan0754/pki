@@ -1,0 +1,540 @@
+{% extends 'basePRD26.html' %}
+{% load static %}
+{% load core_tags_filters %}
+
+{% block content %}
+
+<style>
+    /* =========================================================
+       Dynamic Tables Container
+       ========================================================= */
+
+    #dynamic-tables {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 1rem;
+
+        /* 不強制占滿整個頁面 */
+        width: fit-content;
+        max-width: 100%;
+    }
+
+
+    /* =========================================================
+       Single Table Card
+       ========================================================= */
+
+    .single-table-card {
+        display: block;
+
+        /* Card 寬度跟著內容 */
+        width: max-content;
+        max-width: 100%;
+
+        /* 不讓 flex 自動拉伸 */
+        flex: 0 0 auto;
+    }
+
+
+    /* =========================================================
+       Dashboard Card
+       ========================================================= */
+
+    .single-table-card .dash-card {
+        display: flex;
+        flex-direction: column;
+
+        width: max-content;
+        max-width: 100%;
+
+        overflow: hidden;
+
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-top: 4px solid #0d6efd;
+        border-radius: 14px;
+
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+
+        transition: all .3s ease-in-out;
+    }
+
+
+    .single-table-card .dash-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+    }
+
+
+    /* =========================================================
+       Factory Title
+       ========================================================= */
+
+    .single-table-card .factory-title-bar {
+        background: linear-gradient(135deg, #0d6efd, #2563eb);
+
+        color: #fff;
+
+        font-size: 18px;
+        font-weight: 700;
+
+        text-align: center;
+
+        padding: 10px;
+
+        letter-spacing: 0.5px;
+
+        /* title 也跟著 table 寬度 */
+        width: auto;
+    }
+
+
+    /* =========================================================
+       Card Header
+       ========================================================= */
+
+    .single-table-card .card-header-styled {
+        padding: 14px 20px;
+
+        font-weight: 600;
+        font-size: 15px;
+
+        color: #334155;
+
+        background: linear-gradient(
+            135deg,
+            #f8fafc,
+            #f1f5f9
+        );
+
+        border-bottom: 1px solid #edf2f7;
+
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        white-space: nowrap;
+    }
+
+
+    /* =========================================================
+       Table Container
+       ========================================================= */
+
+    .single-table-card .table-responsive-custom {
+        padding: 15px;
+
+        /*
+         * 關鍵：
+         * 不讓 container 自動變成 100%
+         */
+        width: max-content;
+        max-width: 100%;
+
+        overflow-x: auto;
+
+        flex-grow: 0;
+        flex-shrink: 1;
+    }
+
+
+    /* =========================================================
+       Bootstrap Table
+       ========================================================= */
+
+    .single-table-card .table {
+        /*
+         * 不再使用 min-width: 420px
+         */
+        width: max-content !important;
+        min-width: 0 !important;
+
+        margin-bottom: 0 !important;
+
+        font-size: 13.5px !important;
+
+        /*
+         * 防止內容自動換行，
+         * 讓 Table 根據實際文字決定寬度
+         */
+        white-space: nowrap;
+    }
+
+
+    /* =========================================================
+       Table Header
+       ========================================================= */
+
+    .single-table-card .table th {
+        background-color: #f8fafc !important;
+
+        color: #475569 !important;
+
+        font-weight: 600 !important;
+
+        border-bottom: 2px solid #e2e8f0 !important;
+
+        padding: 10px 8px !important;
+
+        white-space: nowrap;
+    }
+
+
+    /* =========================================================
+       Table Body
+       ========================================================= */
+
+    .single-table-card .table td {
+        padding: 10px 8px !important;
+
+        vertical-align: middle !important;
+
+        white-space: nowrap;
+    }
+
+
+    /* =========================================================
+       Bootstrap Table Wrapper
+       ========================================================= */
+
+    .single-table-card .bootstrap-table {
+        width: max-content;
+        max-width: 100%;
+    }
+
+
+    .single-table-card .fixed-table-container {
+        width: max-content;
+        max-width: 100%;
+    }
+
+
+    .single-table-card .fixed-table-body {
+        width: max-content;
+        max-width: 100%;
+    }
+
+
+    /* =========================================================
+       Mobile
+       ========================================================= */
+
+    @media (max-width: 768px) {
+
+        #dynamic-tables {
+            width: 100%;
+        }
+
+        .single-table-card {
+            width: 100%;
+            max-width: 100%;
+        }
+
+        .single-table-card .dash-card {
+            width: 100%;
+            max-width: 100%;
+        }
+
+        .single-table-card .table-responsive-custom {
+            width: 100%;
+            max-width: 100%;
+        }
+    }
+</style>
+
+
+{{ table|json_script:"dashboard-table" }}
+
+
+<!-- =========================================================
+     Dynamic Table Container
+     ========================================================= -->
+
+<div id="dynamic-tables"
+     class="grid-span-full mt-4 mb-1">
+</div>
+
+
+<script>
+
+    $(function () {
+
+        const table = JSON.parse(
+            document.getElementById("dashboard-table").textContent
+        );
+
+
+        /* =====================================================
+           建立 Card + Table
+           ===================================================== */
+
+        $("#dynamic-tables").append(`
+
+            <div class="single-table-card">
+
+                <div class="dash-card">
+
+                    <!-- Factory -->
+                    <div class="factory-title-bar">
+                        ${table.factory}
+                    </div>
+
+
+                    <!-- Header -->
+                    <div class="card-header-styled">
+
+                        <span>
+                            <i class="fas fa-link me-1"></i>
+                            ${table.title}
+                        </span>
+
+                        <i class="fas fa-chevron-right text-muted small"></i>
+
+                    </div>
+
+
+                    <!-- Table -->
+                    <div class="table-responsive-custom">
+
+                        <table id="${table.id}"
+                               class="table table-sm table-hover table-striped">
+
+                            <thead>
+                                <tr>
+                                    <th>Loading....</th>
+                                </tr>
+                            </thead>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        `);
+
+
+        /* =====================================================
+           Load Table
+           ===================================================== */
+
+        loadDynamicTable(
+            `#${table.id}`,
+            table.url
+        );
+
+    });
+
+
+
+    /* =========================================================
+       左對齊欄位
+       ========================================================= */
+
+    const leftFields = [
+        "工廠",
+        "客戶",
+        "款號",
+        "STYLE",
+        "MPO",
+        "備註",
+        "需求日期",
+        "負責人",
+        "主題",
+        "描述",
+        "結果"
+    ];
+
+
+
+    /* =========================================================
+       Dynamic Table
+       ========================================================= */
+
+    function loadDynamicTable(tableId, url) {
+
+        $.getJSON(url, function (data) {
+
+
+            /* =================================================
+               無資料
+               ================================================= */
+
+            if (!data || data.length === 0) {
+
+                $(tableId).html(`
+                    <tbody>
+                        <tr>
+                            <td class="text-muted text-center py-3">
+                                暫無相關數據
+                            </td>
+                        </tr>
+                    </tbody>
+                `);
+
+                return;
+            }
+
+
+
+            /* =================================================
+               Hanging Table
+               ================================================= */
+
+            const isHangingTable =
+                tableId.startsWith('#hanging');
+
+
+
+            /* =================================================
+               建立 Columns
+               ================================================= */
+
+            const columns = Object.keys(data[0]).map(key => {
+
+                const value = data[0][key];
+
+                let alignment = "text-start";
+
+
+                /* ---------------------------------------------
+                   Numeric → 右對齊
+                   --------------------------------------------- */
+
+                if (
+                    !leftFields.includes(key) &&
+                    $.isNumeric(value)
+                ) {
+
+                    alignment = "text-end";
+
+                }
+
+
+                /* ---------------------------------------------
+                   Date / Time → 置中
+                   --------------------------------------------- */
+
+                else if (
+                    key.toLowerCase().includes('date') ||
+                    key.includes('時間')
+                ) {
+
+                    alignment = "text-center";
+
+                }
+
+
+
+                /* ---------------------------------------------
+                   Column
+                   --------------------------------------------- */
+
+                return {
+
+                    title: key
+                        .toUpperCase()
+                        .replace(' ', '<br>'),
+
+                    field: key,
+
+                    class: alignment,
+
+                    halign: 'center',
+
+
+                    /* -----------------------------------------
+                       Formatter
+                       ----------------------------------------- */
+
+                    formatter: function (value) {
+
+                        /*
+                         * diff < 0 → 紅色
+                         */
+
+                        if (
+                            key === 'diff' &&
+                            value < 0
+                        ) {
+
+                            return `
+                                <span class="text-danger fw-bold">
+                                    ${value}
+                                </span>
+                            `;
+
+                        }
+
+                        return value;
+                    }
+                };
+
+            });
+
+
+
+            /* =================================================
+               Progress Table
+               ================================================= */
+
+            const isProgTable =
+                tableId.startsWith('#prog');
+
+
+
+            /* =================================================
+               Bootstrap Table
+               ================================================= */
+
+            $(tableId)
+                .bootstrapTable('destroy')
+                .bootstrapTable({
+
+                    data: data,
+
+                    columns: columns,
+
+                    striped: true,
+
+                    classes:
+                        'table table-sm table-hover table-striped',
+
+
+                    /* -----------------------------------------
+                       Pagination
+                       ----------------------------------------- */
+
+                    pagination: isProgTable,
+
+                    pageSize:
+                        isProgTable
+                            ? 10
+                            : undefined,
+
+                    paginationLoop: false,
+
+                    showExtendedPagination: false,
+
+
+                    /* -----------------------------------------
+                       Progress Table Height
+                       ----------------------------------------- */
+
+                    height:
+                        isProgTable
+                            ? 780
+                            : undefined
+                });
+
+
+        });
+
+    }
+
+</script>
+
+{% endblock %}

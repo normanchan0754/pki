@@ -1,0 +1,68 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Workflow Diagram</title>
+    <link rel="stylesheet" type="text/css" href="{% static 'css/drawflow.min.css' %}">
+    <script src="{% static 'js/drawflow.min.js' %}"></script>
+    <script src="{% static 'js/custom_node_editor.js' %}"></script>
+    <style>
+        #drawflow {
+            width: 100%;
+            height: 720px;
+            border: 1px solid #ccc;
+            background: #f9f9f9;
+        }
+        .drawflow-node {
+            background: #fff;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 10px;
+            min-width: 150px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .drawflow-node.start {
+            background: #4C7878;
+            color: #fff;
+        }
+        .drawflow-node.workstation {
+            background: #784C78;
+            color: #fff;
+        }
+        .drawflow-node.end {
+            background: #784C4C;
+            color: #fff;
+        }
+        .drawflow-node .inputs, .drawflow-node .outputs {
+            display: flex;
+            flex-direction: column;
+        }
+        .drawflow-node .input, .drawflow-node .output {
+            width: 12px;
+            height: 12px;
+            background: #333;
+            border-radius: 50%;
+            margin: 5px;
+            cursor: pointer;
+        }
+        .litegraph-textarea {
+            width: 100%;
+            height: 60px;
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            padding: 5px;
+            border: 1px solid #666;
+            border-radius: 4px;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+    <div id="drawflow"></div>
+    <button id="saveGraphBtn">Save Workflow</button>
+    <button id="loadGraphBtn">Load Workflow</button>
+    <button id="clearGraphBtn">Clear Workflow</button>
+    <div id="dxf-svg"></div>
+    <script id="initial_graph_json" type="application/json">{{ initial_graph_json|safe }}</script>
+</body>
+</html>

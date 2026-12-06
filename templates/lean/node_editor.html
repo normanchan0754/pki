@@ -1,0 +1,1273 @@
+{% load static %}
+
+<head>
+    <title>Drawflow</title>
+
+    <link rel="stylesheet" href="{% static 'css/font-awesome/css/all.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'css/drawflow.min.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'css/beautiful.css' %}">
+    <script src="{% static 'js/drawflow.min.js' %}"></script>
+    <script src="{% static 'js/html2canvas.min.js' %}"></script>
+    <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
+    {% comment %}<script src="{% static 'js/custom_node_editor.js' %}"></script>{% endcomment %}
+    <style>
+        /* ==============================
+           Drawflow 节点基础样式
+           ============================== */
+
+        .drawflow .drawflow-node {
+            width: 150px;
+            min-width: 150px;
+
+            padding: 0 !important;
+            border-radius: 5px;
+
+            /*
+             * Drawflow 的输入、输出连接点位于节点外侧，
+             * 必须允许溢出，否则圆点会被裁成半个。
+             */
+            overflow: visible !important;
+        }
+
+        /* 节点内部内容区域 */
+        .drawflow .drawflow-node .drawflow_content_node {
+            width: 100%;
+            padding: 0 !important;
+            margin: 0 !important;
+
+            /*
+             * 只裁切节点内部内容，
+             * 不会影响外部的输入、输出圆点。
+             */
+            overflow: hidden;
+            border-radius: 5px;
+        }
+
+        /* 节点内容 */
+        .node-content {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            border-radius: 5px;
+        }
+
+        /* ==============================
+           第一行：Process ID + IE
+           ============================== */
+
+        .node-content .title-box.node-title-row {
+            min-height: 0 !important;
+            height: 26px !important; /* 第一行的高底 */
+
+            padding: 0 10px !important;
+            margin: 0 !important;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+
+            line-height: 1 !important;
+            box-sizing: border-box;
+        }
+
+        .node-content .process-id {
+            font-size: 13px;
+            line-height: 1;
+            font-weight: 600;
+            color: #111111;
+            white-space: nowrap;
+        }
+
+        .node-content .ie {
+            font-size: 13px;
+            line-height: 1;
+            font-weight: normal;
+            color: blue;
+            white-space: nowrap;
+        }
+
+        /* ==============================
+           第二行：Name
+           ============================== */
+
+        .node-content .node-name-row {
+            min-height: 18px; /* 第二行的高度 */
+            padding: 2px 8px;
+            margin: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+
+            background: #EAF5FF; /* #FFF7CC 淡黄色 #EAF8EA;  淡绿 */
+            border-top: 1px solid #E5E5E5;
+            border-bottom: 1px solid #E5E5E5;
+
+            box-sizing: border-box;
+        }
+
+        .node-content .group-name {
+            display: block;
+            width: 100%;
+
+            font-size: 10px;
+            font-weight: 600;
+
+            color: blue;
+
+            text-align: center;
+
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .node-content .machine-code {
+            display: block;
+            width: 100%;
+            padding: 0 10px !important;
+            font-size: 10px;
+            font-weight: 600;
+
+            color: blue;
+
+            text-align: right;
+
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        /* ==============================
+           第三行：Machine
+           ============================== */
+
+        .node-content .node-machine-row {
+            min-height: 22px; /* 第三行的高度 同时要改MACHINCE 的字体*/
+            padding: 3px 8px 8px 10px;
+            margin: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            border-top: 1px solid #f3f3f3;
+            box-sizing: border-box;
+        }
+
+        .node-content .machine {
+            display: block;
+
+            font-size: 12px;
+            line-height: 14px;
+            font-weight: normal;
+            color: #555;
+
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        /* ==============================
+           Drawflow 连接线和箭头
+           ============================== */
+
+        .drawflow .main-path {
+            stroke: #000000;
+            stroke-width: 2;
+            fill: none;
+            marker-end: url(#arrowhead);
+        }
+
+        .drawflow svg {
+            overflow: visible;
+        }
+
+        /* ==============================
+           Relationships 链接
+           ============================== */
+
+        .relationships-link {
+            position: absolute;
+            top: 18px;
+            right: 20px;
+            color: black;
+        }
+
+        /* ==============================
+   左侧工序面板收起／展开
+   ============================== */
+
+        /*
+         * 保证左右区域在同一行，
+         * 同时避免画布被内容撑破。
+         */
+
+
+        /* 左侧工序面板 */
+        #processPanel {
+            position: relative;
+            flex: 0 0 300px;
+            width: 300px;
+            min-width: 300px;
+
+            padding: 0;
+            margin: 0;
+
+            overflow: hidden;
+            box-sizing: border-box;
+
+            transition: width 0.25s ease,
+            min-width 0.25s ease,
+            flex-basis 0.25s ease;
+        }
+
+        /* 左侧标题栏 */
+        .process-panel-header {
+            height: 34px;
+            padding: 0 7px 0 10px;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            background: #f3f5f7;
+            border-right: 1px solid #d9dde2;
+            border-bottom: 1px solid #d9dde2;
+
+            box-sizing: border-box;
+        }
+
+        /* 标题 */
+        .process-panel-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #444444;
+            white-space: nowrap;
+        }
+
+        /* 收起／展开按钮 */
+        .process-panel-toggle {
+            width: 25px;
+            height: 25px;
+
+            padding: 0;
+            margin: 0;
+
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+
+            border: 1px solid #c9cdd2;
+            border-radius: 4px;
+
+            background: #ffffff;
+            color: #555555;
+
+            cursor: pointer;
+            outline: none;
+        }
+
+        .process-panel-toggle:hover {
+            background: #e8f2ff;
+            color: #0066cc;
+        }
+
+        /* 工序列表内容 */
+        .process-panel-content {
+            height: calc(100% - 34px);
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+
+        /* ==============================
+           收起状态
+           ============================== */
+
+        #processPanel.collapsed {
+            flex-basis: 34px;
+            width: 34px;
+            min-width: 34px;
+        }
+
+        /* 收起后隐藏列表和标题文字 */
+        #processPanel.collapsed .process-panel-content,
+        #processPanel.collapsed .process-panel-title {
+            display: none;
+        }
+
+        /* 收起后标题栏只保留按钮 */
+        #processPanel.collapsed .process-panel-header {
+            width: 34px;
+            height: 100%;
+
+            padding: 5px 4px;
+
+            align-items: flex-start;
+            justify-content: center;
+
+            border-bottom: none;
+        }
+
+        /* 收起后按钮固定在顶部 */
+        #processPanel.collapsed .process-panel-toggle {
+            flex: 0 0 25px;
+        }
+
+        /* =========================================================
+   修复 Node Editor 高度及右下角 Zoom 工具栏
+   必须放在整个 <style> 的最后
+   ========================================================= */
+
+        /*
+         * 页面上面还有 header，所以编辑区不能使用 height: 100%。
+         * 使用视口高度减去页头高度。
+         *
+         * 如果你的 header 实际高度不同，只需要调整这里的 60px。
+         */
+        #nodeEditorWrapper.wrapper {
+            display: flex !important;
+
+            width: 100% !important;
+            height: calc(100vh - 60px) !important;
+            min-height: 0 !important;
+
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        /* 左侧面板跟随编辑区高度 */
+        #processPanel {
+            height: 100% !important;
+            min-height: 0 !important;
+        }
+
+        /* 左侧内容可以正常上下滚动 */
+        #processPanelContent,
+        .process-panel-content {
+            height: calc(100% - 34px) !important;
+            min-height: 0 !important;
+
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+        }
+
+        /*
+         * 右侧自动占满剩余宽度。
+         * 不再使用原来 .col-right 的固定百分比宽度。
+         */
+        #drawflowPanel,
+        #drawflowPanel.col-right {
+            position: relative !important;
+
+            flex: 1 1 0 !important;
+
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+
+            height: 100% !important;
+            min-height: 0 !important;
+
+            padding: 0 !important;
+            margin: 0 !important;
+
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        /*
+         * #drawflow 自己已经有 class="parent-drawflow"，
+         * 因此这里应直接设置 #drawflow，而不是
+         * 写成 #drawflow .parent-drawflow。
+         */
+        #drawflow,
+        #drawflow.parent-drawflow {
+            position: relative !important;
+
+            top: 0 !important;
+            left: 0 !important;
+
+            width: 100% !important;
+            height: 100% !important;
+
+            min-width: 0 !important;
+            min-height: 0 !important;
+            max-width: none !important;
+
+            padding: 0 !important;
+            margin: 0 !important;
+
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        /* Drawflow 实际节点画布 */
+        #drawflow > .drawflow {
+            width: 100% !important;
+            height: 100% !important;
+
+            min-width: 100% !important;
+            min-height: 100% !important;
+        }
+
+        /* Clear 按钮 */
+        #drawflow > .btn-clear {
+            position: absolute !important;
+            z-index: 1001 !important;
+        }
+
+        /* Export 按钮 */
+        #drawflow > .btn-export {
+            position: absolute !important;
+            z-index: 1001 !important;
+        }
+
+        /*
+         * Zoom 工具栏固定在 #drawflow 的右下角。
+         * 这里使用直接子元素选择器，避免影响其他同名 class。
+         */
+        #drawflow > .bar-zoom {
+            position: absolute !important;
+
+            right: 15px !important;
+            bottom: 15px !important;
+            top: auto !important;
+            left: auto !important;
+
+            display: flex !important;
+            align-items: center !important;
+
+            visibility: visible !important;
+            opacity: 1 !important;
+
+            z-index: 9999 !important;
+            pointer-events: auto !important;
+        }
+
+        /* Zoom 中的每一个按钮 */
+        #drawflow > .bar-zoom > div {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+
+            visibility: visible !important;
+            opacity: 1 !important;
+
+            pointer-events: auto !important;
+            cursor: pointer !important;
+        }
+
+        /* 左侧收起状态 */
+        #processPanel.collapsed {
+            flex: 0 0 34px !important;
+            width: 34px !important;
+            min-width: 34px !important;
+            max-width: 34px !important;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h2>工序前后关系:{{ style_text }}</h2>
+    <div class="relationships-link">
+        <div class="btn-export" onclick="generateProcessRelationships()">Relationships</div>
+    </div>
+
+
+</header>
+<div class="wrapper" id="nodeEditorWrapper">
+
+    <div class="col process-panel" id="processPanel">
+
+        <div class="process-panel-header">
+            <span class="process-panel-title">
+                PROCESS LIST
+            </span>
+
+            <button type="button"
+                    id="toggleProcessPanel"
+                    class="process-panel-toggle"
+                    title="收起工序面板"
+                    aria-label="收起工序面板"
+                    aria-expanded="true">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+        </div>
+
+        <div class="process-panel-content"
+             id="processPanelContent">
+
+            {% for key,item_dict in data.items %}
+                <div class="drag-drawflow"
+                     draggable="true"
+                     ondragstart="drag(event)"
+                     data-node="{{ key }}">
+
+                    <p style="display:flex;
+                    align-items:center;
+                    justify-content:space-between;
+                    gap:5px;
+                    line-height:1;
+                    margin:0 0 4px 0;">
+                    <span style="color:blue;">
+                        {{ key }}
+                    </span>
+                        <span style="color:#111111;font-size:11px;">
+                        {% if item_dict.Machine_Group_Name %}
+                            {{ item_dict.Machine_Group_Name }}
+                        {% else %}
+                            {{ item_dict.Name }}
+                        {% endif %}
+                    </span>
+                        <span class="ie">
+                        {{ item_dict.IE }}s
+                    </span>
+                    </p>
+
+                    <p style="display:flex;
+                    align-items:center;
+                    justify-content:space-between;
+                    gap:5px;
+                    line-height:1;
+                    margin:0 0 4px 0;">
+                    <span style="color:#555;font-size:11px">
+                        {{ item_dict.Operation_Group_Name }}
+                    </span>
+                        <span style="color:darkorange;font-size:11px;">
+                        {{ item_dict.Machine }}
+                            {% if item_dict.Machine_Code %}
+                                <span style="color:#999;">
+                            ({{ item_dict.Machine_Code }})
+                            </span>
+                            {% endif %}
+                    </span>
+                    </p>
+                </div>
+            {% endfor %}
+
+        </div>
+    </div>
+
+    <div class="col-right" id="drawflowPanel">
+        <div id="drawflow" ondrop="drop(event)" ondragover="allowDrop(event)" class="parent-drawflow">
+            <div class="btn-clear" onclick="editor.clearModuleSelected()">Clear</div>
+            <div id="saveGraphBtn" class="btn-export">Export</div>
+            {% comment %}<div id="loadGraphBtn" class="btn-export">Load</div>{% endcomment %}
+            <div class="bar-zoom ">
+                <div class="fa fa-search-minus" onclick="editor.zoom_out()" aria-hidden="true" focusable="false">
+                </div>
+                <div class="fa fa-search" onclick="editor.zoom_reset()" aria-hidden="true" focusable="false">
+                </div>
+                <div class="fa fa-search-plus" onclick="editor.zoom_in()" aria-hidden="true" focusable="false">
+                </div>
+                <div id="savetojepg" class="fa fa-save" onclick="exportToJPEG()" aria-hidden="true" focusable="false">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="drawflow_data_json" type="application/json">{{ drawflow_data_json|safe }}</script>
+
+<script>
+    var id = document.getElementById("drawflow");
+    const editor = new Drawflow(id);
+    editor.reroute = true;
+
+    var opdata = {{ data|safe }};
+    var styletext = "{{ style_text }}";
+    var graphstr = {{ drawflow_data_json|safe}};
+    const dataToImport = {
+        "drawflow": {
+            "Home": {
+                "data": {
+                    "1": {
+                        "id": 1,
+                        "name": "welcome",
+                        "data": {},
+                        "class": "welcome",
+                        "html": "\n    <div>\n      <div class=\"title-box\">👏 Welcome!!</div>\n      <div class=\"box\">\n        <p>Simple flow library <b>demo</b>\n        <a href=\"https://github.com/jerosoler/Drawflow\" target=\"_blank\">Drawflow</a> by <b>Jero Soler</b></p><br>\n\n        <p>Multiple input / outputs<br>\n           Data sync nodes<br>\n           Import / export<br>\n           Modules support<br>\n           Simple use<br>\n           Type: Fixed or Edit<br>\n           Events: view console<br>\n           Pure Javascript<br>\n        </p>\n        <br>\n        <p><b><u>Shortkeys:</u></b></p>\n        <p>🎹 <b>Delete</b> for remove selected<br>\n        💠 Mouse Left Click == Move<br>\n        ❌ Mouse Right == Delete Option<br>\n        🔍 Ctrl + Wheel == Zoom<br>\n        📱 Mobile support<br>\n        ...</p>\n      </div>\n    </div>\n    ",
+                        "typenode": false,
+                        "inputs": {},
+                        "outputs": {},
+                        "pos_x": 50,
+                        "pos_y": 50
+                    },
+                }
+            }, "Other": {
+                "data": {
+                    "8": {
+                        "id": 8,
+                        "name": "personalized",
+                        "data": {},
+                        "class": "personalized",
+                        "html": "\n            <div>\n              Personalized\n            </div>\n            ",
+                        "typenode": false,
+                        "inputs": {
+                            "input_1": {
+                                "connections": [{"node": "12", "input": "output_1"}, {
+                                    "node": "12",
+                                    "input": "output_2"
+                                }, {"node": "12", "input": "output_3"}, {"node": "12", "input": "output_4"}]
+                            }
+                        },
+                        "outputs": {"output_1": {"connections": [{"node": "9", "output": "input_1"}]}},
+                        "pos_x": 764,
+                        "pos_y": 227
+                    },
+                    "9": {
+                        "id": 9,
+                        "name": "dbclick",
+                        "data": {"name": "Hello World!!"},
+                        "class": "dbclick",
+                        "html": "\n            <div>\n            <div class=\"title-box\"><i class=\"fas fa-mouse\"></i> Db Click</div>\n              <div class=\"box dbclickbox\" ondblclick=\"showpopup(event)\">\n                Db Click here\n                <div class=\"modal\" style=\"display:none\">\n                  <div class=\"modal-content\">\n                    <span class=\"close\" onclick=\"closemodal(event)\">&times;</span>\n                    Change your variable {name} !\n                    <input type=\"text\" df-name>\n                  </div>\n\n                </div>\n              </div>\n            </div>\n            ",
+                        "typenode": false,
+                        "inputs": {"input_1": {"connections": [{"node": "8", "input": "output_1"}]}},
+                        "outputs": {"output_1": {"connections": [{"node": "12", "output": "input_2"}]}},
+                        "pos_x": 209,
+                        "pos_y": 38
+                    },
+                    "12": {
+                        "id": 12,
+                        "name": "multiple",
+                        "data": {},
+                        "class": "multiple",
+                        "html": "\n            <div>\n              <div class=\"box\">\n                Multiple!\n              </div>\n            </div>\n            ",
+                        "typenode": false,
+                        "inputs": {
+                            "input_1": {"connections": []},
+                            "input_2": {"connections": [{"node": "9", "input": "output_1"}]},
+                            "input_3": {"connections": []}
+                        },
+                        "outputs": {
+                            "output_1": {"connections": [{"node": "8", "output": "input_1"}]},
+                            "output_2": {"connections": [{"node": "8", "output": "input_1"}]},
+                            "output_3": {"connections": [{"node": "8", "output": "input_1"}]},
+                            "output_4": {"connections": [{"node": "8", "output": "input_1"}]}
+                        },
+                        "pos_x": 179,
+                        "pos_y": 272
+                    }
+                }
+            }
+        }
+    }
+
+
+    editor.start();
+    editor.import(graphstr);
+    refreshAllProcessNodeHtml();
+
+    /**
+     * 将后端 import 进来的所有节点，
+     * 使用前端 renderProcessNodeHtml() 重新渲染。
+     */
+    function refreshAllProcessNodeHtml() {
+        const moduleName = editor.module || 'Home';
+
+        const moduleData =
+            editor.drawflow?.drawflow?.[moduleName]?.data;
+
+        if (!moduleData) {
+            console.warn(
+                'Drawflow module data not found:',
+                moduleName
+            );
+            return;
+        }
+
+        Object.entries(moduleData).forEach(
+            ([nodeId, node]) => {
+                const nodeData = node.data || {};
+
+                const htmlContent =
+                    renderProcessNodeHtml(nodeData);
+
+                /*
+                 * 更新 Drawflow 内部资料。
+                 * 这样以后 editor.export() 时，
+                 * html 也是当前前端生成的版本。
+                 */
+                node.html = htmlContent;
+
+                /*
+                 * 更新已经显示在页面中的节点。
+                 */
+                const contentElement = document.querySelector(
+                    `#node-${nodeId} .drawflow_content_node`
+                );
+
+                if (contentElement) {
+                    contentElement.innerHTML =
+                        htmlContent;
+                }
+            }
+        );
+    }
+
+    /* Mouse and Touch Actions */
+    /**
+     * 修改单节点
+     */
+    function refreshProcessNodeHtml(nodeId) {
+        const moduleName = editor.module || 'Home';
+
+        const node =
+            editor.drawflow
+                ?.drawflow
+                ?.[moduleName]
+                ?.data
+                ?.[nodeId];
+
+        if (!node) {
+            console.warn('Node not found:', nodeId);
+            return;
+        }
+
+        const htmlContent =
+            renderProcessNodeHtml(node.data || {});
+
+        node.html = htmlContent;
+
+        const contentElement = document.querySelector(
+            `#node-${nodeId} .drawflow_content_node`
+        );
+
+        if (contentElement) {
+            contentElement.innerHTML = htmlContent;
+        }
+    }
+
+    var elements = document.getElementsByClassName('drag-drawflow');
+    for (var i = 0; i < elements.length; i++) {
+        elements[i].addEventListener('touchend', drop, false);
+        elements[i].addEventListener('touchmove', positionMobile, false);
+        elements[i].addEventListener('touchstart', drag, false);
+    }
+
+    var mobile_item_selec = '';
+    var mobile_last_move = null;
+
+    function positionMobile(ev) {
+        mobile_last_move = ev;
+    }
+
+    function allowDrop(ev) {
+        ev.preventDefault();
+    }
+
+    function drag(ev) {
+        if (ev.type === "touchstart") {
+            mobile_item_selec = ev.target.closest(".drag-drawflow").getAttribute('data-node');
+        } else {
+            ev.dataTransfer.setData("node", ev.target.getAttribute('data-node'));
+        }
+    }
+
+    function drop(ev) {
+        if (ev.type === "touchend") {
+            var parentdrawflow = document.elementFromPoint(mobile_last_move.touches[0].clientX, mobile_last_move.touches[0].clientY).closest("#drawflow");
+            if (parentdrawflow != null) {
+                addNodeToDrawFlow(mobile_item_selec, mobile_last_move.touches[0].clientX, mobile_last_move.touches[0].clientY);
+            }
+            mobile_item_selec = '';
+        } else {
+            ev.preventDefault();
+            var data = ev.dataTransfer.getData("node");
+            addNodeToDrawFlow(data, ev.clientX, ev.clientY);
+        }
+
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    /**
+     * 根据统一的 node data 生成节点 HTML。
+     *
+     * 所有节点，无论来自：
+     * 1. 左侧拖入
+     * 2. LOAD EXCEL
+     * 3. LOAD LAYOUT
+     * 4. 后端 relationships
+     *
+     * 都必须调用这个函数生成 HTML。
+     */
+    function renderProcessNodeHtml(nodeData) {
+        const processId =
+            nodeData.process ??
+            nodeData.Process ??
+            '';
+
+        const machineGroupName =
+            nodeData.machine_group_name ??
+            nodeData.Machine_Group_Name ??
+            nodeData.Name ??
+            '';
+
+        const operationGroupName =
+            nodeData.operation_group_name ??
+            nodeData.Operation_Group_Name ??
+            '';
+
+        const machine =
+            nodeData.machine ??
+            nodeData.Machine ??
+            '';
+        const machineCode =
+            nodeData.machine_code ??
+            nodeData.Machine_code ??
+            '';
+
+        const ie =
+            nodeData.ie ??
+            nodeData.IE ??
+            '';
+
+        return `
+        <div class="node-content"
+             title="${escapeHtml(
+            operationGroupName || machineGroupName
+        )}">
+
+            <div class="title-box node-title-row">
+                <span class="process-id">
+                    ${escapeHtml(processId)}
+                </span>
+
+                <span class="ie">
+                    ${escapeHtml(ie)}s
+                </span>
+            </div>
+
+            <div class="node-name-row">
+                <span class="group-name">
+                    ${
+            operationGroupName
+                ? escapeHtml(operationGroupName)
+                : '&nbsp;'
+        }
+                </span>
+                <span class="machine-code">
+                    ${escapeHtml(machineCode)}
+                </span>
+            </div>
+
+            <div class="node-machine-row">
+                <span class="machine">
+                    ${escapeHtml(machineGroupName)}
+                </span>
+            </div>
+
+        </div>
+    `;
+    }
+
+    function addNodeToDrawFlow(name, pos_x, pos_y) {
+        if (editor.editor_mode === 'fixed') {
+            return false;
+        }
+        pos_x = pos_x * (editor.precanvas.clientWidth / (editor.precanvas.clientWidth * editor.zoom)) - (editor.precanvas.getBoundingClientRect().x * (editor.precanvas.clientWidth / (editor.precanvas.clientWidth * editor.zoom)));
+        pos_y = pos_y * (editor.precanvas.clientHeight / (editor.precanvas.clientHeight * editor.zoom)) - (editor.precanvas.getBoundingClientRect().y * (editor.precanvas.clientHeight / (editor.precanvas.clientHeight * editor.zoom)));
+
+        const processData = opdata[name] || {};
+
+        console.log('Process Data:', processData);
+
+        /*
+         * Process 编号
+         * 正常情况下，后端字典的 key 就是 Process 编号，
+         * 所以最后使用 name 作为保底值。
+         */
+        const processId =
+            processData.Process ??
+            processData.Process_ID ??
+            processData.process_id ??
+            name;
+
+        /*
+         * Machine Group Name
+         *
+         * 优先使用新后端字段 Machine_Group_Name。
+         * 如果旧数据没有该字段，则暂时退回 Name，
+         * 保证旧的 Excel / Layout 数据仍然可以显示。
+         */
+        const machineGroupName =
+            processData.Machine_Group_Name ??
+            processData.machine_group_name ??
+            processData.Name ??
+            '';
+
+        /*
+         * 原 OperationGroup.group_name。
+         * 暂时保存在节点 data 中，当前画面不显示，
+         * 后续需要 Tooltip、编辑或导出时可以直接使用。
+         */
+        const operationGroupName =
+            processData.Operation_Group_Name ??
+            processData.operation_group_name ??
+            '';
+
+        /*
+         * 机器显示名称，例如：
+         * 1 KIM、Vắt sổ 3 chi
+         */
+        const machine =
+            processData.Machine ??
+            processData.machine ??
+            'N/A';
+
+        /*
+         * 机器代码，例如：
+         * 1K、VS3
+         */
+        const machineCode =
+            processData.Machine_Code ??
+            processData.machine_code ??
+            '';
+
+        const ie =
+            processData.IE ??
+            processData.ie ??
+            'N/A';
+
+        const ws =
+            processData.WS ??
+            processData.ws ??
+            '';
+
+        const sourceWs =
+            processData.SOURCE_WS ??
+            processData.source_ws ??
+            '';
+
+        const nodeData = {
+            process: processId,
+
+            ws: ws,
+            source_ws: sourceWs,
+
+            machine_group_name: machineGroupName,
+            operation_group_name: operationGroupName,
+
+            machine: machine,
+            machine_code: machineCode,
+
+            ie: ie
+        };
+        const htmlContent = renderProcessNodeHtml(nodeData);
+        {#        var optitle = `#}
+        {#    <div class="node-content"#}
+        {#         title="${operationGroupName || machineGroupName || ''}">#}
+        {##}
+        {#        <div class="title-box node-title-row">#}
+        {#            <span class="process-id">${processId}</span>#}
+        {#            <span class="ie">${ie}s</span>#}
+        {#        </div>#}
+        {##}
+        {#        <div class="node-name-row">#}
+        {#            <span class="group-name">#}
+        {#                ${machineGroupName || '&nbsp;'}#}
+        {#            </span>#}
+        {#        </div>#}
+        {##}
+        {#        <div class="node-machine-row">#}
+        {#            <span class="machine">${machine}</span>#}
+        {#        </div>#}
+        {##}
+        {#    </div>#}
+        {#`;#}
+
+        editor.addNode(
+            name,
+            1,
+            1,
+            pos_x,
+            pos_y,
+            'process-node',
+            nodeData,
+            htmlContent
+        );
+    }
+
+    var transform = '';
+
+    // CSRF token helper
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    document.getElementById('saveGraphBtn').addEventListener('click', function () {
+        //需要返回并更新Relationships
+        const graphData = JSON.stringify(editor.export());
+        const Relationships = generateProcessRelationships()
+
+        {% comment %}        localStorage.setItem('dataFromflow', JSON.stringify({
+                    relationships: Relationships,
+                    graphjson: graphData
+                }));{% endcomment %}
+
+        localStorage.setItem('relationships', JSON.stringify(Relationships));
+        localStorage.setItem('graphjson', graphData);
+        setTimeout(function () {
+            window.location.href = '{% url "pkiapp:nodeview" %}'; // 跳转回 Page A
+        }, 1000); // 1秒后跳转
+
+        {#console.log('Saving opdata data:', opdata);#}
+        {#console.log('Saving graphData data:', graphData);#}
+        {#console.log('Saving Relationships:', Relationships);#}
+// 封装到一个新的对象中
+        {% comment %}        const dataToSend = {
+                    process_data: opdata,
+                    style: styletext,
+                    relationships: Relationships, // Key for your relationships data
+                    graphData: graphData       // Key for your graph data
+                };
+
+                $.ajax({
+                    url: "{% url 'pkiapp:nodesave'%}",
+                    type: 'POST',
+                    contentType: 'application/json',  // 发送 JSON 数据
+                    headers: {
+                        "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                    },
+                    data: JSON.stringify(dataToSend),
+                    {#processData: false,  // 防止 jQuery 自动处理数据#}
+                    success: function (response) {
+                        //console.log('数据发送成功:', response);
+                        // 创建 Blob 对象并触发下载
+                        // 这里存储了后台返回的 processedResult 和 originalInput
+                        localStorage.setItem('dataFromflow', JSON.stringify({
+                            relationships: response.relationships,
+                            graphjson: response.graph
+                        }));
+                        // 延迟一点时间，让用户看到成功消息，然后跳转
+                        setTimeout(function () {
+                            window.location.href = '{% url "pkiapp:nodeview" %}'; // 跳转回 Page A
+                        }, 1000); // 1秒后跳转
+
+                    },
+                    error: function (xhr, status, error) {
+                        saveGraphBtn.disabled = false;
+                        let errorMessage = '网络错误或服务器异常';
+                        try {
+                            const errorResponse = JSON.parse(xhr.responseText);
+                            errorMessage = errorResponse.message || errorMessage;
+                        } catch (e) {
+                            // Non-JSON error response
+                        }
+                                        messageDiv.className = 'alert alert-danger';
+                                        messageDiv.textContent = '请求失败: ' + errorMessage;
+                        console.error('AJAX Error:', xhr.responseText);
+                    }
+                });{% endcomment %}
+    })
+
+    // 导出为 JPEG
+    function exportToJPEG() {
+        const drawflowElement = document.getElementById('drawflow');
+        html2canvas(drawflowElement, {
+            backgroundColor: '#ffffff', // 确保背景为白色
+            scale: 2 // 提高分辨率
+        }).then(canvas => {
+            const imgData = canvas.toDataURL('image/jpeg', 0.9);
+            const link = document.createElement('a');
+            link.href = imgData;
+            link.download = 'workflow.jpeg';
+            link.click();
+        }).catch(err => {
+            console.error('Error exporting to JPEG:', err);
+            alert('Failed to export to JPEG');
+        });
+    }
+
+    // Generate process and pre-process relationships
+    function generateProcessRelationships() {
+        const drawflowData = editor.export();
+        const relationships = {};
+
+        Object.values(drawflowData.drawflow.Home.data).forEach(node => {
+            const process = node.data.process || node.name;
+            relationships[process] = [];
+        });
+
+        Object.values(drawflowData.drawflow.Home.data).forEach(node => {
+            const process = node.data.process || node.name;
+            if (node.inputs.input_1 && node.inputs.input_1.connections) {
+                node.inputs.input_1.connections.forEach(connection => {
+                    const sourceNode = drawflowData.drawflow.Home.data[connection.node];
+                    const sourceProcess = sourceNode.data.process || sourceNode.name;
+                    relationships[process].push(sourceProcess);
+                });
+            }
+        });
+
+        Object.keys(relationships).forEach(process => {
+            relationships[process].sort();
+        });
+
+        //console.log('Process Relationships:', relationships);
+        //alert('Process Relationships:\n' + JSON.stringify(relationships, null, 2));
+        return relationships;
+    }
+
+    /**
+     * 左侧 PROCESS LIST 面板收起／展开。
+     */
+    function initProcessPanelToggle() {
+        const processPanel =
+            document.getElementById('processPanel');
+
+        const toggleButton =
+            document.getElementById('toggleProcessPanel');
+
+        if (!processPanel || !toggleButton) {
+            return;
+        }
+
+        const toggleIcon =
+            toggleButton.querySelector('i');
+
+        function applyPanelState(isCollapsed) {
+            processPanel.classList.toggle(
+                'collapsed',
+                isCollapsed
+            );
+
+            if (toggleIcon) {
+                toggleIcon.className = isCollapsed
+                    ? 'fas fa-chevron-right'
+                    : 'fas fa-chevron-left';
+            }
+
+            toggleButton.title = isCollapsed
+                ? '展开工序面板'
+                : '收起工序面板';
+
+            toggleButton.setAttribute(
+                'aria-label',
+                toggleButton.title
+            );
+
+            toggleButton.setAttribute(
+                'aria-expanded',
+                String(!isCollapsed)
+            );
+        }
+
+        const savedState =
+            localStorage.getItem(
+                'nodeEditorProcessPanelCollapsed'
+            );
+
+        applyPanelState(savedState === 'true');
+
+        toggleButton.addEventListener('click', function () {
+            const nextCollapsedState =
+                !processPanel.classList.contains(
+                    'collapsed'
+                );
+
+            applyPanelState(nextCollapsedState);
+
+            localStorage.setItem(
+                'nodeEditorProcessPanelCollapsed',
+                String(nextCollapsedState)
+            );
+
+            window.setTimeout(function () {
+                refreshDrawflowAfterPanelResize();
+            }, 280);
+        });
+    }
+
+
+    /**
+     * 左侧宽度变化后刷新 Drawflow。
+     *
+     * Drawflow 不同版本未必有 zoom_refresh()，
+     * 因此先判断函数是否存在。
+     */
+    function refreshDrawflowAfterPanelResize() {
+        if (!editor) {
+            return;
+        }
+
+        if (typeof editor.zoom_refresh === 'function') {
+            editor.zoom_refresh();
+        }
+
+        /*
+         * 触发浏览器 resize，让依赖尺寸的布局同步更新。
+         */
+        window.dispatchEvent(new Event('resize'));
+
+        /*
+         * 重新计算 SVG 连线。
+         */
+        const drawflowData =
+            editor.drawflow?.drawflow?.[editor.module || 'Home']?.data;
+
+        if (!drawflowData) {
+            return;
+        }
+
+        Object.keys(drawflowData).forEach(function (nodeId) {
+            if (typeof editor.updateConnectionNodes === 'function') {
+                editor.updateConnectionNodes(
+                    `node-${nodeId}`
+                );
+            }
+        });
+    }
+
+
+    /*
+     * 当前脚本位于 body 底部，DOM 通常已加载完成。
+     * 仍使用 DOMContentLoaded 判断，避免以后移动脚本位置时失效。
+     */
+    if (document.readyState === 'loading') {
+        document.addEventListener(
+            'DOMContentLoaded',
+            initProcessPanelToggle
+        );
+    } else {
+        initProcessPanelToggle();
+    }
+
+    window.setTimeout(function () {
+        window.dispatchEvent(new Event('resize'));
+
+        const moduleName = editor.module || 'Home';
+        const nodes =
+            editor.drawflow?.drawflow?.[moduleName]?.data || {};
+
+        Object.keys(nodes).forEach(function (nodeId) {
+            editor.updateConnectionNodes(`node-${nodeId}`);
+        });
+    }, 280);
+
+</script>
+
+
+</body></html>

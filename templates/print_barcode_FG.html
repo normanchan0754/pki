@@ -1,0 +1,1046 @@
+{% extends "basePRD.html" %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <style>
+        /* Custom CSS (如果需要，可微調尺寸) */
+        .custom-card-body {
+            align-items: stretch;
+        }
+
+        .image-container {
+            height: 100%;
+            /* 保持固定寬度以防止其佔用過多空間，可根據圖片總寬度調整 */
+            width: 120px; /* 寬度略微增加以容納兩張圖片和間距 */
+        }
+
+        .icon-image {
+            /* 保持 ICON 的尺寸 */
+            width: 240px;
+            height: 120px;
+        }
+    </style>
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <a class="nav-link active" id="home-tab" data-bs-toggle="tab" href="#home" role="tab" aria-controls="home"
+               aria-selected="true">SCAN</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="import-tab" data-bs-toggle="tab" href="#profile" role="tab" aria-controls="profile"
+               aria-selected="false">IMPORT</a>
+        </li>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link" id="desc-tab" data-bs-toggle="tab" href="#desc" role="tab" aria-controls="profile"
+               aria-selected="false">DESC</a>
+        </li>
+    </ul>
+    <div class="tab-content" id="myTabContent">
+        <div class="tab-pane fade p-3" id="desc" role="tabpanel" aria-labelledby="desc-tab">
+            <div class="card bg-light mb-4 shadow-sm">
+                <div class="card-body custom-card-body d-flex p-4">
+                    <div class="content-wrapper flex-grow-1 me-4">
+                        <h5 class="card-title text-primary mb-3">操作指南 (v1.0)</h5>
+                        <div class="mb-2">
+                            <p class="mb-0 text-success">
+                                <img src="/static/img/wechat.png"
+                                     alt="更新提示 ICON" height="30" width="30">
+                                WECHAT 按住 **【SAVE】** 按鍵可以發送掃描結果文件朋友。 MINI APP: PKI SCAN TOOL
+                            </p>
+                        </div>
+
+                        <div class="mb-0">
+                            <p class="mb-0 text-primary">
+                                <img src="/static/img/zalo.png"
+                                     alt="更新提示 ICON" height="30" width="30">
+                                ZALO 按住 **【SHARE】** 按鍵可以發送掃描結果文件到服務器和朋友。MINI APP:Norman PKI mini Scanner
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="image-container d-flex flex-row justify-content-center align-items-center h-100">
+                        <img src="/static/img/miniscanner.jpg"
+                             alt="更新提示 ICON" height="180" width="180"
+                             class="icon-image">
+                    </div>
+
+                </div>
+            </div>
+            <button id="generateQRPdf" class="btn btn-primary btn-lg w-100 mb-4"
+                    data-bs-toggle="modal" data-bs-target="#qrPdfModal">
+                <i class="fa fa-qrcode me-2"></i>
+                生成 QRCode
+            </button>
+
+            <div class="text-center p-3 border rounded">
+                <div id="output">
+                    <img src="" class="img-fluid rounded shadow-sm" alt="生成中的 QR Code">
+                </div>
+                <p class="text-muted mt-2 mb-0">QRCode 將在此處顯示</p>
+            </div>
+        </div>
+        <div class="tab-pane fade show active p-3" id="home" role="tabpanel" aria-labelledby="home-tab">
+
+            <div class="card bg-white shadow-sm mb-4 p-3">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h4 class="mb-0 text-primary">
+                        <i class="fa fa-qrcode me-2"></i> SCAN PAGE
+                    </h4>
+
+                    <form method="post" class="d-flex align-items-center">
+                        {% csrf_token %}
+
+                        <div class="d-flex align-items-center me-3">
+
+                            {% for field in form.visible_fields %}
+                                <div class="d-flex align-items-center me-3">
+
+                                    <label for="{{ field.id_for_label }}" class="me-2 fw-bold text-secondary">
+                                        {{ field.label }}
+                                    </label>
+
+                                    {{ field }}
+
+                                    {% if field.errors %}
+                                        <small class="text-danger ms-2">{{ field.errors }}</small>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+
+                        </div>
+
+                        <input type="submit" value="OK" class="btn btn-primary ms-2">
+                    </form>
+                </div>
+            </div>
+
+            <div class="accordion-body mx-auto col-lg-12">
+
+                <div id="toolbar" class="d-flex justify-content-start mb-3">
+                    <button id="sendbackend" class="btn btn-success me-2" disabled>
+                        <i class="fa fa-print me-1"></i> Print
+                    </button>
+                    <button id="importfile" class="btn btn-warning">
+                        <i class="fa fa-file-import me-1"></i> IMPORT
+                    </button>
+                </div>
+
+
+                <div class="card border shadow-sm">
+                    <div class="card-body p-2">
+                        <table
+                                id="table"
+                                data-url='{% url 'pkiapp:json_scanqrcodeKC' barcodeDept lt printed %}'
+                                data-toolbar="#toolbar"   {% comment %}记得要加#号{% endcomment %}
+                                data-detail-view="true"
+                                data-detail-formatter="detailFormatter"
+                                data-show-refresh="true"
+                                data-show-toggle="true"
+                                data-show-fullscreen="true"
+                                data-show-columns="true"
+                                data-show-columns-toggle-all="true"
+                                data-show-export="true"
+                                data-click-to-select="true"
+                                data-show-pagination-switch="true"
+                                data-pagination="true"
+                                data-side-pagination="client"
+                                data-id-field="id"
+                                data-page-list="[10, 25, 50, 100, all]"
+                                data-search="true"
+                                data-filter-control="true"
+                                class="table table-sm table-striped">
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-end mt-4 p-3 bg-light rounded shadow-sm">
+                <img src='/media/qrcode.jpg' style="height:50px; width: 50px" class="rounded me-3 border">
+
+                <a href="{% url 'pkiapp:getdeptoptions' process %}" download="data.json"
+                   class="btn btn-outline-secondary">
+                    <i class="fa fa-download me-1"></i> 下載 SETTING FILE
+                </a>
+            </div>
+        </div>
+        <div class="tab-pane fade p-3" id="profile" role="tabpanel" aria-labelledby="import-tab">
+            <div class="card bg-primary text-white shadow-sm mb-4">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="mb-1">
+                            <i class="fa fa-cloud-download-alt me-2"></i> 遠程匯入 (REMOTE IMPORT)
+                        </h4>
+                        <small>Process: {{ process }}</small>
+                    </div>
+
+                    <button id="remoteimport" class="btn btn-light text-primary fw-bold ms-3">
+                        <i class="fa fa-download me-1"></i> 遠程下載資料
+                    </button>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-lg-12">
+                    <h5 class="text-secondary mb-3">狀態與下載歷史</h5>
+
+                    <div id="remoteImportStatus" class="alert alert-info mt-2 shadow-sm" role="alert">
+                        <i class="fa fa-info-circle me-2"></i> 點擊上方按鈕開始遠程下載操作。
+                    </div>
+
+                    {# 假設您之後會啟用 importLog 區塊，我們為它添加樣式 #}
+                    {# <div id="importLog" class="bg-light p-3 border rounded" style="max-height: 300px; overflow-y: auto; font-family: monospace; font-size:0.95em;">#}
+                    {#     Log 輸出將在此處顯示... #}
+                    {# </div>#}
+                </div>
+            </div>
+
+            <div class="modal fade" id="remoteImportModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header bg-light">
+                            <h5 class="modal-title text-dark fw-bold">
+                                <i class="fa fa-file-csv me-2"></i> 遠程 CSV 匯入
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                    aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row mb-3 align-items-center">
+                                <label for="remoteDate" class="col-sm-2 col-form-label fw-bold">日期查詢</label>
+                                <div class="col-sm-8">
+                                    <input type="date" class="form-control" id="remoteDate">
+                                </div>
+                                <div class="col-sm-2 text-end">
+                                    <button id="remoteQuery" class="btn btn-outline-primary w-100">
+                                        <i class="fa fa-search"></i> 查詢
+                                    </button>
+                                </div>
+                            </div>
+
+                            <h6 class="mt-4 mb-2 text-muted">待匯入檔案清單</h6>
+                            <table id="remoteFileTable"
+                                   data-toggle="table"
+                                   data-search="true"
+                                   data-show-columns="true"
+                                   data-pagination="true"
+                                   data-page-list="[10, 25, 50, all]"
+                                   class="table table-sm table-striped">
+                                <thead>
+                                <tr>
+                                    <th data-field="state" data-checkbox="true"></th>
+                                    <th data-field="filename" data-sortable="true">檔案名稱</th>
+                                </tr>
+                                </thead>
+                            </table>
+                        </div>
+                        <div class="modal-footer justify-content-between">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fa fa-times me-1"></i> 取消
+                            </button>
+                            <button id="remoteConfirm" type="button" class="btn btn-success">
+                                <i class="fa fa-check me-1"></i> 確認匯入
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- ==== QRCode PDF Modal ==== -->
+        <div class="modal fade" id="qrPdfModal" tabindex="-1" aria-labelledby="qrPdfModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="qrPdfModalLabel">
+                            <i class="fa fa-qrcode"></i> 產生 QRCode PDF
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>請選擇要生成QRCODE的部門（可多選）：</p>
+                        <div class="form-check">
+                            <input class="form-check-input qr-option" type="checkbox" value="all" id="qrAll" checked>
+                            <label class="form-check-label" for="qrAll">
+                                <strong>全部資料</strong>（預設全選）
+                            </label>
+                        </div>
+                        <hr>
+                        {% for dept in depts %}
+                            <div class="form-check">
+                                <input class="form-check-input qr-option" type="checkbox" value={{ dept.barcodeDept }}
+                                        id="qrSelected"
+                                       checked>
+                                <label class="form-check-label" for="deptslist">
+                                    {{ dept.barcodeDept }}
+                                </label>
+                            </div>
+                        {% endfor %}
+
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" id="confirmQrPdf">
+                            <i class="fa fa-download"></i> 產生並下載 PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 将脚本移到 body 末尾 -->
+    <script>
+        const $table = $('#table')
+        const $sendbackend = $('#sendbackend')    //print button
+        const $importfile = $('#importfile')    //print button
+        const $remoteStatus = $('#remoteImportStatus');  // 訊息顯示區
+        const $showprinted = $('#id_showprinted_boolean')  // form中的showprinted_boolean
+        const $form = $showprinted.closest('form'); // 找到包含 checkbox 的 form 元素
+        let isChecked = $showprinted.prop('checked'); // 初始化 isChecked 的值
+        var barcodeDept = '{{ barcodeDept|safe }}';  //如果没有括号，是变量
+        var process = '{{ process|safe }}';  //如果没有括号，是变量
+        console.log('barcodeDept is', barcodeDept)
+
+        $showprinted.on('change', function () {
+            isChecked = $showprinted.prop('checked'); // 当 checkbox 状态改变时更新 isChecked 的值
+            console.log("复选框状态改变，isChecked 现在是:", isChecked);
+            $form.submit(); // 强制提交表单
+        })
+        let selections = []
+
+        function getIdSelections() {
+            return $.map($table.bootstrapTable('getSelections'), function (row) {
+                return row['id']
+            })
+        }
+
+        window.responseHandler = res => {
+            $.each(res.rows, function (i, row) {
+                row.state = $.inArray([row['id']], selections) !== -1
+                {# row.id #}
+            })
+            return res
+        }
+
+        {#显示明细#}
+        window.detailFormatter = (index, row) => {
+            const html = []
+            $.each(row, function (key, value) {
+                html.push(`<p><b>${key}:</b> ${value}</p>`)
+            })
+            return html.join('')
+        }
+        {#给同两个钮，喜欢和删除#}
+
+        function operateFormatter() {
+            return [
+                '<a class="like" href="javascript:void(0)" title="Like">',
+                '<i class="fa fa-heart"></i>',
+                '</a>  ',
+                '<a class="remove" href="javascript:void(0)" title="Remove">',
+                '<i class="fa fa-trash"></i>',
+                '</a>'
+            ].join('')
+        }
+
+        window.operateEvents = {
+            'click .like'(e, value, row) {
+                alert(`You click like action, row: ${JSON.stringify(row)}`)
+            },
+            'click .remove'(e, value, row) {
+                $table.bootstrapTable('remove', {
+                    field: 'id',
+                    values: [row['id']]  {# [row.id] #}
+                })
+            }
+        }
+
+        function totalTextFormatter() {
+            return 'Total'
+        }
+
+        function totalNameFormatter(data) {
+            return data.length
+        }
+
+        function totalPriceFormatter(data) {
+            const field = this.field
+
+            return `$${data.map(function (row) {
+                return +row[field].substring(1)
+            }).reduce(function (sum, i) {
+                return sum + i
+            }, 0)}`
+        }
+
+        function initTable() {
+            $table.bootstrapTable('destroy').bootstrapTable({
+                height: 550,
+                locale: $('#locale').val(),
+                columns: [
+                    [
+                        {
+                            field: 'state',
+                            checkbox: true,
+                            align: 'center',
+                            valign: 'top'
+                        },
+                        {# 不能带有# #}
+
+                        {
+                            title: 'FILE NO',
+                            field: 'orderno_text',
+                            align: 'center',
+                            valign: 'top',
+                            sortable: true,
+                            //footerFormatter: totalTextFormatter
+                        },
+                        {
+                            title: 'PC NO',
+                            field: 'jobno_text',
+                            align: 'center',
+                            valign: 'top',
+                            sortable: true,
+                            //footerFormatter: totalTextFormatter
+                        },
+                        {
+                            field: 'process',
+                            title: 'PROC',
+                            sortable: true,
+                            //footerFormatter: totalNameFormatter,
+                            valign: 'top',
+                            align: 'center'
+                        },
+                        {
+                            field: 'barcodeDept',
+                            title: 'dept',
+                            sortable: true,
+                            //footerFormatter: totalNameFormatter,
+                            align: 'center',
+                            valign: 'top',
+                        },
+                        {
+                            field: 'group_text',
+                            title: 'GROUP',
+                            sortable: true,
+                            filterControl: "select",
+                            align: 'center',
+                            valign: 'top',
+                            //footerFormatter: totalPriceFormatter
+                        },
+                        {
+                            field: 'style_text',
+                            title: 'STYLE',
+                            sortable: true,
+                            filterControl: "select",
+                            //footerFormatter: totalNameFormatter,
+                            align: 'center',
+                            valign: 'top',
+                        },
+                        {
+                            field: 'mpo_text',
+                            title: 'MPO',
+                            sortable: true,
+                            align: 'center',
+                            valign: 'top',
+                            //footerFormatter: totalPriceFormatter
+                        },
+
+                        {
+                            field: 'col_text',
+                            title: 'COL',
+                            align: 'center',
+                            valign: 'top',
+                            clickToSelect: false,
+                            events: window.operateEvents,
+                            //formatter: operateFormatter
+                        },
+                        {
+                            title: 'ID',
+                            field: 'id',
+                            align: 'center',
+                            valign: 'top',
+                            sortable: true,
+                            //footerFormatter: totalTextFormatter
+                        },
+                        {
+                            title: 'USER',
+                            field: 'user_text',
+                            align: 'center',
+                            valign: 'top',
+                            sortable: true,
+                            //footerFormatter: totalTextFormatter
+                        },
+                        {
+                            title: 'created_at',
+                            field: 'created_at',
+                            align: 'center',
+                            valign: 'top',
+                            sortable: true,
+                            formatter: dateFormatter,
+                        },
+                        {% comment %}                        {
+                                                    field: 'operate',
+                                                    title: 'Item Operate',
+                                                    align: 'center',
+                                                    clickToSelect: false,
+                                                    events: window.operateEvents,
+                                                    formatter: operateFormatter
+                                                }{% endcomment %}
+                    ]
+                ]
+            })
+            $table.on('check.bs.table uncheck.bs.table ' +
+                'check-all.bs.table uncheck-all.bs.table',
+                function () {
+                    $sendbackend.prop('disabled', isChecked || !$table.bootstrapTable('getSelections').length)
+                    // save your data, here just save the current page
+                    selections = getIdSelections()
+                    console.log(selections)
+
+                    // push or splice the selections if you want to save all data selections
+                })
+            {% comment %}            $table.on('all.bs.table', function (e, name, args) {
+                            console.log(name, args)
+                        }){% endcomment %}
+            //  修改了 $sendbackend 的 click 事件处理函数
+            $importfile.click(function () {
+                // Disable the button immediately to prevent multiple clicks
+                $importfile.prop('disabled', true);
+
+                // Create hidden file input element
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.csv'; // Restrict to CSV files
+                input.style.display = 'none';
+
+                // Trigger when a file is selected
+                input.onchange = function (event) {
+                    const file = event.target.files[0];
+                    if (!file) {
+                        alert('請選擇一個 CSV 文件！');
+                        $importfile.prop('disabled', false); // Re-enable button if no file is selected
+                        return;
+                    }
+
+                    // Create FormData object, append file and barcodeDept
+                    const formData = new FormData();
+                    formData.append('csv_file', file);
+                    formData.append('barcodeDept', barcodeDept); // From template variable
+
+
+                    // Send AJAX request to backend
+                    $.ajax({
+                        url: "{% url 'pkiapp:qrcodeprintimport' %}",
+                        type: 'POST',
+                        data: formData,
+                        processData: false, // Prevent jQuery from processing FormData
+                        contentType: false, // Let browser set correct content-type
+                        headers: {
+                            "X-CSRFToken": "{{ csrf_token }}" // Add CSRF token
+                        },
+                        success: function (response) {
+                            if (response.success) {
+                                alert('CSV 文件處理成功：' + response.message);
+                                // Refresh Bootstrap Table
+                                $table.bootstrapTable('refresh');
+                            } else {
+                                alert('處理失敗：' + response.error);
+                            }
+                        },
+                        error: function (xhr, status, error) {
+                            console.error('上傳失敗:', error);
+                            alert('上傳失敗，請檢查控制台錯誤訊息。');
+                        },
+                        complete: function () {
+                            // Re-enable the button after the request completes (success or error)
+                            $importfile.prop('disabled', false);
+                            // Automatically submit the form
+                            $form.submit();
+                        }
+                    });
+                };
+
+                // Trigger file selection dialog
+                document.body.appendChild(input);
+                input.click();
+                document.body.removeChild(input);
+            });
+
+            $sendbackend.click(function () {
+                const selectedData = $table.bootstrapTable('getSelections'); // 获取选中的完整数据
+                if (selectedData && selectedData.length > 0) {
+                    const idsToDelete = $.map(selectedData, function (row) {
+                        return row['id']; // 提取选中行的 #id
+                    });
+                    console.log('idsToDelete', idsToDelete)
+                    $.ajax({
+                        url: "{% url 'pkiapp:qrcodeKCprintxls' barcodeDept %}",
+                        type: 'POST',
+                        contentType: 'application/json',  // 发送 JSON 数据
+                        headers: {
+                            "X-CSRFToken": "{{ csrf_token }}"  // 添加 CSRF 令牌（Django 必需）
+                        },
+                        data: JSON.stringify(idsToDelete),
+                        processData: false,  // 防止 jQuery 自动处理数据
+                        xhrFields: {
+                            responseType: 'blob'  // 强制要求响应为 Blob（现代浏览器支持）
+                        },
+                        success: function (response) {
+                            console.log('数据发送成功:', response);
+                            // 创建 Blob 对象并触发下载
+                            const blob = new Blob([response], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                            const downloadUrl = window.URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = downloadUrl;
+                            a.download = 'pki_scan.xlsx';  // 指定下载文件名
+                            document.body.appendChild(a);
+                            a.click();
+                            window.URL.revokeObjectURL(downloadUrl);
+                            document.body.removeChild(a);
+
+                            // 更新表格状态
+                            $table.bootstrapTable('remove', {
+                                field: 'id',
+                                values: idsToDelete
+                            });
+                            $sendbackend.prop('disabled', true);
+                        },
+                        error: function (xhr, status, error) {
+                            console.error('数据发送失败:', error);
+                            alert('数据发送失败，请检查控制台错误信息。');
+                        }
+                    });
+                } else {
+                    alert('请先在表格中选择需要发送的数据。');
+                }
+            });
+        }
+
+
+        function dateFormatter(value, row, index) {
+            if (value) {
+                const date = new Date(value);
+                return date.toLocaleDateString('zh-CN'); // 这里强制使用中文日期格式
+            }
+            return '-';
+        }
+
+        $(function () {
+            initTable()
+            $('#locale').change(initTable)
+            $('#table').on('load-success.bs.table', function (data) {
+                setTimeout(function () {
+                    var $pageList = $('.page-list .dropdown-menu a');
+                    $pageList.each(function () {
+                        if ($(this).text().toLowerCase() === 'all') {
+                            $(this).click();
+                            return false;
+                        }
+                    });
+                }, 0);
+            });
+        })
+
+        /* -------------------------------------------------
+           REMOTE IMPORT – 改用外部 API (requests.get)
+           ------------------------------------------------- */
+        // 把原本在 $remoteConfirm 裡的 ajax 整個搬出來變成函數
+        function startRemoteImport() {
+            if (remoteSelections.length === 0) return;
+            // fa-spinnerfa-spin  alert alert-info
+            $remoteStatus.html(`
+                <div class="text-success fw-bold mt-2">
+                    <i class="fa fa-spin"></i> 正在準備匯入 ${remoteSelections.length} 個檔案...
+                </div>
+                <div id="importLog" style="max-height: 300px; overflow-y: auto; background:#f8f9fa; padding:10px; border-radius:6px; font-family: monospace; font-size:0.95em;">
+                </div>
+            `);
+            const $log = $('#importLog');  // 日志专用区域
+            $remoteBtn.prop('disabled', true);
+
+            const formData = new FormData();
+            remoteSelections.forEach(f => formData.append('remote_file', f));
+            formData.append('barcodeDept', barcodeDept);
+            console.log('開始取文件')
+            // 使用 fetch + 流式读取（现代浏览器支持）
+            fetch("{% url 'pkiapp:qrcodeKCremoteimport_stream' %}", {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}",
+                },
+                credentials: 'include'
+            })
+                .then(response => {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder('utf-8');
+                    let buffer = '';
+
+                    function read() {
+                        reader.read().then(({done, value}) => {
+                            if (done) {
+                                // 全部完成
+                                $log.append(`
+                                <div class="text-success fw-bold mt-2">
+                                    全部匯入完成！
+                                    {#共處理 ${remoteSelections.length} 個檔案#}
+                                </div>
+                                `);
+                                $table.bootstrapTable('refresh');
+                                $remoteBtn.prop('disabled', false);
+                                //setTimeout(() => $remoteStatus.fadeOut(), 1000);
+                                $log[0].scrollTop = $log[0].scrollHeight; // 自动滚到底
+                                return;
+                            }
+
+                            buffer += decoder.decode(value, {stream: true});
+                            const lines = buffer.split('\n');
+                            buffer = lines.pop(); // 最后可能不完整的一行留着
+
+// ... (在 startRemoteImport 内部的 read 函数中)
+                            // ...
+                            for (let line of lines) {
+                                if (line.trim() === '') continue;
+                                try {
+                                    const data = JSON.parse(line);
+
+                                    // 1. 检查是否为进度消息 (progress: true)
+                                    if (data.progress) {
+                                        const percent = Math.round((data.current / data.total) * 100);
+                                        const statusText = data.status || '处理中...';
+                                        const statusColor = statusText.includes('成功') ? 'bg-success' : 'bg-danger';
+
+                                        // 确保后端返回了 filename/current/total
+                                        $log.append(`
+                                            <div class="py-1 border-bottom">
+                                                {#[${data.current}/${data.total}] File：${data.filename}#}
+                                                <strong class="${statusColor === 'bg-danger' ? 'text-danger' : 'text-success'}">${statusText}</strong>
+                                                {#<div class="progress mt-1" style="height:4px;">#}
+                                                {#    <div class="progress-bar ${statusColor}"#}
+                                                {#         style="width:${percent}%"></div>#}
+                                                {#</div>#}
+                                            </div>
+                                        `);
+                                    }
+
+                                    // 2. 检查是否为最终成功消息 (success: true)
+                                    else if (data.success) {
+                                        $log.append(`
+                                            <div class="text-success fw-bold mt-3">
+                                                匯入完成！${data.message}
+                                            </div>
+                                        `);
+                                        $table.bootstrapTable('refresh');
+                                    } else if (data.process) {
+                                        $log.append(`
+                                            <div class="text-success fw-bold mt-3">
+                                                ${data.message}
+                                            </div>
+                                        `);
+                                        $table.bootstrapTable('refresh');
+                                    }
+                                    // 自动滚到底
+                                    $log[0].scrollTop = $log[0].scrollHeight;
+                                } catch (e) {
+                                    console.error('JSON parse error:', e, 'Line:', line);
+                                }
+                            }
+// ...
+                            read(); // 继续读下一块
+                        });
+                    }
+
+                    read();
+                })
+                .catch(err => {
+                    $log.append(`<div class="text-danger">網路錯誤：${err.message}</div>`);
+                    $remoteBtn.prop('disabled', false);
+                });
+        }
+
+        var REMOTE_API_BASE = "{{ vercelUrl }}";
+        var API_KEY = "{{ apikey }}";
+        const HEADERS = {'Authorization': `Bearer ${API_KEY}`};
+
+        // 關鍵：先宣告所有 jQuery 物件
+        const $remoteBtn = $('#remoteimport');
+        const $remoteModal = $('#remoteImportModal');
+        const $remoteDate = $('#remoteDate');
+        const $remoteQuery = $('#remoteQuery');      // 這行不能少！
+        const $remoteTable = $('#remoteFileTable');
+        const $remoteConfirm = $('#remoteConfirm');
+
+        let remoteSelections = [];
+
+        // 打開 Modal：預設今天日期
+        $remoteBtn.on('click', function () {
+            const today = new Date().toISOString().split('T')[0];
+            $remoteDate.val(today);
+            $remoteTable.bootstrapTable('removeAll');
+            remoteSelections = [];
+            $remoteModal.modal('show');
+        });
+        // 查詢按鈕
+        $remoteQuery.on('click', function () {
+            const selDate = $remoteDate.val();
+            if (!selDate) {
+                alert('請選擇日期');
+                return;
+            }
+
+            $remoteQuery.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> 查詢中...');
+            $remoteTable.bootstrapTable('removeAll'); // 清空舊資料
+
+            $.ajax({
+                // **** 修改點 1: URL 指向 Django View ****
+                url: "{% url 'pkiapp:qrcodeKCremoteimport_list' %}",
+                type: 'GET',
+                // **** 修改點 2: 傳遞給 Django 的參數 ****
+                data: {remote_date: selDate},
+                timeout: 30000,
+                success: function (response) {
+                    console.log('Django 回傳:', response);
+
+                    // **** 修改點 3: 處理 Django 返回的結果 ****
+                    if (response.success && Array.isArray(response.files)) {
+
+                        const validFiles = response.files.filter(f => f.filename);
+                        $remoteTable.bootstrapTable('load', validFiles);
+
+                        if (validFiles.length === 0) {
+                            alert('該日期無 CSV/TXT 檔案');
+                        }
+                    } else {
+                        alert('查詢失敗：' + (response.error || '回傳格式錯誤'));
+                        $remoteTable.bootstrapTable('removeAll');
+                    }
+                },
+                error: function (xhr) {
+                    console.error('AJAX 錯誤:', xhr.responseText);
+                    let errMsg = '查詢失敗，請檢查網路或伺服器 Log。';
+                    try {
+                        const err = JSON.parse(xhr.responseText);
+                        errMsg = '查詢失敗: ' + (err.error || err.message || errMsg);
+                    } catch (e) {
+                        // 忽略解析錯誤
+                    }
+                    alert(errMsg);
+                    $remoteTable.bootstrapTable('removeAll');
+                },
+                complete: function () {
+                    $remoteQuery.prop('disabled', false).html('<i class="fa fa-search"></i> 查詢');
+                }
+            });
+        });
+
+        {% comment %}        // 查詢按鈕
+                $remoteQuery.on('click', function () {
+                    const selDate = $remoteDate.val();
+                    if (!selDate) {
+                        alert('請選擇日期');
+                        return;
+                    }
+
+                    const prefix = `KC/${selDate}/`;
+                    $remoteQuery.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> 查詢中...');
+
+                    $.ajax({
+                        url: `${REMOTE_API_BASE}/list`,
+                        type: 'GET',
+                        headers: HEADERS,
+                        data: {prefix: prefix, process: 'KC'},
+                        timeout: 30000,
+                        success: function (response) {
+                            console.log('API 回傳:', response);
+
+                            let files = [];
+
+                            // 主格式：{ files: [ {path: "..."}, ... ] }
+                            if (response && Array.isArray(response.files)) {
+                                files = response.files
+                                    .map(item => item.path)
+                                    .filter(path => typeof path === 'string');
+                            } else if (Array.isArray(response)) {
+                                files = response;
+                            } else if (response && response.data && Array.isArray(response.data)) {
+                                files = response.data.map(f => f.path || f.name || f).filter(Boolean);
+                            } else {
+                                alert('回傳格式錯誤');
+                                $remoteTable.bootstrapTable('removeAll');
+                                return;
+                            }
+
+                            // 保留 .csv 和 .txt
+                            const validFiles = files
+                                .filter(f => {
+                                    const ext = f.toLowerCase();
+                                    return ext.endsWith('.csv') || ext.endsWith('.txt');
+                                })
+                                .map(f => ({filename: f}));
+
+                            $remoteTable.bootstrapTable('load', validFiles);
+
+                            if (validFiles.length === 0) {
+                                alert('該日期無 CSV/TXT 檔案');
+                            }
+                        },
+                        error: function (xhr) {
+                            console.error('API 錯誤:', xhr.responseText);
+                            alert('查詢失敗，請檢查 API Key 或網路');
+                            $remoteTable.bootstrapTable('removeAll');
+                        },
+                        complete: function () {
+                            $remoteQuery.prop('disabled', false).html('<i class="fa fa-search"></i> 查詢');
+                        }
+                    });
+                });{% endcomment %}
+
+        // 表格多選
+        $remoteTable.on('check.bs.table uncheck.bs.table check-all.bs.table uncheck-all.bs.table', function () {
+            remoteSelections = $remoteTable.bootstrapTable('getSelections').map(r => r.filename);
+            $remoteConfirm.prop('disabled', remoteSelections.length === 0);
+        });
+
+        // 確認匯入
+        $remoteConfirm.on('click', function () {
+            if (remoteSelections.length === 0) {
+                alert('請至少選擇一個檔案');
+                return;
+            }
+            // 把焦点移到「REMOTE IMPORT」主按钮（最自然）
+            $remoteBtn.focus();
+            // 直接關閉 Modal，不做事
+            $remoteModal.modal('hide');
+
+        });
+        // 監聽 Bootstrap Modal 的「完全隱藏」事件
+        $remoteModal.on('hidden.bs.modal', function () {
+            // 只有當有選擇檔案時才觸發匯入（避免打開又取消也跑）
+            if (remoteSelections.length > 0) {
+                startRemoteImport();  // 這裡才真正開始下載 + 匯入
+                // 清空選擇，避免下次誤觸
+                remoteSelections = [];
+            }
+        });
+    </script>
+    <script>
+        // ==== QRCode PDF 功能 ====
+        $('#confirmQrPdf').on('click', function () {
+            const btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> 產生中...');
+
+            // 取得使用者勾選的選項
+            const options = [];
+            $('.qr-option:checked').each(function () {
+                options.push($(this).val());
+            });
+
+            // 如果沒有勾任何一個就阻擋
+            if (options.length === 0) {
+                alert('請至少選擇一種匯入方式');
+                btn.prop('disabled', false).html('<i class="fa fa-download"></i> 產生並下載 PDF');
+                return;
+            }
+
+            // 取得目前表格選取的 ID（如果有勾「selected」才需要）
+            let selectedIds = [];
+            if (options.includes('selected')) {
+                selectedIds = getIdSelections();  // 你原本就有的函數
+            }
+
+            // 組合成要傳給後端的資料
+            const postData = {
+                options: options,
+                selected_ids: selectedIds,
+                barcodeDept: barcodeDept,
+                process: process,
+                show_printed: isChecked   // 你原本的顯示已列印篩選條件
+            };
+
+            $.ajax({
+                url: "{% url 'pkiapp:qrcodeKC_generate_pdf' %}",   // ← 請在 urls.py 新增這一支
+                type: 'POST',
+                data: JSON.stringify(postData),
+                contentType: 'application/json',
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                //xhrFields: {
+                //    responseType: 'blob'   // 重要：接收二進位 PDF
+                //},
+                success: function (data, status, xhr) {
+                    $('#output').html(data);
+                    // 從回應頭取得檔名（後端建議設定 Content-Disposition）
+
+                    {% comment %}                    let filename = "QRCode_KC.pdf";
+                                        const disposition = xhr.getResponseHeader('Content-Disposition');
+                                        if (disposition && disposition.indexOf('attachment') !== -1) {
+                                            const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+                                            if (matches != null && matches[1]) filename = matches[1].replace(/['"]/g, '');
+                                        }
+
+                                        // 建立下載
+                                        const blob = new Blob([data], {type: 'application/pdf'});
+                                        const url = window.URL.createObjectURL(blob);
+                                        const a = document.createElement('a');
+                                        a.href = url;
+                                        a.download = filename;
+                                        document.body.appendChild(a);
+                                        a.click();
+                                        window.URL.revokeObjectURL(url);
+                                        document.body.removeChild(a);{% endcomment %}
+
+                    // 關閉 modal
+                    $('#qrPdfModal').modal('hide');
+                },
+                error: function (xhr) {
+                    let msg = '產生 PDF 失敗';
+                    if (xhr.responseText) {
+                        try {
+                            const err = JSON.parse(xhr.responseText);
+                            msg += '：' + (err.error || err.message || xhr.responseText);
+                        } catch (e) {
+                            msg += '（伺服器錯誤）';
+                        }
+                    }
+                    alert(msg);
+                },
+                complete: function () {
+                    btn.prop('disabled', false).html('<i class="fa fa-download"></i> 產生並下載 qrcode');
+                }
+            });
+        });
+
+        // ==== QRCode PDF 選項邏輯（改良版：支援「取消全選後自動恢復全部勾選」）====
+        const $qrAll = $('#qrAll');
+        const $otherOptions = $('.qr-option:not(#qrAll)');  // 其他三個
+
+        // 點擊「全部資料」時
+        $qrAll.on('change', function () {
+            if ($(this).is(':checked')) {
+                // 選了「全部資料」→ 取消其他
+                $otherOptions.prop('checked', true);
+            } else {
+                // 取消「全部資料」→ 恢復其他三個為全選（預設狀態）
+                $otherOptions.prop('checked', false);
+            }
+        });
+
+        // 當使用者手動勾選或取消「其他任一項」時
+        $otherOptions.on('change', function () {
+            // 如果「其他三個」全部都被取消 → 自動補勾「全部資料」
+            if ($otherOptions.filter(':checked').length === 0) {
+                $qrAll.prop('checked', true);
+            }
+            // 如果「其他三個」有任何一個被勾上 → 取消「全部資料」
+            else if ($otherOptions.filter(':checked').length > 0) {
+                $qrAll.prop('checked', false);
+            }
+        });
+
+        // 頁面載入完成後確保初始狀態正確（預設全部勾選，包括「全部資料」）
+        $(document).ready(function () {
+            $qrAll.prop('checked', true);
+            $otherOptions.prop('checked', true);
+        });
+    </script>
+{% endblock content %}

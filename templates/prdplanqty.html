@@ -1,0 +1,91 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div class="row row-cols-1 row-cols-md-8 mb-8 text-center">
+        <div class="col">
+            <div class="card mb-8 rounded-8 shadow-sm">
+                <div class="card-header py-3">
+                    <h6 class="my-0 fw-normal">{{ title }}</h6>
+                </div>
+                <div class="card-body">
+                    <div>
+                        <form id="form_plan" method="POST" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            {{ form_plan.mon_choice.errors }}
+                            <span id='mon'
+                                  for="{{ form_plan.mon_choice.id_for_label }}">選擇月份: {{ form_plan.mon_choice }}</span>
+                            {{ form_plan.fac_choice.errors }}
+                            <span id='facs'
+                                  for="{{ form_plan.fac_choice.id_for_label }}">工廠:{{ form_plan.fac_choice }}</span>
+                            {{ form_plan.fobqty_choice.errors }}
+                            <span id='fobqty'
+                                  for="{{ form_plan.fobqty_choice.id_for_label }}">項目: {{ form_plan.fobqty_choice }} </span>
+                            <input id="planlist" class="btn btn-sm btn-outline-primary" type="submit" name="planlist"
+                                   value="查詢">
+                        </form>
+                    </div>
+                    <table id="tablepolist"
+                           data-toolbar="#toolbar"
+                           data-show-export="true"
+                           data-show-columns="true"
+                           class="table table-sm table-striped"
+                           data-filter-control="true"
+                           data-show-search-clear-button="true"
+                           data-toggle="table">
+                        <thead>
+                        <th></th>
+                        </thead>
+                    </table>
+
+                    <script>
+                        $(document).ready(function () {
+                            // var fac_choice = document.getElementById('facs').innerHTML;
+                            var fac_choice = document.getElementById('id_planlist-fac_choice').value;
+                            var mon_choice = document.getElementById('id_planlist-mon_choice').value;
+                            var fobqty_choice = document.getElementById('id_planlist-fobqty_choice').value;
+                            // {{ get_fac_choice_display }}
+                            myurl = "{{ tabledataurl }}".replace('111', fac_choice).replace('222', mon_choice).replace('333', fobqty_choice);
+                            {#myurl = "{% url 'pkiapp:json_po_sch' fac='111' halfyear='222' fobonly=333  %}".replace('111', fac_choice).replace('222', halfyear_choice).replace('333', fobonly_choice);#}
+                                $("#tablepolist").bootstrapTable({
+                                ajax: function (request) {
+                                    $.ajax({
+                                        url: myurl,
+                                        type: "get",
+                                        dataType: "json",
+
+                                        success: function (data) {
+                                            var columns = JSON.stringify(data[0]);
+                                            var columnsArray = [];
+                                            // columnsArray.push({field: "state", checkbox: true});
+                                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                                var property = (Object.keys(data[0]))[i];//id   username
+                                                columnsArray.push({
+                                                    "title": property,
+                                                    "field": property,
+                                                    "class": "text-end",
+                                                    "sortable": "true",
+                                                    "filterControl": "input",
+                                                });
+                                            }
+                                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                                data: data,
+                                                columns: columnsArray,
+                                                striped: true,
+                                                search: true,
+                                                exportTypes: ['excel']
+                                            })
+                                        }
+                                    })
+                                }
+                            });
+                        })
+                    </script>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+{% endblock %}
+
+

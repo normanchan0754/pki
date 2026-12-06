@@ -1,0 +1,279 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    body {
+        background-color: #FCFCFC;
+    }
+    dl,
+    dd {
+        margin: 0;
+    }
+
+    #box {
+        width: 100%;
+        background: rgba(255, 255, 255, 0.8);
+        box-shadow: 0 0 10px rgba(73, 66, 66, .1);
+        margin: 2px auto;
+        border: 1px solid #E5E5E5;
+    }
+
+    #box dl {
+        height: 50px;
+        line-height: 50px;
+        border-bottom: 1px dashed #dadada;
+        margin: 0 20px;
+    }
+
+    #box dt {
+        float: left;
+        color: #8a8a8a;
+    }
+
+    #box dd {
+        float: left;
+        color: #252525;
+        margin: 0 10px;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    #box dd.active {
+        color: #0000ff;
+        font-weight: bold;
+    }
+
+    #box dl.select {
+        background: #efefef;
+        margin: 0;
+        padding: 0 20px;
+    }
+
+    #box dl.select dd {
+        border: 1px solid #0000ff;
+        height: 25px;
+        line-height: 25px;
+        margin-top: 13px;
+        padding: 0 2px 0 10px;
+        border-radius: 3px;
+        background-color: #fff;
+    }
+
+    #box dl.select dd span {
+        width: 20px;
+        height: 20px;
+        display: inline-block;
+        text-align: center;
+        line-height: 20px;
+        background: #0000ff;
+        color: #fff;
+        margin-left: 10px;
+        cursor: pointer;
+        border-radius: 5px;
+    }
+</style>
+    <div class="cover-container row mb-12 " style="font-size:14px">
+        <div class="col-8">
+            <div id="box">
+                <dl>
+                    <dt>選項：</dt>
+                    <dd>FMS</dd>
+                    <dd>FAC</dd>
+                    <dd>TYPE</dd>
+                </dl>
+
+                <dl class="select" style="border-bottom-width: 0px;">
+                    <dt>已选条件：</dt>
+                </dl>
+            </div>
+        </div>
+        <div class="col-3">
+            <div id="select">
+                {{ form.halfyear_choice }}
+            </div>
+        </div>
+        <div class="col-1">
+            <div id="box">
+                <button type="button" onclick="myshow()">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mx-auto  table-responsive text-nowrap">
+        <table id="tablepolist"
+               data-toolbar="#toolbar"
+               data-show-export="true"
+               data-show-columns="true"
+               class="table table-sm w-auto table-striped"
+                {#                       table-striped #}
+               data-filter-control="true"
+               data-show-search-clear-button="true"
+               data-toggle="table">
+            <thead>
+            <th></th>
+            </thead>
+        </table>
+    </div>
+
+
+<script>
+    var myParam = []
+    var dls = document.querySelectorAll('dl:not(.select)');
+    var selected = document.querySelector('.select');
+    var dds = dls[0].querySelectorAll('dd');
+    var myurl = "{{ dataurl }}"  //只是改了初始，不行！
+
+    for (var i = 0; i < dds.length; i++) {
+        dds[i].mark = false;	//给每一行的dl标签添加一条属性，用于对应下面的dd标签。我们约定如果这个属性的值为true表示对应的标签没有创建。如果值为false表示对应的标签已经创建了
+            select(i);
+    }
+
+{% comment %}    function myshow(){
+        myurl = "{{ dataurl }}".replace('default', myParam)
+        console.log(myurl)
+    }{% endcomment %}
+
+    function select(n) {
+        var prev = null;
+        var dd = null;	//重點在這裏，每一行都需要创建一个dd标签，放到这里是为了如果标签已经被创建了，通过这个变量能够找到这个标签
+        dds[i].onclick = function () {
+            if (prev) {
+                prev.className = ''
+            }
+            this.className = 'active';
+            prev = this;
+            if (!this.mark) {	//这个条件满足说明对应的dd标签还没有创建
+                dd = document.createElement('dd');
+                dd.innerHTML = this.innerHTML;
+                selected.appendChild(dd);
+                // 加入ARRAY
+                if (myParam.indexOf(dd.innerHTML) == -1)
+                        myParam.push(dd.innerHTML);
+                this.mark = true;
+            } else {
+                dd.innerHTML = this.innerHTML;   // 新的後面有一個X ,
+            }
+            // 為什麼這裏會辦第二次
+            var span = document.createElement('span');
+            var This = this;
+            span.innerHTML = 'X';
+            span.onclick = function () {
+                selected.removeChild(dd);
+                // DELETE ARRAY
+                if (myParam.indexOf(This.innerHTML) > -1)
+                    myParam.remove(This.innerHTML);
+                This.className = '';
+                prev.mark = false;
+            };
+            dd.appendChild(span);
+        };
+
+
+    }
+
+    Array.prototype.indexOf = function (val) {
+        for (var i = 0; i < this.length; i++) {
+            if (this[i] == val) return i;
+        }
+        return -1;
+    };
+
+    Array.prototype.remove = function (val) {
+        var index = this.indexOf(val);
+        if (index > -1) {
+            this.splice(index, 1);
+        }
+    };
+
+    String.prototype.format = function (args) {
+        if (arguments.length > 0) {
+            var result = this;
+            if (arguments.length == 1 && typeof (args) == "object") {
+                for (var key in args) {
+                    var reg = new RegExp("({" + key + "})", "g");
+                    result = result.replace(reg, args[key]);
+                }
+            } else {
+                for (var i = 0; i < arguments.length; i++) {
+                    if (arguments[i] == undefined) {
+                        return "";
+                    } else {
+                        var reg = new RegExp("({[" + i + "]})", "g");
+                        result = result.replace(reg, arguments[i]);
+                    }
+                }
+            }
+            return result;
+        } else {
+            return this;
+        }
+    }
+
+</script>
+
+    <script>
+
+        function myshow() {
+            var yearmon=$("select option:selected")
+
+{% comment %}            if (myParam='null'){
+                myParam=['FAC']
+            }
+            alert(myParam){% endcomment %}
+
+            let myurl = "{% url 'pkiapp:json_analysisFMS' 'MYHALFYEAR' 'MYFIELDLIST' %}"
+            myurl = myurl.replace(/MYHALFYEAR/g,yearmon.val());
+            myurl = myurl.replace(/MYFIELDLIST/g, myParam);
+            $("#tablepolist").bootstrapTable('destroy')
+
+            $("#tablepolist").bootstrapTable({
+                ajax: function (request) {
+                    $.ajax({
+                        url: myurl,
+                        type: "get",
+                        dataType: "json",
+
+                        success: function (data) {
+                            var columns = JSON.stringify(data[0]);
+                            var columnsArray = [];
+                            for (var i = 0; i < (Object.keys(data[0])).length; i++) {//Object.keys(obj) 获取key名称
+                                var property = (Object.keys(data[0]))[i];//id   username
+                                columnsArray.push({
+                                    "title": property,
+                                    "field": property,
+                                    "class": "text-end th-sm",
+                                    "sortable": "true",
+                                    "filterControl": "input",
+                                });
+                            }
+                            $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                                data: data,
+                                columns: columnsArray,
+                                striped: true,
+                                search: true,
+                                exportTypes: ['excel']
+                            })
+
+
+                        }
+                    })
+                }
+            });
+        }
+
+        function QTYFormatter(data) {
+            var field = this.field
+            return data.map(function (row) {
+                return +row[field]
+            }).reduce(function (sum, i) {
+                return sum + i
+            }, 0)
+        }
+    </script>
+{% endblock %}
+
+{% comment %}
+$("#table").bootstrapTable("refresh", {
+    url: url
+});{% endcomment %}

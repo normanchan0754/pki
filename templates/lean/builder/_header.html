@@ -1,0 +1,85 @@
+<div class="d-flex align-items-center">
+    <div class="flex-grow-1 fw-semibold">
+        <span class="fs-5 me-3">PKI LEAN</span>
+        <span class="text-muted me-4">@202606</span>
+
+        <span class="me-3">
+            STYLE：
+            <b id="sumStyle">{{ layout.style_no }}</b>
+        </span>
+
+        <span class="me-3">
+            DESC：
+            <b id="sumLine">{{ layout.description }}</b>
+        </span>
+
+        <span class="me-3">
+            LINE：
+            <b id="Version">{{ layout.version }}</b>
+        </span>
+    </div>
+
+    <div class="d-flex flex-wrap gap-1 action-buttons">
+        <button id="btnSave"
+                class="btn btn-sm btn-success"
+                onclick="saveLayout()"
+                title="Save"
+                disabled>
+            <i class="bi bi-save"></i>
+        </button>
+
+        <button id="btnSaveAs"
+                class="btn btn-sm btn-primary"
+                onclick="showSaveAsModal()"
+                title="Save As"
+                disabled>
+            <i class="bi bi-files"></i>
+        </button>
+
+        <button id="btnRelease"
+                class="btn btn-sm btn-danger"
+                onclick="releaseLayout()"
+                title="Release"
+                disabled>
+            <i class="bi bi-send-check"></i>
+        </button>
+
+        <button id="btnCompact"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="toggleCompactMode()"
+                title="Compact / Normal">
+            <i class="bi bi-arrows-collapse"></i>
+        </button>
+
+        <button id="btnRelationships"
+                class="btn btn-sm btn-outline-primary"
+                onclick="openRelationshipsEditor('machine_group')"
+                title="Machine Group Relationships">
+            <i class="bi bi-diagram-3"></i>
+        </button>
+
+        <button id="btnOperationFlow"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="openRelationshipsEditor('operation')"
+                title="Operation Flow"
+                disabled="True">
+            <i class="bi bi-bezier2"></i>
+        </button>
+
+        <button id="btnRelationshipsProcessPreview"
+                class="btn btn-sm btn-outline-dark"
+                onclick="openRelationshipsProcessPreview()"
+                title="Preview Relationships Process List"
+                disabled="True">
+            <i class="bi bi-table"></i>
+        </button>
+
+        <button id="btnExcel"
+                class="btn btn-sm btn-success"
+                onclick="exportExcel()"
+                title="Export Excel"
+                disabled>
+            <i class="bi bi-file-earmark-excel"></i>
+        </button>
+    </div>
+</div>

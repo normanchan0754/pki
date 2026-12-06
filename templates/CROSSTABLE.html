@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>可編輯訂單交叉表</title>
+{#    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">#}
+    <style>
+        .table { margin: 20px auto; width: 90%; }
+        td { text-align: center; }
+        .editable:hover {
+            background-color: #f5f5f5;
+            cursor: pointer;
+        }
+        .editing {
+            padding: 0;
+        }
+        .editing input {
+            width: 100%;
+            border: none;
+            padding: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2 class="text-center mt-4">訂單交叉表</h2>
+        <table class="table table-bordered" id="pivotTable">
+            <thead>
+                <tr>
+                    <th>PO</th>
+                    <!-- 動態生成尺寸標頭 -->
+                    {% for size in sizes|json_script:"sizes" %}
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                <!-- 表格內容由JavaScript動態生成 -->
+            </tbody>
+        </table>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        // 獲取後端傳來的數據
+        const pivotData = {{ pivot_table|safe }};
+        const sizes = {{ sizes|safe }};
+        const pos = {{ pos|safe }};
+        const orders = {{ orders|safe }};
+
+        // 動態生成表格
+        $(document).ready(function() {
+            // 生成表頭
+            let headerRow = $('#pivotTable thead tr');
+            sizes.forEach(size => {
+                headerRow.append(`<th>${size}</th>`);
+            });
+
+            // 生成表格內容
+            let tbody = $('#pivotTable tbody');
+            pos.forEach(po => {
+                let row = `<tr><td>${po}</td>`;
+                sizes.forEach(size => {
+                    let qty = pivotData[size][po] || 0;
+                    row += `<td class="editable" data-po="${po}" data-size="${size}">${qty}</td>`;
+                });
+                row += '</tr>';
+                tbody.append(row);
+            });
+
+            // 點擊編輯
+            $(document).on('click', '.editable', function() {
+                if ($(this).hasClass('editing')) return;
+
+                let currentQty = $(this).text();
+                $(this).addClass('editing');
+                $(this).html(`<input type="number" value="${currentQty}" min="0">`);
+                $(this).find('input').focus();
+            });
+
+            // 失去焦點或按Enter保存
+            $(document).on('blur', '.editing input', saveChanges);
+            $(document).on('keypress', '.editing input', function(e) {
+                if (e.which === 13) saveChanges.call(this);
+            });
+
+            function saveChanges() {
+                let $td = $(this).parent();
+                let newQty = $(this).val();
+                let po = $td.data('po');
+                let size = $td.data('size');
+
+                // AJAX 保存到後端
+                $.ajax({
+                    url: '{% url "pkiapp:testupdate" %}',  // 需要在urls.py中配置
+                    method: 'POST',
+                    data: {
+                        po: po,
+                        size: size,
+                        qty: newQty,
+                        csrfmiddlewaretoken: '{{ csrf_token }}'
+                    },
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            $td.removeClass('editing');
+                            $td.text(newQty);
+                        }
+                    },
+                    error: function() {
+                        alert('保存失敗');
+                        $td.removeClass('editing');
+                        $td.text(currentQty);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

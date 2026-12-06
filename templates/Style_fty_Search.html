@@ -1,0 +1,197 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% load core_tags_filters %}
+
+{% block content %}
+<div class="container">
+    <form class="d-flex" method="get" action="{% url 'pkiapp:Style_polist_Search' %}">
+        <div class="input-group">
+            <input class="form-control me-2" type="text" name="q"
+                   value="{% if filter.form.q.value %}{{ filter.form.q.value }}{% endif %}"
+                   class="form-control" id="id_q" placeholder="关键词或款号,如：33RG">
+            <button class="btn btn-outline-success" type="submit">Search</button>
+        </div>
+    </form>
+</div>
+
+
+<div class="container">
+    <table class="mb-4" style="font-size:14px">
+        <tbody>
+        {% with field=filter.form.customer_text %}
+        <!-- checkbox -->
+        <tr class="mt-2">
+            <td class="align-text-top" style="width:40px;"><span><b>客户</b></span></td>
+            <td class="tb-filter-item">
+                <a href="?{% param_replace customer_text='' %}">
+                    <input type="checkbox"
+                           {% if not request.GET.customer_text %}
+                           checked="checked"
+                           {% endif %}
+                           disabled/>
+                    <span>全部</span>
+                </a>
+                {% for pk, choice in field.field.widget.choices %}
+                {% if forloop.counter0 != 0 %}
+                <a href="?{% param_replace customer_text=pk %}" class="align-items-center">
+                    <input id="id_{{field.name}}_{{ forloop.counter0 }}" name="{{field.name}}"
+                           type="checkbox" value="{{pk}}" class=""
+                           {% if field.value == pk %}
+                           checked="checked"
+                           {% endif %} disabled/>
+                    <span>{{ choice }}</span>
+                </a>
+                {% endif %}
+                {% endfor %}
+        {% endwith %}
+
+        {% with field=filter.form.sea_text %}
+        <tr class="mt-2">
+            <td class="align-text-top" style="width:40px;"><span><b>季节</b></span></td>
+            <td class="tb-filter-item">
+                <a href="?{% param_replace sea_text='' %}">
+                    <input type="checkbox"
+                           {% if not request.GET.sea_text %}
+                           checked="checked"
+                           {% endif %}
+                           disabled/>
+                    <span>全部</span>
+                </a>
+                {% for pk, choice in field.field.widget.choices %}
+                {% if forloop.counter0  != 0 %}
+                <a href="?{% param_replace sea_text=pk %}" class="align-items-center">
+                    <input id="id_{{field.name}}_{{ forloop.counter0 }}" name="{{field.name}}"
+                           type="checkbox" value="{{pk}}" class=""
+                           {% if field.value == pk %}
+                           checked="checked"
+                           {% endif %} disabled/>
+                    <span>{{ choice }}</span>
+                </a>
+                {% endif %}
+                {% endfor %}
+            {% endwith %}
+
+        {% with field=filter.form.planfty_text %}
+        <tr class="mt-2">
+            <td class="align-text-top" style="width:40px;"><span><b>工厂</b></span></td>
+            <td class="tb-filter-item">
+                <a href="?{% param_replace planfty_text='' %}">
+                    <input type="checkbox"
+                           {% if not request.GET.planfty_text %}
+                           checked="checked"
+                           {% endif %}
+                           disabled/>
+                    <span>全部</span>
+                </a>
+                {% for pk, choice in field.field.widget.choices %}
+                {% if forloop.counter0 != 0 %}
+                <a href="?{% param_replace planfty_text=pk %}" class="align-items-center">
+                    <input id="id_{{field.name}}_{{ forloop.counter0 }}" name="{{field.name}}"
+                           type="checkbox" value="{{pk}}" class=""
+                           {% if field.value == pk %}
+                           checked="checked"
+                           {% endif %} disabled/>
+                    <span>{{ choice }}</span>
+                </a>
+                {% endif %}
+                {% endfor %}
+                {% endwith %}
+            </td>
+        </tr>
+
+        {% with field=filter.form.prodtype_text %}
+        <tr class="mt-2">
+            <td class="align-text-top" style="width:40px;"><span><b>款式</b></span></td>
+            <td class="tb-filter-item">
+                <a href="?{% param_replace prodtype_text='' %}">
+                    <input type="checkbox"
+                           {% if not request.GET.prodtype_text %}
+                           checked="checked"
+                           {% endif %}
+                           disabled/>
+                    <span>全部</span>
+                </a>
+                {% for pk, choice in field.field.widget.choices %}
+                {% if forloop.counter0 != 0 %}
+                <a href="?{% param_replace prodtype_text=pk %}" class="align-items-center">
+                    <input id="id_{{field.name}}_{{ forloop.counter0 }}" name="{{field.name}}"
+                           type="checkbox" value="{{pk}}" class=""
+                           {% if field.value == pk %}
+                           checked="checked"
+                           {% endif %} disabled/>
+                    <span>{{ choice }}</span>
+                </a>
+                {% endif %}
+                {% endfor %}
+                {% endwith %}
+            </td>
+        </tr>
+
+        <tr class="mt-2">
+            <td class="align-text-top" style="width:40px;">
+                <div class="col-6">
+                 <span class="dropdown float-right">
+                    <a href="{{ request.path }}">
+                    <button type="button" class="btn btn-sm btn-light py-1 my-0" aria-expanded="false">X</button>
+                    </a>
+                 </span>
+                </div>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div class="row row-cols-4 row-cols-sm-6 row-cols-md-6">
+        {% if page_obj %}
+        {% for item in page_obj %}
+
+        <div class="thumbnail">
+            <div class="lh-1 "><small><a href='/media/{{ item.photolarge }}'>大圖 (hhh {{ item.styletype }} -1 {{ item.proctype_text }})</small></div>
+            <a href='/media/{{ item.photo }}'>
+                <img src='/media/{{ item.photo }}' style="height:160px; width: 120px">
+            </a>
+            <div class="lh-1 "><small><a class="nav-link"
+                                         href={% url 'pkiapp:ftystyle_detail' item.style_text item.sea_text %}>{{ item.style_text }}</a>
+            </small></div>
+            <div class="lh-1"><small>{{ item.planfty_text }}廠 {{ item.sea_text }}</small></div>
+            <div class="lh-1 "><small>{{ item.FOB | floatformat:"0g" }} HKD</small></div>
+            <div class="lh-1 "><small>{{ item.QTY }} PCS  </small></div>
+
+
+        </div>
+
+
+        {% endfor %}
+        {% endif %}
+    </div>
+
+
+    {% if is_paginated %}
+    <ul class="pagination">
+        <nav aria-label="...">
+            <ul class="pagination pagination-sm">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link"
+                                         href="?{% param_replace page=page_obj.previous_page_number %}"><</a></li>
+                {% endif %}
+                {% for i in pages %}
+                {% if page_obj.number == i %}
+                <li class="page-item active"><a class="page-link" href="#">{{ i }}</a></li>
+                {% else %}
+                <li class="page-item"><a class="page-link" href="?{% param_replace page=i %}">{{ i }}</a></li>
+                {% endif %}
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link"
+                                         href="?{% param_replace page=page_obj.next_page_number %}">></a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </ul>
+    {% endif %}
+
+    {% endblock %}
+
+
+

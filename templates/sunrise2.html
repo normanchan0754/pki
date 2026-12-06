@@ -1,0 +1,20 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+
+    <div class="row">
+        {% for id, record in df.iterrows %}
+            <div class="col-sm-6">
+                <div class="col">
+                    <a href="{{ link }}{{ record.sunriseline_text }}"
+                       target="_blank">{{ record.name }}</a>
+                    <iframe width="100%" height="600px"
+                            src="{{ link }}{{ record.sunriseline_text }}"
+                            name="contentIFrame"
+                            frameborder="0" scrolling="yes"></iframe>
+                </div>
+
+            </div>
+        {% endfor %}
+    </div>
+
+{% endblock %}

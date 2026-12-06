@@ -1,0 +1,168 @@
+{% extends 'baseWP.html' %}
+{% load static %}
+{% load pki_tag %}
+{% block content %}
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: inline-block;
+            width: 150px;
+        }
+
+        input, select {
+            padding: 5px;
+            width: 200px;
+            box-sizing: border-box;
+        }
+
+        .error {
+            color: red;
+        }
+
+        small {
+            color: #555;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[readonly] {
+            background-color: #f0f0f0;
+        }
+
+        .sizelist {
+            background-color: #f0f0f0;
+            width: 640px;
+        }
+    </style>
+    <h2>{{ action }} 派工單 PC </h2>
+
+    {% if form.errors %}
+        <ul>
+            {% for field, errors in form.errors.items %}
+                {% for error in errors %}
+                    <li><strong>{{ field|capfirst }}</strong>: {{ error }}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <form method="post" id="po-master-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.work_order_no.id_for_label }}">WORKORDER:</label>
+            {{ form.work_order_no }}
+            {% if form.work_order_no.errors %}
+                <span class="error">{{ form.work_order_no.errors }}</span>
+            {% endif %}
+            <label for="{{ form.group_text.id_for_label }}">Group:</label>
+            {{ form.group_text }}
+            {% if form.group_text.errors %}
+                <span class="error">{{ form.group_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.poqty_int.id_for_label }}">PO Quantity:</label>
+            {{ form.poqty_int }}
+{#            <small>Automatically set by detail quantities</small>#}
+            {% if form.poqty_int.errors %}
+                <span class="error">{{ form.poqty_int.errors }}</span>
+            {% endif %}
+
+            <label for="{{ form.start_date.id_for_label }}">Start Date:</label>
+            {{ form.start_date }}
+{#            <small>Format: YYYY-MM-DD (e.g., 2025-06-16)</small>#}
+            {% if form.start_date.errors %}
+                <span class="error">{{ form.start_date.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label for="{{ form.daily_int.id_for_label }}">Daily Demand:</label>
+            {{ form.daily_int }}
+            {% if form.daily_int.errors %}
+                <span class="error">{{ form.daily_int.errors }}</span>
+            {% endif %}
+        </div>
+        {% comment %}
+        <div class="form-group">
+            <label for="{{ form.colorlist_text.id_for_label }}">COLOR List:</label>
+            {{ form.colorlist_text }}
+            {% if form.colorlist_text.errors %}
+                <span class="error">{{ form.colorlist_text.errors }}</span>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            {#            <label for="{{ form.sizelist_text.id_for_label }}">Size List:</label>#}
+            {#            {{ form.sizelist_text }}#}
+               改變了SIZELIST 豎改正                  <div id="sortable-sizes" style="margin-top: 10px;">
+            <div id="sortable-sizes"
+                 style="margin-top: 10px; display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px;">
+                {% for size in form.sizelist_text.value|default:"A;B;C"|split:";" %}
+                    {% if size %}
+                        <div class="sortable-size"
+                             style="padding: 5px; border: 1px solid #ccc; background: #f9f9f9; cursor: move;">{{ size }}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% if form.sizelist_text.errors %}
+                {{ form.sizelist_text.errors }}
+            {% endif %}
+        </div>
+{% endcomment %}
+
+        <button type="submit">{{ action }}</button>
+    </form>
+
+    <script>
+        document.querySelectorAll('.flatpickr').forEach(input => {
+            flatpickr(input, {
+                dateFormat: 'Y-m-d',
+                allowInput: false,
+                clickOpens: true,
+            });
+        });
+
+        document.querySelector('#po-master-form').addEventListener('submit', function (event) {
+            const startDate = document.querySelector('#{{ form.start_date.id_for_label }}');
+            if (startDate.value.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
+                startDate.value = startDate.value.replace(/\//g, '-');
+            }
+        });
+        {% comment %}        document.addEventListener('DOMContentLoaded', function () {
+                    flatpickr(".flatpickr", {
+                        allowInput: false,
+                        // 其他 flatpickr 的設定
+                    });
+                });{% endcomment %}
+    </script>
+    {% comment %}    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
+    <script>
+        $(document).ready(function () {
+            // Initialize sortable
+            axis: "x", // Restrict dragging to horizontal axis
+                $("#sortable-sizes").sortable({
+                    update: function (event, ui) {
+                        // Update the hidden sizelist_text input with the new order
+                        var sizes = $("#sortable-sizes .sortable-size").map(function () {
+                            return $(this).text();
+                        }).get().join(";");
+                        $("#{{ form.sizelist_text.id_for_label }}").val(sizes);
+                    }
+                });
+        });
+    </script>{% endcomment %}
+{% endblock content %}

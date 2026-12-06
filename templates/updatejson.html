@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>更新json file</title>
+</head>
+<body>
+                        <form id="myform" method="POST" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <table>
+                                {% for field in myform %}
+                                <div class="form-group h5 btn btn-dark">
+                                    {{ field }}
+                                </div>
+                                {% endfor %}
+                                <!--                                {{ myform.myfile }}-->
+                            </table>
+                            <input id="isajax" class="btn btn-primary" type="submit" name="submit" value="生成excel">
+                        </form>
+</body>
+</html>

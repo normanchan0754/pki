@@ -1,0 +1,35 @@
+{% extends "basePRD.html" %}
+{% block content %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+        <h6 class="mb-0"><i class="fa fa-search me-2"></i>加工計劃導出 (Processing Plan)</h6>
+    </div>
+    <div class="card-body">
+        <form action="{% url 'pkiapp:export_processing_plan' %}" method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">開始日期</label>
+                <input type="date" name="start_date" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">結束日期</label>
+                <input type="date" name="end_date" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">COMPANY (可選)</label>
+                <select name="company" class="form-select">
+                    <option value="">-- ALL --</option>
+                    {% for c in company_list %}
+                    <option value="{{ c.ftyprimary_text }}">{{ c.ftyprimary_text }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-success w-100">
+                    <i class="fa fa-file-excel me-2"></i>導出 EXCEL
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

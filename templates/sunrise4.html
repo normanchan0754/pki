@@ -1,0 +1,118 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+    <div id='toolbar' class="d-flex align-items-center flex-wrap gap-2 mb-2">
+
+    {% for code,name in factory_list %}
+        <a
+        class="btn btn-sm
+        {% if code == 'SUNA' %}
+            btn-success
+        {% elif code == 'SUNB' %}
+            btn-warning
+        {% elif code == 'SUNC' %}
+            btn-danger
+        {% else %}
+            btn-outline-secondary
+        {% endif %}
+
+        {% if fac == code %}
+            border border-3 border-light
+        {% endif %}
+        "
+        href="{% url 'pkiapp:SUNRISE' code %}">
+            {{ name }}
+        </a>
+    {% endfor %}
+
+
+</div>
+
+    <div class="mx-auto col-lg-12">
+        <table
+                data-toggle="table"
+                id="table"
+                data-toolbar="#toolbar"
+                data-show-export="true"
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                {% for data in df %}
+                    <th data-field="{{ data }}">{{ data }}</th>
+                {% endfor %}
+                <th> QTY/H</th>
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for id, record in df.iterrows %}
+                <tr>
+                    {% for value in record %}
+                        <td class="fs-6 text-end">{{ value }}</td>
+                    {% endfor %}
+                    {% if not id|divisibleby:2 %}
+                        <td>
+                            <script type="text/javascript">
+                                google.charts.load('current', {'packages': ['corechart']});
+                                google.charts.setOnLoadCallback(drawChart);
+
+                                function drawChart() {
+                                    var data = google.visualization.arrayToDataTable({{ chartdata|safe }}[{{ forloop.counter0 }}]);
+                                    var options = {
+                                        curveType: 'function',
+                                        pointSize: 5,
+                                        width: 120,
+                                        height: 60,
+                                        colors: ['#008000'],
+                                        areaOpacity: 1,
+                                        backgroundColor: '#FFFFFF',
+                                        legend: 'none', // 隐藏图例
+                                        //axisFontSize : 0,
+                                        chartArea: {left: 0, top: 0, bottom: 0, width: '100%', height: '75%'},
+                                        //legend: {position: 'bottom'},
+                                        hAxis: {
+                                            textPosition: 'none'
+                                        }, // 隐藏X轴标签
+                                        vAxis: {
+                                            textPosition: 'none', // 隐藏Y轴标签
+                                            gridlines: {
+                                                color: 'transparent'
+                                            }
+                                        }
+                                    };
+
+                                    var chart = new google.visualization.AreaChart(document.getElementById('myChart{{ forloop.counter0 }}'));
+                                    chart.draw(data, options);
+                                }
+                            </script>
+                            <div id='myChart{{ forloop.counter0 }}'></div>
+                        </td>
+                    {% else %}
+                        <td>
+
+                            <a href={{ chart_url }}{{ record.WorkLine }}>
+                                <i class="bi bi-hammer"></i>BAR CHART
+                            </a>
+
+                            <a
+                                href="{% url 'pkiapp:hanginglines' %}?factory={{ constr }}&workline={{ record.WorkLine }}">
+                            <i class="bi bi-line me-2"></i>Analysis</a>
+                        </td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            $(function () {
+                $('#table').bootstrapTable({
+                    exportDataType: $(this).val(),
+                    exportTypes: ['excel', 'pdf',],
+                })
+            })
+        </script>
+    </div>
+
+
+
+{% endblock %}

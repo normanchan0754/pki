@@ -1,0 +1,126 @@
+{% extends 'basePRD.html' %}
+{% block content %}
+
+    <div class="mx-auto col-lg-12">
+        <table
+                data-toggle="table"
+                id="table"
+                data-height="800"
+                data-filter-control="true"
+                {#                data-filter-control="true"#}
+                data-show-export="true"
+                data-cell-style="cellStyle"
+                data-fixed-columns="true"
+                data-fixed-number="5"
+                {#               data-sort-name="name"#}
+                {#               data-sort-order="desc"#}
+                {#                data-row-style="rowStyle"#}
+                class="table table-sm table-striped">
+            <thead>
+            <tr>
+                <th data-field='CHUYEN' data-filter-control="select">CHUYEN</th>
+                <th data-field='STYLE'>STYLE</th>
+                <th data-field='NGAY_CL' data-formatter="dateTimeFormatter">NGAY CL</th>
+                <th data-field='MT_SL'>MT SL</th>
+                <th data-field='計劃號' data-filter-control="select">計劃號</th>
+                <th data-field='KHAU_DAU' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">KHAU DAU</th>
+                <th data-field='PL' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">PL</th>
+                <th data-field='IN_GC' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">IN GC</th>
+                <th data-field='KC' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">KC</th>
+                <th data-field='CL' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">CL</th>
+                <th data-field='PC' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">PC</th>
+{#                <th data-field='SO_DO' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">SO DO</th>#}
+{#                <th data-field='DO_RUT' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">DO RUT</th>#}
+{#                <th data-field='BM' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">BM</th>#}
+{#                <th data-field='CL_VE' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">CL VE</th>#}
+{#                <th data-field='PL_VE' data-formatter="dateTimeFormatter" data-cell-style="cellStyle">PL VE</th>#}
+
+
+                {#                {% for data in df %}#}
+                {#                    <th data-field="{{ data }}" data-filter-control="input" data-formatter="dateTimeFormatter" data-cell-style="cellStyle">{{ data }}</th>#}
+                {#                {% endfor %}#}
+            <tr>
+
+            </thead>
+            <tbody>
+            {% for _, record in df.iterrows %}
+                <tr>
+                    <td class="fs-6 text-end">{{ record.CHUYEN }}</td>
+                    <td class="fs-6 text-end">{{ record.STYLE }}</td>
+                    <td class="fs-6 text-end">{{ record.NGAY_CL| date:'Y/m/d' }}</td>
+                    <td class="fs-6 text-end">{{ record.MT_SL }}</td>
+                    <td class="fs-6 text-end">{{ record.計劃號 }}</td>
+                    <td class="fs-6 text-end">{{ record.KHAU_DAU| date:'Y/m/d' }}</td>
+                    <td class="fs-6 text-end">{{ record.PL| date:'Y/m/d' }}</td>
+                    <td class="fs-6 text-end">{{ record.IN_GC | date:'Y/m/d' }}</td>
+                    <td class="fs-6 text-end">{{ record.KC | date:'Y/m/d' }}</td>
+                    <td class="fs-6 text-end">{{ record.CL | date:'Y/m/d' }}</td>
+                    <td class="fs-6 text-end">{{ record.PC| date:'Y/m/d' }}</td>
+{#                    <td class="fs-6 text-end">{{ record.SO_DO | date:'Y/m/d' }}</td>#}
+{#                    <td class="fs-6 text-end">{{ record.DO_RUT| date:'Y/m/d' }}</td>#}
+{#                    <td class="fs-6 text-end">{{ record.BM| date:'Y/m/d' }}</td>#}
+{#                    <td class="fs-6 text-end">{{ record.CL_VE | date:'Y/m/d' }}</td>#}
+{#                    <td class="fs-6 text-end">{{ record.PL_VE | date:'Y/m/d' }}</td>#}
+
+                    {#                    {% for value in record %}#}
+                    {#                        <td class="fs-6 text-end">{{ value | date:'Y/m/d'}}</td>#}
+                    {#                    {% endfor %}#}
+                </tr>
+            {% endfor %}
+
+            </tbody>
+        </table>
+        <script>
+            {# 最後的格式 #}
+
+            function dateTimeFormatter(value, row, index) {
+                if (value != null && value != '') {
+                    // 获取年月日时分秒值  slice(-2)过滤掉大于10日期前面的0
+                    var time = new Date(Date.parse(value.replace(/-/g, "/")))
+                    var year = time.getFullYear();
+                    var month = time.getMonth() + 1;
+                    var date = time.getDate();
+                    // 拼接
+                    var result = month + "/" + date;
+                    // 返回
+                    if (year > 0) {
+                        return [result];
+                    }
+                    {
+                        return []
+                    }
+                }
+            }
+
+            function cellStyle(value, row, index, field) {
+                var today = new Date();
+                var date = today.getFullYear() + '-' + (today.getMonth() + 1) + '-' + today.getDate();
+                var oDate1 = new Date(value);
+
+                {#alert(today)#}
+                if (today > oDate1) {
+                    return {
+                        css: {
+                            color: 'black'
+                        }
+                    }
+                }
+                return {
+                    css: {
+                        color: 'blue'
+                    }
+                }
+            }
+
+            $(function () {
+                $('#table').bootstrapTable({
+                    exportDataType: $(this).val(),
+                    exportTypes: ['excel', 'pdf',],
+                })
+            })
+
+        </script>
+
+    </div>
+
+{% endblock %}

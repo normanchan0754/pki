@@ -1,0 +1,364 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block content %}
+    <style>
+        .INFO {
+            color: #198754;
+        }
+
+        .WARNING {
+            color: #fd7e14;
+        }
+
+        .ERROR {
+            color: #dc3545;
+        }
+
+        {% comment %}                tr.selected {
+
+                            background: #92abcd !important;
+
+                        }{% endcomment %}
+        /* Light Theme */
+        #taskTable tbody tr.selected {
+            background: #0d6efd !important;
+            color: #fff !important;
+        }
+
+        #taskTable tbody tr.selected td {
+            color: #fff !important;
+        }
+
+        /* Dark Theme */
+        @media (prefers-color-scheme: dark) {
+
+            #taskTable tbody tr.selected {
+
+                background: #2563eb !important;
+
+            }
+
+        }
+
+        #monitorContainer {
+
+            display: flex;
+
+            gap: 15px;
+
+            height: calc(100vh - 120px);
+
+        }
+
+        #taskPanel {
+
+            width: 380px;
+
+            min-width: 320px;
+
+            overflow: auto;
+
+        }
+
+        #logPanel {
+
+            flex: 1;
+
+            overflow: hidden;
+
+        }
+
+        #logPanel .card {
+
+            height: 100%;
+
+        }
+
+        #taskLog {
+
+            height: 100%;
+
+            overflow: auto;
+
+            font-family: Consolas, monospace;
+
+            font-size: 13px;
+
+            white-space: pre-wrap;
+
+        }
+
+        .log-item{
+    padding:2px 8px;
+    {#border-bottom:1px solid #eee;#}
+    font-family:Consolas, monospace;
+    white-space:nowrap;
+}
+
+.log-time{
+    color:#888;
+    margin-right:10px;
+}
+
+.log-level{
+    font-weight:bold;
+    margin-right:10px;
+}
+
+.log-message{
+    color:#888;
+}
+    </style>
+    <h2>Task Monitor</h2>
+    <div id="monitorStatus"
+         class="mb-2 text-muted">
+    </div>
+
+    <button
+            id="resumeBtn"
+            class="btn btn-primary btn-sm"
+            style="display:none;">
+
+        Resume Monitoring
+
+    </button>
+    <div id="monitorContainer">
+
+        <div id="taskPanel">
+
+            <table id="taskTable"
+                   class="table table-sm table-hover">
+                <thead>
+                <tr>
+                    <th>Task</th>
+                    <th>Status</th>
+                    <th>User</th>
+                    <th>Date</th>
+                    <th>%</th>
+                </tr>
+                </thead>
+
+                <tbody>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div id="logPanel">
+
+            <div class="card h-100">
+
+                <div class="card-header">
+
+                    <div id="logTitle"
+                         style="font-weight:bold;font-size:16px;">
+                        Task Log
+                    </div>
+
+                    <div id="logSubTitle"
+                         style="font-size:12px;color:#666;">
+                    </div>
+
+                </div>
+
+                <div class="card-body"
+                     id="taskLog">
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <script>
+        let autoFollow = true;
+        let currentTaskId = null;
+        let userSelectedTask = false;
+        let taskList = [];
+        const div = document.getElementById("taskLog");
+        div.scrollTop = div.scrollHeight;
+
+        async function showLog(id) {
+
+            userSelectedTask = true;
+            autoFollow = false;
+            currentTaskId = id;
+{% comment %}            if (autoFollow && runningTask) {
+                currentTaskId = runningTask.id;
+            }{% endcomment %}
+
+document.getElementById("resumeBtn").style.display = "";
+            const task =
+                taskList.find(t => t.id == id);
+
+            if (task)
+                updateLogTitle(task);
+
+            await loadLogs();
+            document.getElementById("taskLog").scrollTop = 0;
+            // 更新左边高亮
+            document
+                .querySelectorAll("#taskTable tbody tr")
+                .forEach(function (r) {
+
+                    if (Number(r.dataset.id) === id)
+                        r.classList.add("selected");
+                    else
+                        r.classList.remove("selected");
+
+                });
+
+        }
+
+        async function loadLogs() {
+            console.log("loadLogs", currentTaskId, new Date().toLocaleTimeString());
+            if (currentTaskId == null)
+                return;
+            const response = await fetch(
+                `/pkiapp/task-monitor/log/${currentTaskId}/`
+            );
+            const logs = await response.json();
+            let html = "";
+
+            logs.forEach(function (l) {
+                            console.log(l.level)
+                html += `
+<div class="log-item">
+    <span class="log-time">${l.created_at}</span>
+    <span class="log-level ${l.level}">[${l.level}]</span>
+    <span class="log-message">${l.message}</span>
+</div>`;
+            });
+
+            const div = document.getElementById("taskLog");
+
+            div.innerHTML = html;
+
+            {#div.scrollTop = div.scrollHeight; #卷到最后#}
+            {#div.scrollTop = 0;#}
+        }
+
+        async function loadTasks() {
+
+            const response =
+                await fetch("{% url 'pkiapp:task_monitor_data' %}");
+
+            taskList = await response.json();
+
+            let hasRunning = false;
+            let html = "";
+
+            // ---------- 自动选择任务 ----------
+if (!userSelectedTask &&
+    currentTaskId == null &&
+    taskList.length > 0) {
+
+    let task =
+        taskList.find(t => t.status === "RUNNING");
+
+    if (!task)
+        task = taskList[0];
+
+    currentTaskId = task.id;
+    updateLogTitle(task);
+}
+
+            // ---------- 建立左边列表 ----------
+            taskList.forEach(function (t) {
+
+                let color = "primary";
+
+                if (t.status === "RUNNING") {
+                    color = "warning";
+                    hasRunning = true;
+                }
+
+                if (t.status === "SUCCESS")
+                    color = "success";
+
+                if (t.status === "FAILED")
+                    color = "danger";
+
+                html += `
+<tr
+    data-id="${t.id}"
+    class="${t.id == currentTaskId ? 'selected' : ''}"
+    onclick="showLog(${t.id})"
+    style="cursor:pointer;">
+
+    <td>${t.task}</td>
+
+    <td>
+        <span class="badge bg-${color}">
+            ${t.status}
+        </span>
+    </td>
+<td>
+        ${t.user}
+    </td>
+
+    <td>
+        ${t.started_at}
+    </td>
+
+    <td>${t.percent}%</td>
+
+</tr>
+`;
+
+            });
+
+            document.querySelector("#taskTable tbody").innerHTML = html;
+if (!userSelectedTask)
+    document.getElementById("resumeBtn").style.display = "none";
+            return hasRunning;
+
+        }
+
+        function updateLogTitle(task) {
+
+            document.getElementById("logTitle").innerHTML =
+                task.task;
+
+            document.getElementById("logSubTitle").innerHTML =
+                `
+        <span class="badge bg-primary">${task.module}</span>
+
+        <span class="badge ${
+                    task.status == "RUNNING"
+                        ? "bg-success"
+                        : task.status == "FAILED"
+                            ? "bg-danger"
+                            : "bg-secondary"
+                }">
+
+        ${task.status}
+
+        </span>
+
+        ${task.percent}%
+
+        (${task.current}/${task.total})
+        `;
+
+        }
+
+document
+    .getElementById("resumeBtn")
+    .onclick = function () {
+
+    userSelectedTask = false;
+    autoFollow = true;
+    currentTaskId = null;
+
+    this.style.display = "none";
+};
+    </script>
+    <script src="{% static 'js/pki/task_monitor_page.js' %}"></script>
+{% endblock %}

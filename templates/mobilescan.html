@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>手機 QR Code 掃描器</title>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 10px;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #video {
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid #000;
+        }
+        #canvas {
+            display: none;
+        }
+        #result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            word-break: break-all;
+            width: 100%;
+            max-width: 500px;
+        }
+        #switchCamera {
+            margin-top: 10px;
+            padding: 8px 16px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <h2>手機 QR Code 掃描器</h2>
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+    <div id="result">掃描結果將顯示在這裡</div>
+    <button id="switchCamera">切換攝像頭</button>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const context = canvas.getContext('2d');
+        const result = document.getElementById('result');
+        const switchButton = document.getElementById('switchCamera');
+        let facingMode = 'environment'; // 預設使用後置攝像頭
+
+        function startCamera() {
+            const constraints = {
+                video: {
+                    facingMode: facingMode,
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                }
+            };
+
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(stream => {
+                    video.srcObject = stream;
+                    video.play().catch(err => {
+                        result.textContent = "視訊播放失敗: " + err;
+                    });
+                    video.onloadedmetadata = () => {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        requestAnimationFrame(scanQRCode);
+                    };
+                })
+                .catch(err => {
+                    result.textContent = "無法訪問攝像頭: " + err;
+                    console.error(err);
+                });
+        }
+
+        function scanQRCode() {
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+                if (code) {
+                    result.textContent = '掃描結果: ' + code.data;
+                    setTimeout(() => requestAnimationFrame(scanQRCode), 1000); // 1秒後繼續掃描
+                } else {
+                    result.textContent = '掃描中... 請將 QR Code 置於畫面中';
+                    requestAnimationFrame(scanQRCode);
+                }
+            } else {
+                requestAnimationFrame(scanQRCode);
+            }
+        }
+
+        // 切換攝像頭
+        switchButton.addEventListener('click', () => {
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            startCamera();
+        });
+
+        // 啟動掃描
+        startCamera();
+    </script>
+</body>
+</html>

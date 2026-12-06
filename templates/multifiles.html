@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+{# 注意必须用form标签 #}
+可以顯示PDF 中的圖片
+<form id="upload">
+    {# 需要将csrftoken标签加在form标签中 #}
+    {% csrf_token %}
+    {# 注意每一个input标签必须有name属性 #}
+    <input type="text" name="user" placeholder="姓名">
+    <input type="password" name="pwd" placeholder="密码">accept="pdf/pdf"
+    {# 注意多文件上传设置multiple参数 #}
+    <input type="file" name="files" accept="image/jpeg,image/jpg,image/png,image/gif" multiple>
+    {# 这个提交的按钮不可以是submit也不可是纯button标签～因为它们会默认在再在当前页面自动提交一个get请求 #}
+    <input type="button" id="btn" value="确认">
+</form>
+
+</body>
+<script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
+<script>
+
+    $('#btn').click(function () {
+        {# 注意这里newFormData对象时～将外层form标签的dom对象作为参数传进去 #}
+        var formdata = new FormData($('#upload')[0]);
+
+        $.ajax({
+            url:'{% url "pkiapp:multi_files" %}',
+            type:'post',
+            {# 直接将formdata当作参数传过去，加上下面的设置自动进行了csrftoken认证了 #}
+            data:formdata,
+            processData:false, //不处理数据
+            contentType:false, //不设置内容类型
+            success:function (data) {
+                console.log(data);
+                alert('上传成功啦！');
+            }
+        })
+    })
+
+</script>
+</html>
