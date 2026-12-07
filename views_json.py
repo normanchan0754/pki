@@ -2113,12 +2113,23 @@ def json_project(request, catalog):
     # search_crd = request.GET.get("crd", "").strip()
     search_fct = request.GET.get("fct", "").strip()
 
-    # 1. 基础过滤：直接锁死 catalog 和 used_bool
-    queryset = buyprojectdetail.objects.filter(buyproject__catolog_text=catalog, used_bool=True)
+    # Catalog remains required; USED ONLY controls whether unused rows are included.
+    queryset = buyprojectdetail.objects.filter(buyproject__catolog_text=catalog)
+    used_only = request.GET.get("used_only", "1").strip().lower() not in ("0", "false", "off", "no")
+    if used_only:
+        queryset = queryset.filter(used_bool=True)
 
     # 2. 动态串接过滤（注意：icontains 无法走索引，如果不需要模糊，推荐换成 exact）
     # 这里要改成等号
-    if search_buy:
+    if catalog == 'LEAN':
+        if search_buy:
+            try:
+                month_year, month_number = (int(part) for part in search_buy.split('-', 1))
+                if 1 <= month_number <= 12:
+                    queryset = queryset.filter(prod_date__year=month_year, prod_date__month=month_number)
+            except (TypeError, ValueError):
+                pass
+    elif search_buy:
         queryset = queryset.filter(buy_text__icontains=search_buy)
 
     # if search_crd:

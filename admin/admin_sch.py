@@ -145,7 +145,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
                     'style_text', 'col_text', 'poqty_int', 'crd_date', 'request_date', 'prod_date','CO_text','technician_text')
     list_display_links = ('style_text',)
     list_editable = ('used_bool',)
-    list_filter = ('used_bool', 'buy_text', 'buyproject')
+    list_filter = ('used_bool', 'buy_text','prod_date','ftytext_text',  'buyproject')
     actions = ['update_data']
 
     def get_urls(self):

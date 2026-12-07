@@ -104,6 +104,33 @@
 #bootstrap-table tbody td {
     white-space: nowrap !important;
 }
+
+    #bootstrap-table input.lean-date-filled {
+        background-color: #d1e7dd;
+    }
+
+    #bootstrap-table input.lean-date-overdue-placeholder::placeholder {
+        color: #dc3545;
+        opacity: 1;
+    }
+
+    #bootstrap-table .pinned-basic-column {
+        position: sticky !important;
+        background: #fff;
+    }
+
+    #bootstrap-table thead .pinned-basic-column {
+        background: #f1f4f8 !important;
+        z-index: 5;
+    }
+
+    #bootstrap-table tbody .pinned-basic-column {
+        z-index: 2;
+    }
+
+    #bootstrap-table .pinned-basic-edge {
+        box-shadow: 3px 0 5px -3px rgba(0, 0, 0, .35);
+    }
 </style>
 
     <div class="container-fluid mt-4">
@@ -120,13 +147,19 @@
                     </div>
 
                     <div class="col-md-2">
-                        <label class="form-label small fw-bold text-muted">Buy</label>
+                        <label class="form-label small fw-bold text-muted">{% if current_catalog == 'LEAN' %}Month{% else %}Buy{% endif %}</label>
                         {{ form.buy }}
                     </div>
 
                     <div class="col-md-2">
-                        <label class="form-label small fw-bold text-muted">FCT (Ftytext)</label>
+                        <label class="form-label small fw-bold text-muted">FTY</label>
                         {{ form.fct }}
+                    </div>
+                    <div class="col-auto">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="id-used-only" name="used_only" value="1" {% if used_only %}checked{% endif %}>
+                            <label class="form-check-label small fw-bold text-muted" for="id-used-only">USED ONLY</label>
+                        </div>
                     </div>
                     {% comment %}                    <div class="col-md-2">
                         <label class="form-label small fw-bold text-muted">CRD 截止日期</label>
@@ -147,7 +180,6 @@
         <div class="card shadow-sm">
             <div class="card-body table-responsive table-scroll-x">
                 <div id="toolbar" class="d-flex gap-2 mb-2">
-                    <button id="save" class="btn btn-success btn-sm"><i class="fas fa-save me-1"></i> SAVE</button>
                     <button id="btnExcel"
                             class="btn btn-success btn-sm">
                         <i class="fas fa-file-excel"></i>
@@ -180,7 +212,7 @@
             <div class="modal-content shadow">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title" id="kanbanModalLabel">
-                        <i class="fas fa-calendar-alt me-2"></i>批量編輯看板進度日期
+                        <i class="fas fa-edit me-2"></i>修改基礎欄位
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                             aria-label="Close"></button>
@@ -192,7 +224,28 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-primary px-4" id="btn-save-modal">暫存更新至表格</button>
+                    <button type="button" class="btn btn-primary px-4" id="btn-save-modal">SAVE</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="leanDateModal" tabindex="-1" aria-labelledby="leanDateModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="leanDateModalLabel">填入建議日期</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="lean-suggested-date" class="form-label">建議日期（可修改）</label>
+                    <input type="text" id="lean-suggested-date" class="form-control" autocomplete="off">
+                    <input type="hidden" id="lean-date-row-index">
+                    <input type="hidden" id="lean-date-field">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="btn-confirm-lean-date">確認填入</button>
                 </div>
             </div>
         </div>
@@ -203,9 +256,118 @@
         $(document).ready(function () {
             {#const storageKey = 'myTable_columns_v1';#}
             const catalog = $('#id_catalog').val() || 'default';
+            const isLeanCatalog = catalog === 'LEAN';
             const storageKey = `myTable_columns_${catalog}_v1`;
             var rawColumns = JSON.parse('{{ columnarray|safe }}');
+            const columnSchemaKey = `${storageKey}_schema`;
+            const currentColumnFields = rawColumns.map(col => col.field).filter(Boolean);
+            const currentColumnSignature = currentColumnFields.join('|');
             var dataUrl = "{{ dataurl }}";
+
+            function persistProjectRow(row, onSuccess, onFailure) {
+                $.ajax({
+                    type: 'POST',
+                    url: "{% url 'pkiapp:json_projectsave' %}",
+                    data: {
+                        dataType: 'json',
+                        json: JSON.stringify([row]),
+                        csrfmiddlewaretoken: '{{ csrf_token }}'
+                    },
+                    success: function (response) {
+                        if (response && response.status === 200) {
+                            if (onSuccess) onSuccess();
+                        } else if (onFailure) {
+                            onFailure();
+                        }
+                    },
+                    error: function () {
+                        if (onFailure) onFailure();
+                        alert('即時儲存失敗，請重試。');
+                    }
+                });
+            }
+
+            rawColumns.forEach(col => {
+                if (col.field === 'used_bool') {
+                    col.formatter = function (value, row, index) {
+                        var checked = value === true || value === 1 || value === '1' || value === 'True';
+                        return `<input type="checkbox" class="form-check-input used-bool-editor" data-index="${index}" ${checked ? 'checked' : ''} aria-label="USED">`;
+                    };
+                }
+            });
+
+            function getLeanSuggestedDate(row, ltInt) {
+                if (!isLeanCatalog || !row.prod_date) return '';
+                const match = String(row.prod_date).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (!match) return '';
+                const target = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+                const offset = Number(ltInt);
+                if (!Number.isFinite(offset)) return '';
+                target.setDate(target.getDate() - offset);
+                const year = target.getFullYear();
+                const month = String(target.getMonth() + 1).padStart(2, '0');
+                const day = String(target.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            function isBeforeToday(dateText) {
+                if (!dateText) return false;
+                const today = new Date();
+                const todayYmd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                return dateText < todayYmd;
+            }
+
+            function updatePinnedBasicColumns() {
+                const tableElement = $table[0];
+                if (!tableElement) return;
+
+                tableElement.querySelectorAll('.pinned-basic-column').forEach(cell => {
+                    cell.classList.remove('pinned-basic-column', 'pinned-basic-edge');
+                    cell.style.removeProperty('left');
+                    cell.style.removeProperty('z-index');
+                });
+
+                const basicColumns = rawColumns.filter(col => col.field && col.editor !== 'dateEditor');
+                let leftOffset = 0;
+                let visibleBasicCount = 0;
+                basicColumns.forEach(col => {
+                    const header = Array.from(tableElement.querySelectorAll('thead th[data-field]'))
+                        .find(cell => cell.dataset.field === col.field);
+                    if (!header || header.getBoundingClientRect().width === 0) return;
+
+                    const width = header.getBoundingClientRect().width;
+                    const cellIndex = header.cellIndex;
+                    const cells = [header, ...Array.from(tableElement.querySelectorAll('tbody tr'))
+                        .map(row => row.cells[cellIndex])
+                        .filter(Boolean)];
+                    cells.forEach(cell => {
+                        cell.classList.add('pinned-basic-column');
+                        cell.style.left = `${leftOffset}px`;
+                        cell.style.zIndex = cell.tagName === 'TH' ? '5' : '2';
+                    });
+                    leftOffset += width;
+                    visibleBasicCount += 1;
+                });
+
+                if (visibleBasicCount) {
+                    const lastBasicColumn = basicColumns.slice().reverse().find(col => {
+                        const header = Array.from(tableElement.querySelectorAll('thead th[data-field]'))
+                            .find(cell => cell.dataset.field === col.field);
+                        return header && header.getBoundingClientRect().width > 0;
+                    });
+                    if (lastBasicColumn) {
+                        const lastHeader = Array.from(tableElement.querySelectorAll('thead th[data-field]'))
+                            .find(cell => cell.dataset.field === lastBasicColumn.field);
+                        if (lastHeader) {
+                            const cellIndex = lastHeader.cellIndex;
+                            [lastHeader, ...Array.from(tableElement.querySelectorAll('tbody tr'))
+                                .map(row => row.cells[cellIndex])
+                                .filter(Boolean)]
+                                .forEach(cell => cell.classList.add('pinned-basic-edge'));
+                        }
+                    }
+                }
+            }
 
 
             // 1. 動態映射後端配置，生成 Bootstrap Table 的 columns 陣列
@@ -243,10 +405,16 @@
                                     return bootstrapCol;
                                 }{% endcomment %}
 
-                if (col.editor === "dateEditor") {
+                if (col.field === 'used_bool') {
+                    bootstrapCol.formatter = col.formatter;
+                    bootstrapCol.width = 70;
+                } else if (col.editor === "dateEditor") {
                     bootstrapCol.formatter = function (value, row, index) {
                         var dateVal = value ? value : '';
-                        return `<input type="text" class="form-control form-control-sm editable-date w-100" data-field="${col.field}" data-index="${index}" value="${dateVal}">`;
+                        var placeholder = isLeanCatalog ? getLeanSuggestedDate(row, col.lt_int) : '';
+                        var dateClasses = isLeanCatalog && dateVal ? ' lean-date-filled' : '';
+                        if (isLeanCatalog && !dateVal && isBeforeToday(placeholder)) dateClasses += ' lean-date-overdue-placeholder';
+                        return `<input type="text" class="form-control form-control-sm editable-date w-100${dateClasses}" data-field="${col.field}" data-index="${index}" value="${dateVal}" placeholder="${placeholder}">`;
                     };
                 } else {
                     bootstrapCol.class = "base-column-clickable";
@@ -259,10 +427,24 @@
             // 使用 .one() 確保此恢復邏輯「只在網頁剛打開、第一次渲染表頭時」執行一次，絕對不干擾後續的手動勾選
             $table.one('post-header.bs.table', function () {
                 const saved = localStorage.getItem(storageKey);
-                if (!saved) return;
+                if (!saved) {
+                    localStorage.setItem(columnSchemaKey, currentColumnSignature);
+                    return;
+                }
 
                 try {
                     const visibleFields = JSON.parse(saved);
+                    const previousSignature = localStorage.getItem(columnSchemaKey);
+                    const knownFields = previousSignature ? previousSignature.split('|') : currentColumnFields.slice(0, -1);
+                    const newlyAddedFields = currentColumnFields.filter(field => !knownFields.includes(field));
+                    newlyAddedFields.forEach(field => {
+                        if (!visibleFields.includes(field)) visibleFields.push(field);
+                    });
+                    if (newlyAddedFields.length) {
+                        localStorage.setItem(storageKey, JSON.stringify(visibleFields));
+                    }
+                    localStorage.setItem(columnSchemaKey, currentColumnSignature);
+
                     const allCols = $table.bootstrapTable('getOptions').columns[0] || [];
 
                     allCols.forEach(col => {
@@ -298,7 +480,8 @@
                         catalog: $('#id_catalog').val() || '',
                         buy: $('#id_buy').val() || '',
                         fct: $('#id_fct').val() || '',
-                        crd: $('#id_crd').val() || ''
+                        crd: $('#id_crd').val() || '',
+                        used_only: $('#id-used-only').is(':checked') ? '1' : '0'
                     };
                 },
 
@@ -319,13 +502,26 @@
                 onPostBody: function () {
                     initTableDatePicker();
                     $table.bootstrapTable('resetView');
+                    requestAnimationFrame(updatePinnedBasicColumns);
                 },
 
                 // 點擊單元格事件（彈出 Modal）
                 onClickCell: function (field, value, row, $element) {
                     var clickedColumn = rawColumns.find(c => c.field === field);
 
-                    if (!clickedColumn || clickedColumn.editor === "dateEditor" || field === "used_bool") {
+                    if (isLeanCatalog && clickedColumn && clickedColumn.editor === "dateEditor") {
+                        if (row[field]) return;
+                        var suggestedDate = getLeanSuggestedDate(row, clickedColumn.lt_int);
+                        if (!suggestedDate) return;
+                        var leanRowIndex = parseInt($element.closest('tr').data('index'));
+                        $('#lean-date-row-index').val(leanRowIndex);
+                        $('#lean-date-field').val(field);
+                        $('#lean-suggested-date').val(suggestedDate);
+                        $('#leanDateModal').modal('show');
+                        return;
+                    }
+
+                    if (!clickedColumn || clickedColumn.editor !== "baseEditor") {
                         return;
                     }
 
@@ -333,26 +529,40 @@
                     var $form = $('#modal-kanban-form').empty();
                     $form.append(`<input type="hidden" id="modal-row-index" value="${rowIndex}">`);
 
-                    var firstBaseField = rawColumns[1] ? rawColumns[1].field : '';
-                    var rowName = row[firstBaseField] || '';
-                    $('#kanbanModalLabel').html(`<i class="fas fa-calendar-alt me-2"></i>批量編輯進度日期 <small class="text-warning">(${rowName})</small>`);
+                    $('#kanbanModalLabel').text('修改基礎欄位');
 
-                    rawColumns.forEach(col => {
-                        if (col.editor === "dateEditor") {
-                            var currentVal = row[col.field] || '';
-                            var formGroup = `
-                        <div class="col-md-6 mb-2">
-                            <label class="form-label fw-bold text-dark">${col.title}</label>
-                            <div class="input-group">
-                                <span class="input-group-text"><i class="fas fa-calendar-alt text-secondary"></i></span>
-                                <input type="text" class="form-control modal-datepicker" name="${col.field}" value="${currentVal}" placeholder="請選擇日期">
-                            </div>
-                        </div>`;
-                            $form.append(formGroup);
+                    rawColumns.filter(col => col.editor === "baseEditor" || col.editor === "usedEditor").forEach(col => {
+                        var $group = $('<div>').addClass(col.editor === 'usedEditor' ? 'col-12 mb-2' : 'col-md-6 mb-2');
+                        var $label = $('<label>').addClass('form-label fw-bold text-dark').text(col.title);
+                        var currentValue = row[col.field];
+                        var inputType = col.input_type || 'text';
+                        var $input;
+                        if (inputType === 'checkbox') {
+                            $input = $('<input>').addClass('form-check-input').attr({type: 'checkbox', role: 'switch'}).prop('checked', currentValue === true || currentValue === 1 || currentValue === '1' || currentValue === 'True');
+                        } else if (inputType === 'textarea') {
+                            $input = $('<textarea>').addClass('form-control').attr('rows', 2);
+                        } else {
+                            $input = $('<input>').addClass('form-control').attr('type', inputType);
+                            if (inputType === 'number') $input.attr('step', 'any');
                         }
+                        $input.attr('name', col.field);
+                        if (inputType !== 'checkbox') $input.val(currentValue == null ? '' : currentValue);
+                        if (['customer_text', 'ftytext_text', 'group_text', 'style_text'].includes(col.field)) {
+                            $input.prop('readonly', true).addClass('bg-light');
+                        }
+                        if (col.editor === 'usedEditor') {
+                            var $switch = $('<div>').addClass('form-check form-switch');
+                            $input.attr('id', 'modal-used-bool');
+                            $label.addClass('form-check-label').removeClass('form-label fw-bold text-dark');
+                            $label.attr('for', 'modal-used-bool');
+                            $switch.append($input, $label);
+                            $group.append($switch);
+                        } else {
+                            $group.append($label, $input);
+                        }
+                        $form.append($group);
                     });
 
-                    $('.modal-datepicker').flatpickr({dateFormat: "Y-m-d", allowInput: true});
                     $('#kanbanModal').modal('show');
                 }
             });
@@ -362,6 +572,34 @@
                 const cols = $table.bootstrapTable('getVisibleColumns');
                 const visibleFields = cols.map(c => c.field).filter(f => f); // 過濾掉 undefined
                 localStorage.setItem(storageKey, JSON.stringify(visibleFields));
+                localStorage.setItem(columnSchemaKey, currentColumnSignature);
+                requestAnimationFrame(updatePinnedBasicColumns);
+            });
+
+            $table.on('post-header.bs.table reset-view.bs.table', function () {
+                requestAnimationFrame(updatePinnedBasicColumns);
+            });
+            $('#id_catalog').on('change', function () {
+                $('#myform').trigger('submit');
+            });
+            $(window).on('resize', function () {
+                requestAnimationFrame(updatePinnedBasicColumns);
+            });
+
+            $(document).off('change.projectUsed', '.used-bool-editor').on('change.projectUsed', '.used-bool-editor', function () {
+                var index = parseInt($(this).data('index'));
+                var tableData = $table.bootstrapTable('getData');
+                if (!tableData[index]) return;
+                var row = tableData[index];
+                var previousValue = row.used_bool;
+                row.used_bool = this.checked;
+                persistProjectRow(row, null, function () {
+                    row.used_bool = previousValue;
+                    $table.bootstrapTable('updateRow', {index: index, row: row});
+                });
+            });
+            $('#id-used-only').on('change', function () {
+                $table.bootstrapTable('refresh');
             });
 
             // 函數：初始化主表格中的行內日期輸入框
@@ -369,6 +607,7 @@
                 $('.editable-date').flatpickr({
                     dateFormat: "Y-m-d",
                     allowInput: true,
+                    clickOpens: !isLeanCatalog,
                     onClose: function (selectedDates, dateStr, instance) {
                         var $input = $(instance.element);
                         var index = parseInt($input.data('index'));
@@ -376,46 +615,84 @@
 
                         var tableData = $table.bootstrapTable('getData');
                         if (tableData[index]) {
+                            var previousDate = tableData[index][field];
                             tableData[index][field] = dateStr;
+                            if (previousDate !== dateStr) {
+                                var row = tableData[index];
+                                persistProjectRow(row, null, function () {
+                                    row[field] = previousDate;
+                                    $table.bootstrapTable('updateRow', {index: index, row: row});
+                                });
+                            }
+                        }
+                        if (isLeanCatalog) {
+                            if (dateStr) {
+                                $input.addClass('lean-date-filled').removeClass('lean-date-overdue-placeholder');
+                            } else {
+                                var column = rawColumns.find(c => c.field === field);
+                                var placeholderDate = column ? getLeanSuggestedDate(tableData[index] || {}, column.lt_int) : '';
+                                $input.removeClass('lean-date-filled').toggleClass('lean-date-overdue-placeholder', isBeforeToday(placeholderDate));
+                            }
                         }
                     }
                 });
+                if (isLeanCatalog) {
+                    $('.editable-date').off('click.leanDate').on('click.leanDate', function () {
+                        if (this.value && this._flatpickr) this._flatpickr.open();
+                    });
+                }
             }
+
+            $('#lean-suggested-date').flatpickr({dateFormat: "Y-m-d", allowInput: true});
+            $('#btn-confirm-lean-date').click(function () {
+                var rowIndex = parseInt($('#lean-date-row-index').val());
+                var field = $('#lean-date-field').val();
+                var dateValue = $('#lean-suggested-date').val().trim();
+                var dateMatch = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                var parsedDate = dateMatch ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3])) : null;
+                if (!parsedDate || parsedDate.getFullYear() !== Number(dateMatch[1]) || parsedDate.getMonth() !== Number(dateMatch[2]) - 1 || parsedDate.getDate() !== Number(dateMatch[3])) {
+                    alert('請輸入有效日期（YYYY-MM-DD）。');
+                    return;
+                }
+
+                var tableData = $table.bootstrapTable('getData');
+                if (!tableData[rowIndex]) return;
+                var row = tableData[rowIndex];
+                var previousValue = row[field];
+                row[field] = dateValue;
+                var $dateInput = $(`.editable-date[data-index="${rowIndex}"][data-field="${field}"]`);
+                $dateInput.val(dateValue).addClass('lean-date-filled').removeClass('lean-date-overdue-placeholder');
+                if ($dateInput[0] && $dateInput[0]._flatpickr) {
+                    $dateInput[0]._flatpickr.setDate(dateValue, false);
+                }
+                persistProjectRow(row, function () {
+                    $('#leanDateModal').modal('hide');
+                }, function () {
+                    row[field] = previousValue;
+                    $table.bootstrapTable('updateRow', {index: rowIndex, row: row});
+                });
+            });
 
             // Modal 暫存回寫主表格
             $('#btn-save-modal').click(function () {
                 var index = parseInt($('#modal-row-index').val());
-                var formData = $('#modal-kanban-form').serializeArray();
                 var tableData = $table.bootstrapTable('getData');
-
-                formData.forEach(item => {
-                    if (tableData[index]) {
-                        tableData[index][item.name] = item.value;
-                    }
-                    $(`.editable-date[data-index="${index}"][data-field="${item.name}"]`).val(item.value);
+                if (!tableData[index]) return;
+                var row = tableData[index];
+                var previousRow = Object.assign({}, row);
+                $('#modal-kanban-form').find(':input[name]').each(function () {
+                    row[this.name] = this.type === 'checkbox' ? this.checked : this.value;
                 });
-
-                $('#kanbanModal').modal('hide');
-            });
-
-            // 大儲存按鈕：上傳完整 JSON 數據
-            $("#save").click(function () {
-                var tableData = $table.bootstrapTable('getData');
-
-                $.ajax({
-                    type: "post",
-                    url: "{% url 'pkiapp:json_projectsave' %}",
-                    data: {
-                        'dataType': 'json',
-                        'json': JSON.stringify(tableData),
-                        'csrfmiddlewaretoken': '{{ csrf_token }}',
-                    },
-                    success: function () {
-                        alert("儲存成功！");
-                    },
-                    error: function () {
-                        alert("儲存失敗。");
-                    }
+                var $saveButton = $('#btn-save-modal').prop('disabled', true);
+                persistProjectRow(row, function () {
+                    $table.bootstrapTable('updateRow', {index: index, row: row});
+                    requestAnimationFrame(updatePinnedBasicColumns);
+                    $('#kanbanModal').modal('hide');
+                    $saveButton.prop('disabled', false);
+                }, function () {
+                    Object.assign(row, previousRow);
+                    $table.bootstrapTable('updateRow', {index: index, row: row});
+                    $saveButton.prop('disabled', false);
                 });
             });
         });

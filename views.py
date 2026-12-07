@@ -20,7 +20,7 @@ from .sunrise import *
 from .connect_server import *
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
-from .models.models_base import Events, Video, Tag, TaskProgress
+from .models.models_base import Events, Video, Tag, TaskProgress, Factory
 from .views_json import *
 from .page_componet import *
 # from .myunit import *
@@ -209,16 +209,67 @@ class GroupAutocompleteView(View):
 
 
 def project_show(request, catalog):
-    # 无论 GET 还是 POST，先获取当前要查询的 catalog
-    current_catalog = catalog
+    # Resolve catalog first so LEAN can use month choices for its BUY filter.
+    current_catalog = request.POST.get("catalog", catalog) if request.method == "POST" else catalog
+    used_only = request.method != "POST" or request.POST.get("used_only") == "1"
 
     if request.method == "POST":
         form = Gen_catalog_Form(request.POST)
-        if form.is_valid():
-            current_catalog = form.cleaned_data["catalog"]
     else:
         # GET 请求时，初始化表单并默认选中 URL 传进来的 catalog
         form = Gen_catalog_Form(initial={'catalog': current_catalog})
+
+    lean_month_choices = []
+    if current_catalog == 'LEAN':
+        month_dates = buyprojectdetail.objects.filter(
+            buyproject__catolog_text='LEAN', prod_date__isnull=False
+        ).dates('prod_date', 'month', order='DESC')
+        lean_month_choices = [(month.strftime('%Y-%m'), month.strftime('%Y-%m')) for month in month_dates]
+        month_values = {value for value, _ in lean_month_choices}
+        form.fields['buy'].label = 'Month'
+        form.fields['buy'].choices = lean_month_choices
+        form.fields['buy'].required = bool(lean_month_choices)
+        if request.method == 'POST':
+            selected_month = request.POST.get('buy', '')
+            if selected_month not in month_values and lean_month_choices:
+                form_data = request.POST.copy()
+                form_data['buy'] = lean_month_choices[0][0] if lean_month_choices else ''
+                form = Gen_catalog_Form(form_data)
+                form.fields['buy'].label = 'Month'
+                form.fields['buy'].choices = lean_month_choices
+                form.fields['buy'].required = True
+        elif lean_month_choices:
+            form.initial['buy'] = lean_month_choices[0][0]
+    elif request.method == 'POST':
+        available_buys = {value for value, _ in form.fields['buy'].choices}
+        selected_buy = request.POST.get('buy', '')
+        if selected_buy not in available_buys:
+            form_data = request.POST.copy()
+            form_data['buy'] = ''
+            form = Gen_catalog_Form(form_data)
+
+    fty_choices = [('', '-- ALL --')] + list(
+        Factory.objects.filter(belong_text='PKI').order_by('name').values_list('name', 'name')
+    )
+    form.fields['fct'].label = 'FTY'
+    form.fields['fct'].choices = fty_choices
+    if request.method == 'POST' and request.POST.get('fct', '') not in {value for value, _ in fty_choices}:
+        form_data = request.POST.copy()
+        form_data['fct'] = ''
+        if current_catalog == 'LEAN':
+            selected_month = request.POST.get('buy', '')
+            if selected_month not in month_values:
+                form_data['buy'] = lean_month_choices[0][0] if lean_month_choices else ''
+        form = Gen_catalog_Form(form_data)
+        form.fields['fct'].label = 'FTY'
+        form.fields['fct'].choices = fty_choices
+        if current_catalog == 'LEAN':
+            form.fields['buy'].label = 'Month'
+            form.fields['buy'].choices = lean_month_choices
+            form.fields['buy'].required = bool(lean_month_choices)
+
+    if request.method == 'POST' and form.is_valid():
+        current_catalog = form.cleaned_data.get('catalog') or current_catalog
 
     # 统一动态生成数据源 URL
     dataurl = reverse('pkiapp:json_project', kwargs={'catalog': current_catalog})
@@ -228,7 +279,7 @@ def project_show(request, catalog):
     project_obj = buyproject.objects.filter(catolog_text=current_catalog).prefetch_related('kanban').first()
 
     columnlist = []
-    kanban_names = []
+    kanbans = []
 
     if project_obj:
         # 解析基础列
@@ -241,9 +292,16 @@ def project_show(request, catalog):
                 except json.JSONDecodeError:
                     columnlist = []
 
-        # --- 核心性能优化 2：直接从内存/已预加载的对象中提取看板名称，不再重复查库 ---
-        # 如果是 ManyToManyField，用 .all()；如果是普通外键，上面用 select_related
-        kanban_names = [k.name for k in project_obj.kanban.all() if k.name]
+        # 依 BUYPROJECT 已保存的 KANBAN 順序生成前端欄位，未設定過順序時按名稱排列。
+        kanban_items = [k for k in project_obj.kanban.all() if k.name]
+        kanban_by_id = {str(k.pk): k for k in kanban_items}
+        saved_kanban_order = [str(item_id) for item_id in (project_obj.kanban_order_json or [])]
+        kanbans = [kanban_by_id[item_id] for item_id in saved_kanban_order if item_id in kanban_by_id]
+        ordered_ids = {str(k.pk) for k in kanbans}
+        kanbans.extend(sorted(
+            (k for k in kanban_items if str(k.pk) not in ordered_ids),
+            key=lambda k: (k.name.casefold(), k.pk),
+        ))
 
     # 构造前端所需的列配置
     columnarray = []
@@ -252,33 +310,51 @@ def project_show(request, catalog):
     columnarray.append({
         'title': 'USED',
         'field': 'used_bool',
+        'editor': 'usedEditor',
+        'input_type': 'checkbox',
         'formatter': "tickCross"
     })
 
     # --- 核心性能优化 3：字典推导式移到循环外（只执行一次） ---
     field_dic = {field.name: field.verbose_name for field in buyprojectdetail._meta.fields}
+    model_fields = {field.name: field for field in buyprojectdetail._meta.fields}
 
     # 2. 基础栏位
     for col in columnlist:
         vartitle = field_dic.get(col, col).replace("\n", "")
+        model_field = model_fields.get(col)
+        internal_type = model_field.get_internal_type() if model_field else 'CharField'
+        if internal_type in ('DateField', 'DateTimeField'):
+            input_type = 'date'
+        elif internal_type in ('IntegerField', 'BigIntegerField', 'SmallIntegerField', 'PositiveIntegerField', 'PositiveSmallIntegerField', 'FloatField', 'DecimalField'):
+            input_type = 'number'
+        elif internal_type in ('TextField',):
+            input_type = 'textarea'
+        else:
+            input_type = 'text'
         columnarray.append({
             'title': vartitle,
             'field': col,
+            'editor': 'baseEditor',
+            'input_type': input_type,
             'width': 80,
             'widthUnit': 'px'
         })
 
     # 3. 看板/进度日期栏位 (基于前面一次性提取的普通 List 循环，速度极快)
-    for i, name in enumerate(kanban_names):
-        vartitle = name.replace("\n", "")
-        columnarray.append({
+    for i, kanban in enumerate(kanbans):
+        vartitle = kanban.name.replace("\n", "")
+        kanban_column = {
             'title': vartitle,
             'field': f"f{i + 1}_plan_date",
             'editor': 'dateEditor',
             'width': 120,
             'widthUnit': 'px',
             'visible': True
-        })
+        }
+        if current_catalog == 'LEAN':
+            kanban_column['lt_int'] = kanban.lt_int
+        columnarray.append(kanban_column)
 
     # 序列化传给前端
     columnarray_json = json.dumps(columnarray, cls=DjangoJSONEncoder)
@@ -287,7 +363,9 @@ def project_show(request, catalog):
     context = {
         'form': form,
         'dataurl': dataurl,
-        'columnarray': columnarray_json
+        'columnarray': columnarray_json,
+        'current_catalog': current_catalog,
+        'used_only': used_only,
     }
     return render(request, 'projectshow.html', context)
 
