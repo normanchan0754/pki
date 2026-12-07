@@ -201,38 +201,39 @@
                         title: 'TOTAL IE'
                     },
                     {
+                        field: 'ie_pcs_hour',
+                        title: 'IE PCS/H',
+                        formatter: function (value, row) {
+                            const ws = parseFloat(row.ws) || 0;
+                            const totalIe = parseFloat(row.total_ie) || 0;
+                            if (totalIe <= 0) return '0';
+                            return (ws / (totalIe / 3600)).toFixed(1);
+                        }
+                    },
+                    {
                         field: 'chinh_ie',
-                        title: 'CHINH IE'
+                        title: 'CH IE'
                     },
                     {
                         field: 'chinh_takt',
-                        title: 'CHINH TT'
+                        title: 'CH TT'
                     },
                     {
                         field: 'chinh_pcs_hour',
                         title: 'PCS/H'
                     },
                     {
+                        field: 'pcs_8h',
+                        title: 'PCS/8H',
+                        formatter: function (value, row) {
+                            const pcsPerHour = parseFloat(row.chinh_pcs_hour) || 0;
+                            return (8 * pcsPerHour).toFixed(1);
+                        }
+                    },
+                    {
                         field: 'phu_ie',
                         title: 'PHU IE'
                     },
-
-
-                    {
-                        field: 'ie_ratio',
-                        title: 'IE%',
-                        align: 'right',
-                        formatter: function (value) {
-                            value = Math.round(value || 0);
-                            let cls = 'text-success';
-                            if (value >= 15)
-                                cls = 'text-danger';
-                            else if (value >= 10)
-                                cls = 'text-warning';
-                            return `<span class="${cls} fw-bold">${value}%</span>`;
-                        }
-                    },
-
                     {
                         field: 'balance',
                         title: 'BAL%',
