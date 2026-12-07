@@ -259,10 +259,23 @@ def layout_json(request):
     if update_date:
         qs = qs.filter(update_date__date__gte=update_date)
 
+    online_date = request.GET.get('online_date')
+    if online_date:
+        planned_factory_styles = Plan_erp.objects.filter(
+            plandate_date__gt=online_date
+        ).exclude(
+            ftystyle_text=''
+        ).values('ftystyle_text').distinct()
+        qs = qs.filter(style_no__in=Subquery(planned_factory_styles))
+
     qs = qs.order_by('-update_date')
 
     for row in qs:
         summary = calc_layout_list_summary(row)
+        ie_pcs_hour = (
+            summary['ws_count'] / (summary['total_ie'] / 3600)
+            if summary['total_ie'] > 0 else 0
+        )
 
         data.append({
             'id': row.id,
@@ -272,6 +285,8 @@ def layout_json(request):
             'remark': row.remark,
             'ops': row.operation_count,
             'ws': summary['ws_count'],
+            'ie_pcs_hour': round(ie_pcs_hour, 1),
+            'pcs_8h': round(summary['chinh_pcs_hour'] * 8),
 
             'chinh_takt': summary['chinh_takt'],
             'chinh_pcs_hour': summary['chinh_pcs_hour'],

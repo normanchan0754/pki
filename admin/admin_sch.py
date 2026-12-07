@@ -13,7 +13,9 @@ from django.db.models import Q, Min, Avg, OuterRef, Subquery, Sum
 from django.contrib.admin.models import LogEntry
 from django.contrib.admin import SimpleListFilter
 from django.urls import resolve, path
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 def get_myfields_withcolor(mygroup, typestr, colbool):  # p for plan , c for close 3.both plan,close
     schcodelist = sch_group.objects.filter(schgroup_text=mygroup)
     list = []
@@ -134,6 +136,7 @@ class buyprojectdetailTabularInline(admin.TabularInline):  # StackInLine
 
     fields = ["ftytext_text", 'style_text']
 class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
+    change_list_template = 'admin/pki/buyprojectdetail/change_list.html'
     fields = ('used_bool', 'buyproject', 'customer_text', 'buy_text', 'season_text', 'ftytext_text', 'group_text',
               'style_text', 'col_text', 'poqty_int', 'crd_date', 'request_date', 'prod_date',)
     list_display = ('used_bool', 'buyproject', 'customer_text', 'buy_text', 'season_text', 'ftytext_text', 'group_text',
@@ -141,7 +144,66 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     list_display_links = ('buy_text',)
     list_editable = ('used_bool',)
     list_filter = ('used_bool', 'buy_text', 'buyproject')
-    actions = ['new_buy', 'update_data']
+    actions = ['update_data']
+
+    def get_urls(self):
+        custom_urls = [
+            path(
+                'new-buy/',
+                self.admin_site.admin_view(self.new_buy_view),
+                name=f'{self.model._meta.app_label}_{self.model._meta.model_name}_new_buy',
+            ),
+        ]
+        return custom_urls + super().get_urls()
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        route_name = (
+            f'{self.admin_site.name}:'
+            f'{self.model._meta.app_label}_{self.model._meta.model_name}_new_buy'
+        )
+        extra_context['new_buy_url'] = reverse(route_name)
+        return super().changelist_view(request, extra_context=extra_context)
+
+    def new_buy_view(self, request):
+        if not self.has_change_permission(request):
+            self.message_user(request, '沒有新增 BUY 的權限。', level='ERROR')
+            return redirect(reverse(
+                f'{self.admin_site.name}:{self.model._meta.app_label}_'
+                f'{self.model._meta.model_name}_changelist'
+            ))
+
+        changelist_url = reverse(
+            f'{self.admin_site.name}:{self.model._meta.app_label}_'
+            f'{self.model._meta.model_name}_changelist'
+        )
+        if request.method != 'POST':
+            return redirect(changelist_url)
+
+        add_method = request.POST.get('add_method', '').strip()
+        selected_ids = request.POST.getlist('_selected_action')
+        queryset = self.get_queryset(request).filter(pk__in=selected_ids)
+
+        if add_method == 'buy':
+            self.new_buy(request, queryset)
+        elif add_method == 'production_month':
+            self.message_user(
+                request,
+                '生產月新增方式待定；目前沒有新增任何資料。',
+                level='INFO',
+            )
+        else:
+            self.message_user(request, '請選擇有效的新增方式。', level='ERROR')
+
+        next_url = request.POST.get('next', '')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
+        return redirect(changelist_url)
+
     @admin.action(description='NEW BUY', permissions=['change'])
     def new_buy(modeladmin, request, queryset):
         # =========================================================

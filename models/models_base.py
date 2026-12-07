@@ -428,7 +428,7 @@ class KANBAN(models.Model):
     """
     name = models.CharField(max_length=30, unique=True)
     memo = models.CharField(max_length=30, blank=True,unique=False)
-
+    lt_int =  models.IntegerField(default=0, verbose_name='工區')
     def __unicode__(self):
         return self.name
     def __str__(self):

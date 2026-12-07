@@ -1,0 +1,120 @@
+{% extends "admin/import_export/change_list_import_export.html" %}
+
+{% block object-tools-items %}
+    {% if has_change_permission %}
+        <li>
+            <button type="button" class="button" id="new-buy-open">NEW BUY</button>
+            <dialog id="new-buy-dialog" class="new-buy-dialog" aria-labelledby="new-buy-title">
+                <form method="post" action="{{ new_buy_url }}" id="new-buy-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <div class="new-buy-dialog-header">
+                        <h2 id="new-buy-title">選擇新增方式</h2>
+                        <button type="button" class="new-buy-close" id="new-buy-close" aria-label="關閉">×</button>
+                    </div>
+                    <p>請在列表勾選資料。BUY 方式需恰好勾選一筆。</p>
+                    <div id="new-buy-selected-rows"></div>
+                    <fieldset class="new-buy-methods">
+                        <legend>新增方式</legend>
+                        <label><input type="radio" name="add_method" value="buy" checked> BUY</label>
+                        <label><input type="radio" name="add_method" value="production_month"> 生產月（新增方式待定）</label>
+                    </fieldset>
+                    <div class="new-buy-dialog-actions">
+                        <button type="button" class="button" id="new-buy-cancel">取消</button>
+                        <button type="submit" class="button default">確定</button>
+                    </div>
+                </form>
+            </dialog>
+        </li>
+    {% endif %}
+    {% include "admin/import_export/change_list_import_item.html" %}
+    {% include "admin/import_export/change_list_export_item.html" %}
+    {{ block.super }}
+{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        .new-buy-dialog {
+            width: min(440px, calc(100vw - 32px));
+            border: 0;
+            border-radius: 8px;
+            padding: 20px 24px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, .28);
+        }
+        .new-buy-dialog::backdrop {
+            background: rgba(0, 0, 0, .45);
+        }
+        .new-buy-dialog-header,
+        .new-buy-dialog-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .new-buy-dialog-header h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+        .new-buy-close {
+            border: 0;
+            background: transparent;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        .new-buy-methods {
+            display: grid;
+            gap: 12px;
+            margin: 18px 0;
+        }
+        .new-buy-methods label {
+            cursor: pointer;
+        }
+        .new-buy-dialog-actions {
+            justify-content: flex-end;
+        }
+    </style>
+{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const openButton = document.getElementById('new-buy-open');
+            const dialog = document.getElementById('new-buy-dialog');
+            const selectedRows = document.getElementById('new-buy-selected-rows');
+            const closeButton = document.getElementById('new-buy-close');
+            const cancelButton = document.getElementById('new-buy-cancel');
+            const form = document.getElementById('new-buy-form');
+            if (!openButton || !dialog || !selectedRows || !form) return;
+
+            openButton.addEventListener('click', function () {
+                const checkedRows = document.querySelectorAll(
+                    '#changelist-form input[name="_selected_action"]:checked'
+                );
+                if (!checkedRows.length) {
+                    window.alert('請先在列表勾選資料。');
+                    return;
+                }
+
+                selectedRows.replaceChildren();
+                checkedRows.forEach(function (checkbox) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = '_selected_action';
+                    input.value = checkbox.value;
+                    selectedRows.appendChild(input);
+                });
+                dialog.showModal();
+            });
+
+            [closeButton, cancelButton].forEach(function (button) {
+                if (button) button.addEventListener('click', () => dialog.close());
+            });
+
+            dialog.addEventListener('click', function (event) {
+                if (event.target === dialog) dialog.close();
+            });
+        });
+    </script>
+{% endblock %}

@@ -15,7 +15,7 @@
 
                     <div class="row g-2 align-items-end">
 
-                        <div class="col-md-4">
+                        <div class="col-md-3">
 
                             <label class="form-label mb-1">
                                 Style No
@@ -35,6 +35,19 @@
 
                             <input
                                     id="search_date"
+                                    type="date"
+                                    class="form-control">
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label mb-1">
+                                上線日期（PLAN_ERP 目標日期晚於）
+                            </label>
+
+                            <input
+                                    id="search_online_date"
                                     type="date"
                                     class="form-control">
 
@@ -164,7 +177,23 @@
 
     </div>
     <script>
+        function localTodayString() {
+            const today = new Date();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            return `${today.getFullYear()}-${month}-${day}`;
+        }
+
+        function formatLayoutNumber(value, fractionDigits = 0) {
+            const number = Number(value);
+            if (!Number.isFinite(number)) return '';
+            return new Intl.NumberFormat('en-US', {
+                maximumFractionDigits: fractionDigits
+            }).format(number);
+        }
+
         $(function () {
+            $('#search_online_date').val(localTodayString());
             $('#layoutTable').bootstrapTable({
 
                 url:
@@ -176,68 +205,91 @@
 
                 pageSize: 20,
 
+                sortable: true,
+
+                queryParams: function (params) {
+                    return Object.assign(params, {
+                        style_no: $('#search_style').val(),
+                        update_date: $('#search_date').val(),
+                        online_date: $('#search_online_date').val()
+                    });
+                },
+
                 columns: [
 
                     {
                         field: 'style_no',
-                        title: 'STYLE'
+                        title: 'STYLE',
+                        sortable: true
                     },
 
                     {
                         field: 'version',
-                        title: 'LINE'
+                        title: 'LINE',
+                        sortable: true
                     },
 
                     {
-                        field: 'remark',
-                        title: 'REMARK'
-                    },
-                    {
                         field: 'ws',
-                        title: 'WS'
+                        title: 'WS',
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value)
                     },
                     {
                         field: 'total_ie',
-                        title: 'TOTAL IE'
+                        title: 'TOTAL IE',
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value)
                     },
                     {
                         field: 'ie_pcs_hour',
                         title: 'IE PCS/H',
-                        formatter: function (value, row) {
-                            const ws = parseFloat(row.ws) || 0;
-                            const totalIe = parseFloat(row.total_ie) || 0;
-                            if (totalIe <= 0) return '0';
-                            return (ws / (totalIe / 3600)).toFixed(1);
-                        }
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value, 1)
                     },
                     {
                         field: 'chinh_ie',
-                        title: 'CH IE'
+                        title: 'CH IE',
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value)
                     },
                     {
                         field: 'chinh_takt',
-                        title: 'CH TT'
+                        title: 'CH TT',
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value)
                     },
                     {
                         field: 'chinh_pcs_hour',
-                        title: 'PCS/H'
+                        title: 'PCS/H',
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value, 1)
                     },
                     {
                         field: 'pcs_8h',
                         title: 'PCS/8H',
-                        formatter: function (value, row) {
-                            const pcsPerHour = parseFloat(row.chinh_pcs_hour) || 0;
-                            return (8 * pcsPerHour).toFixed(1);
-                        }
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(Math.round(Number(value) || 0))
                     },
                     {
                         field: 'phu_ie',
-                        title: 'PHU IE'
+                        title: 'PHU IE',
+                        align: 'right',
+                        sortable: true,
+                        formatter: value => formatLayoutNumber(value)
                     },
                     {
                         field: 'balance',
                         title: 'BAL%',
                         align: 'right',
+                        sortable: true,
                         formatter: function (value) {
                             value = Math.round(value || 0);
                             let cls = 'text-danger';
@@ -245,25 +297,26 @@
                                 cls = 'text-success';
                             else if (value >= 80)
                                 cls = 'text-warning';
-                            return `<span class="${cls} fw-bold">${value}%</span>`;
+                            return `<span class="${cls} fw-bold">${formatLayoutNumber(value)}%</span>`;
                         }
-                    },
-                    {
-                        field: 'status',
-                        title: 'STATUS'
-                    },
-
-
-                    {
-                        field: 'update_date',
-                        title: 'LAST UPDATE'
                     },
                     {
                         field: 'id',
                         title: 'ACTION',
+                        sortable: true,
 
                         formatter:
                         actionFormatter
+                    },
+                    {
+                        field: 'status',
+                        title: 'STATUS',
+                        sortable: true
+                    },
+                    {
+                        field: 'update_date',
+                        title: 'LAST UPDATE',
+                        sortable: true
                     }
                 ]
 
@@ -272,21 +325,7 @@
 
         function searchLayout() {
 
-            $('#layoutTable')
-                .bootstrapTable(
-                    'refresh',
-                    {
-                        query: {
-
-                            style_no:
-                                $('#search_style').val(),
-
-                            update_date:
-                                $('#search_date').val()
-
-                        }
-                    }
-                );
+            $('#layoutTable').bootstrapTable('refresh');
 
         }
 
@@ -296,9 +335,18 @@
 
             $('#search_date').val('');
 
+            $('#search_online_date').val(localTodayString());
+
             $('#layoutTable')
                 .bootstrapTable(
-                    'refresh'
+                    'refresh',
+                    {
+                        query: {
+                            style_no: '',
+                            update_date: '',
+                            online_date: ''
+                        }
+                    }
                 );
 
         }
