@@ -1,35 +1,59 @@
-{% extends "admin/import_export/change_list_import_export.html" %}
+{% extends "admin/change_list.html" %}
+{% load i18n admin_urls %}
 
-{% block object-tools-items %}
-    {% if has_change_permission %}
-        <li>
-            <button type="button" class="button" id="new-buy-open">NEW BUY</button>
-            <dialog id="new-buy-dialog" class="new-buy-dialog" aria-labelledby="new-buy-title">
-                <form method="post" action="{{ new_buy_url }}" id="new-buy-form">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <div class="new-buy-dialog-header">
-                        <h2 id="new-buy-title">選擇新增方式</h2>
-                        <button type="button" class="new-buy-close" id="new-buy-close" aria-label="關閉">×</button>
-                    </div>
-                    <p>請在列表勾選資料。BUY 方式需恰好勾選一筆。</p>
-                    <div id="new-buy-selected-rows"></div>
-                    <fieldset class="new-buy-methods">
-                        <legend>新增方式</legend>
-                        <label><input type="radio" name="add_method" value="buy" checked> BUY</label>
-                        <label><input type="radio" name="add_method" value="production_month"> 生產月（新增方式待定）</label>
-                    </fieldset>
-                    <div class="new-buy-dialog-actions">
-                        <button type="button" class="button" id="new-buy-cancel">取消</button>
-                        <button type="submit" class="button default">確定</button>
-                    </div>
-                </form>
-            </dialog>
-        </li>
-    {% endif %}
-    {% include "admin/import_export/change_list_import_item.html" %}
-    {% include "admin/import_export/change_list_export_item.html" %}
-    {{ block.super }}
+{% block object-tools %}
+    <ul class="object-tools">
+        {% block object-tools-items %}
+            {% if can_new_buy %}
+                <li>
+                    <a href="#" class="import_link" id="new-buy-open">NEW BUY</a>
+                    <dialog id="new-buy-dialog" class="new-buy-dialog" aria-labelledby="new-buy-title">
+                        <form method="post" action="{{ new_buy_url }}" id="new-buy-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <div class="new-buy-dialog-header">
+                                <h2 id="new-buy-title">選擇新增方式</h2>
+                                <button type="button" class="new-buy-close" id="new-buy-close" aria-label="關閉">×</button>
+                            </div>
+                            <label class="new-buy-project-field" for="new-buyproject-id">
+                                <span>BUYPROJECT（必選）</span>
+                                <select name="buyproject_id" id="new-buyproject-id" required>
+                                    <option value="">請選擇 BUYPROJECT</option>
+                                    {% for project in new_buyprojects %}
+                                        <option value="{{ project.pk }}" data-catalog="{{ project.catolog_text }}">{{ project.catolog_text }}{% if project.proname_text %} - {{ project.proname_text }}{% endif %}{% if project.promemo_text %}（{{ project.promemo_text }}）{% endif %}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            <fieldset class="new-buy-methods">
+                                <legend>新增方式</legend>
+                                <label class="new-buy-method-option">
+                                    <span><input type="radio" name="add_method" value="buy" checked> BUY</span>
+                                    <input type="text" name="buy_value" id="new-buy-value" autocomplete="off" placeholder="輸入 BUY" required>
+                                </label>
+                                <label class="new-buy-method-option">
+                                    <span><input type="radio" name="add_method" value="production_month"> 生產月</span>
+                                    <input type="month" name="production_month_value" id="new-production-month-value" disabled>
+                                </label>
+                            </fieldset>
+                            <div class="new-buy-dialog-actions">
+                                <button type="button" class="button" id="new-buy-cancel">取消</button>
+                                <button type="submit" class="button default">確定</button>
+                            </div>
+                        </form>
+                    </dialog>
+                </li>
+            {% endif %}
+            {% if has_import_permission %}
+                <li><a href="{% url opts|admin_urlname:'import' %}" class="import_link">{% translate "Import" %}</a></li>
+            {% endif %}
+            {% if has_export_permission %}
+                <li><a href="{% url opts|admin_urlname:'export' %}{{ cl.get_query_string }}" class="export_link">{% translate "Export" %}</a></li>
+            {% endif %}
+            {% if has_add_permission %}
+                {{ block.super }}
+            {% endif %}
+        {% endblock %}
+    </ul>
 {% endblock %}
 
 {% block extrastyle %}
@@ -67,8 +91,27 @@
             gap: 12px;
             margin: 18px 0;
         }
-        .new-buy-methods label {
+        .new-buy-project-field {
+            display: grid;
+            gap: 6px;
+            margin-top: 16px;
+        }
+        .new-buy-project-field select {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 7px 9px;
+        }
+        .new-buy-method-option {
+            display: grid;
+            grid-template-columns: 130px minmax(160px, 1fr);
+            align-items: center;
+            gap: 12px;
             cursor: pointer;
+        }
+        .new-buy-method-option input[type="text"] {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 7px 9px;
         }
         .new-buy-dialog-actions {
             justify-content: flex-end;
@@ -82,30 +125,42 @@
         document.addEventListener('DOMContentLoaded', function () {
             const openButton = document.getElementById('new-buy-open');
             const dialog = document.getElementById('new-buy-dialog');
-            const selectedRows = document.getElementById('new-buy-selected-rows');
             const closeButton = document.getElementById('new-buy-close');
             const cancelButton = document.getElementById('new-buy-cancel');
             const form = document.getElementById('new-buy-form');
-            if (!openButton || !dialog || !selectedRows || !form) return;
+            const buyInput = document.getElementById('new-buy-value');
+            const monthInput = document.getElementById('new-production-month-value');
+            const projectSelect = document.getElementById('new-buyproject-id');
+            const monthRadio = form.querySelector('input[name="add_method"][value="production_month"]');
+            if (!openButton || !dialog || !form || !buyInput || !monthInput) return;
 
-            openButton.addEventListener('click', function () {
-                const checkedRows = document.querySelectorAll(
-                    '#changelist-form input[name="_selected_action"]:checked'
-                );
-                if (!checkedRows.length) {
-                    window.alert('請先在列表勾選資料。');
-                    return;
+            function selectMethodForProject() {
+                const selectedOption = projectSelect.options[projectSelect.selectedIndex];
+                if (selectedOption && selectedOption.dataset.catalog === 'LEAN' && monthRadio) {
+                    monthRadio.checked = true;
+                    monthRadio.dispatchEvent(new Event('change', { bubbles: true }));
                 }
+            }
 
-                selectedRows.replaceChildren();
-                checkedRows.forEach(function (checkbox) {
-                    const input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = '_selected_action';
-                    input.value = checkbox.value;
-                    selectedRows.appendChild(input);
-                });
+            openButton.addEventListener('click', function (event) {
+                event.preventDefault();
                 dialog.showModal();
+                selectMethodForProject();
+                if (monthInput.disabled) buyInput.focus();
+            });
+
+            projectSelect.addEventListener('change', selectMethodForProject);
+
+            form.querySelectorAll('input[name="add_method"]').forEach(function (radio) {
+                radio.addEventListener('change', function () {
+                    const buySelected = radio.value === 'buy' && radio.checked;
+                    buyInput.disabled = !buySelected;
+                    buyInput.required = buySelected;
+                    monthInput.disabled = buySelected;
+                    monthInput.required = !buySelected;
+                    if (buySelected) buyInput.focus();
+                    else monthInput.focus();
+                });
             });
 
             [closeButton, cancelButton].forEach(function (button) {

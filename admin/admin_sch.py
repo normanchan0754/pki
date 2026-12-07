@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.admin.widgets import FilteredSelectMultiple
 from ..models.models_sch import *
 from ..models.models_pki01 import *
 from django.forms import widgets
@@ -137,11 +138,12 @@ class buyprojectdetailTabularInline(admin.TabularInline):  # StackInLine
     fields = ["ftytext_text", 'style_text']
 class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     change_list_template = 'admin/pki/buyprojectdetail/change_list.html'
+    import_export_change_list_template = None
     fields = ('used_bool', 'buyproject', 'customer_text', 'buy_text', 'season_text', 'ftytext_text', 'group_text',
-              'style_text', 'col_text', 'poqty_int', 'crd_date', 'request_date', 'prod_date',)
+              'style_text', 'col_text', 'poqty_int', 'crd_date', 'request_date', 'prod_date','CO_text','technician_text')
     list_display = ('used_bool', 'buyproject', 'customer_text', 'buy_text', 'season_text', 'ftytext_text', 'group_text',
-                    'style_text', 'col_text', 'poqty_int', 'crd_date', 'request_date', 'prod_date')
-    list_display_links = ('buy_text',)
+                    'style_text', 'col_text', 'poqty_int', 'crd_date', 'request_date', 'prod_date','CO_text','technician_text')
+    list_display_links = ('style_text',)
     list_editable = ('used_bool',)
     list_filter = ('used_bool', 'buy_text', 'buyproject')
     actions = ['update_data']
@@ -158,6 +160,10 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}
+        extra_context['can_new_buy'] = self.has_change_permission(request)
+        extra_context['new_buyprojects'] = buyproject.objects.all().order_by(
+            'catolog_text', 'proname_text', 'pk'
+        )
         route_name = (
             f'{self.admin_site.name}:'
             f'{self.model._meta.app_label}_{self.model._meta.model_name}_new_buy'
@@ -181,17 +187,39 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             return redirect(changelist_url)
 
         add_method = request.POST.get('add_method', '').strip()
-        selected_ids = request.POST.getlist('_selected_action')
-        queryset = self.get_queryset(request).filter(pk__in=selected_ids)
+        buyproject_id = request.POST.get('buyproject_id', '').strip()
+        try:
+            selected_buyproject = buyproject.objects.get(pk=buyproject_id)
+        except (buyproject.DoesNotExist, ValueError, TypeError):
+            self.message_user(request, '請選擇有效的 BUYPROJECT。', level='ERROR')
+            return redirect(changelist_url)
+
+        if selected_buyproject.catolog_text == 'LEAN':
+            add_method = 'production_month'
 
         if add_method == 'buy':
-            self.new_buy(request, queryset)
+            buy_value = request.POST.get('buy_value', '').strip()
+            if not buy_value:
+                self.message_user(request, '請輸入 BUY。', level='ERROR')
+            else:
+                self.new_buy(request, buy_value, selected_buyproject)
         elif add_method == 'production_month':
-            self.message_user(
-                request,
-                '生產月新增方式待定；目前沒有新增任何資料。',
-                level='INFO',
-            )
+            month_value = request.POST.get('production_month_value', '').strip()
+            if not month_value:
+                self.message_user(request, '請輸入生產月。', level='ERROR')
+            elif selected_buyproject.catolog_text == 'LEAN':
+                return self._create_lean_month_data(
+                    request,
+                    selected_buyproject,
+                    month_value,
+                    request.POST.get('month_action', '').strip(),
+                )
+            else:
+                self.message_user(
+                    request,
+                    f'生產月 [{month_value}] 新增方式待定；目前沒有新增任何資料。',
+                    level='INFO',
+                )
         else:
             self.message_user(request, '請選擇有效的新增方式。', level='ERROR')
 
@@ -204,41 +232,152 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             return redirect(next_url)
         return redirect(changelist_url)
 
-    @admin.action(description='NEW BUY', permissions=['change'])
-    def new_buy(modeladmin, request, queryset):
-        # =========================================================
-        # 1. 必須只勾選一筆
-        # =========================================================
-        if queryset.count() != 1:
-            modeladmin.message_user(request, '此 Action 必須只勾選一筆資料。', level='ERROR', )
-            return
-        # =========================================================
-        # 2. 取得勾選的資料
-        # =========================================================
-        obj = queryset.first()
-        if not obj.buy_text:
-            modeladmin.message_user(request, '這筆資料沒有 BUY，無法執行。', level='ERROR', )
-            return
-        buy = obj.buy_text
-        catolog = obj.buyproject.catolog_text
+    def _create_lean_month_data(self, request, selected_buyproject, month_value, month_action=''):
+        changelist_url = reverse(
+            f'{self.admin_site.name}:{self.model._meta.app_label}_'
+            f'{self.model._meta.model_name}_changelist'
+        )
+        next_url = request.POST.get('next', '')
+        if not (next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )):
+            next_url = changelist_url
 
-        # =========================================================
-        # 3. 確認 BUY 在 DETAIL 中剛好只有一筆
-        # =========================================================
-        detail_count = (buyprojectdetail.objects.filter(buy_text=buy, buyproject__catolog_text=catolog).count())
+        try:
+            month_start = datetime.strptime(month_value, '%Y-%m').date().replace(day=1)
+        except ValueError:
+            self.message_user(request, '生產月格式無效，請選擇年月。', level='ERROR')
+            return redirect(next_url)
 
-        if detail_count != 1:
-            modeladmin.message_user(request, (f'BUY [{buy}] project [{id}] 在 BUYPROJECTDETAIL 中目前有 '
-                                              f'{detail_count} 筆資料，'
-                                              f'必須剛好 1 筆才能執行。'), level='ERROR', )
-            return
+        if month_start.month == 12:
+            next_month_start = month_start.replace(year=month_start.year + 1, month=1)
+        else:
+            next_month_start = month_start.replace(month=month_start.month + 1)
 
-        print('BUY =', buy, 'PROJECT_ID =', obj.buyproject_id, 'DETAIL COUNT =', detail_count, )
+        month_rows = buyprojectdetail.objects.filter(
+            buyproject=selected_buyproject,
+            prod_date__gte=month_start,
+            prod_date__lt=next_month_start,
+        )
+        existing_count = month_rows.count()
 
+        if existing_count and month_action not in {'overwrite', 'update'}:
+            context = self.admin_site.each_context(request)
+            context.update({
+                'title': 'LEAN 生產月資料處理',
+                'opts': self.model._meta,
+                'project': selected_buyproject,
+                'month': month_value,
+                'existing_count': existing_count,
+                'new_buy_url': reverse(
+                    f'{self.admin_site.name}:{self.model._meta.app_label}_'
+                    f'{self.model._meta.model_name}_new_buy'
+                ),
+                'next_url': next_url,
+            })
+            return render(request, 'admin/pki/buyprojectdetail/lean_month_confirm.html', context)
+
+        if month_action not in {'', 'overwrite', 'update'}:
+            self.message_user(request, '無效的生產月處理方式。', level='ERROR')
+            return redirect(next_url)
+
+        current_plan_rows = (
+            Plan_erp.objects.filter(
+                plandate_date__gte=month_start,
+                plandate_date__lt=next_month_start,
+                ftyarea_text='PKI',
+            )
+            .exclude(group_text='')
+            .exclude(ftystyle_text='')
+            .values('group_text', 'ftystyle_text')
+            .annotate(
+                prod_date=Min('plandate_date'),
+                crd_date=Min('plancrd_date'),
+                factory=Min('ftytext_text'),
+                customer=Min('customer_text'),
+            )
+            .order_by('ftystyle_text', 'group_text', 'prod_date')
+        )
+        current_rows = list(current_plan_rows)
+        if not current_rows:
+            self.message_user(request, f'{month_value} 沒有符合條件的 LEAN 排產資料。', level='WARNING')
+            return redirect(next_url)
+
+        current_styles = {row['ftystyle_text'] for row in current_rows}
+        historical_plan_keys = set(
+            Plan_erp.objects.filter(
+                plandate_date__lt=month_start,
+                ftystyle_text__in=current_styles,
+            )
+            .exclude(mpo_text__endswith='S')
+            .values_list('group_text', 'ftystyle_text')
+            .distinct()
+        )
+        historical_detail_rows = buyprojectdetail.objects.filter(
+            prod_date__lt=month_start,
+            style_text__in=current_styles,
+        ).exclude(style_text='').values_list('group_text', 'style_text')
+        historical_detail_keys = set(historical_detail_rows)
+        historical_detail_groups_by_style = {}
+        for old_group, old_style in historical_detail_keys:
+            historical_detail_groups_by_style.setdefault(old_style, set()).add(old_group)
+
+        existing_month_keys = set(month_rows.values_list('group_text', 'style_text'))
+        if month_action == 'overwrite':
+            existing_month_keys = set()
+
+        create_list = []
+        skipped_count = 0
+        for row in current_rows:
+            group = row['group_text']
+            factory_style = row['ftystyle_text']
+            key = (group, factory_style)
+            if month_action == 'update' and key in existing_month_keys:
+                skipped_count += 1
+                continue
+
+            if key in historical_plan_keys or key in historical_detail_keys:
+                co_text = 'CO'
+            elif any(
+                old_group != group
+                for old_group in historical_detail_groups_by_style.get(factory_style, set())
+            ):
+                co_text = 'FCO'
+            else:
+                co_text = 'NEW'
+
+            create_list.append(buyprojectdetail(
+                buyproject=selected_buyproject,
+                group_text=group,
+                style_text=factory_style,
+                ftytext_text=row['factory'] or '',
+                customer_text=row['customer'] or '',
+                prod_date=row['prod_date'],
+                crd_date=row['crd_date'],
+                CO_text=co_text,
+                used_bool=True,
+            ))
+
+        with transaction.atomic():
+            if month_action == 'overwrite':
+                month_rows.delete()
+            if create_list:
+                buyprojectdetail.objects.bulk_create(create_list, batch_size=1000)
+
+        self.message_user(
+            request,
+            f'LEAN {month_value} 生產月資料完成：新增 {len(create_list)} 筆，略過 {skipped_count} 筆。',
+        )
+        return redirect(next_url)
+
+    def new_buy(modeladmin, request, buy, selected_buyproject):
         # =========================================================
-        # 4. BUY
+        # 1. BUY 與 BUYPROJECT 均由彈窗提供
         # =========================================================
-        buys = [buy]
+        catolog = selected_buyproject.catolog_text
+
         # =========================================================
         # 5. 找出 PO_erp 中這個 BUY 的所有 STYLE
         # =========================================================
@@ -253,7 +392,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             filter_condition = (Q(buy_text=buy, ftyarea_text='PKI', ) & (
                     Q(podesc_text__icontains='A客測試辦') | Q(cty_text__icontains='ITS') | Q(cty_text__icontains='TEST')))
         else:
-            modeladmin.message_user(request, '這筆資料沒有 BUY，無法執行。', level='ERROR', )
+            modeladmin.message_user(request, f'BUYPROJECT 類型 [{catolog}] 暫不支援 NEW BUY。', level='ERROR')
             return
 
         po_rows = (
@@ -288,8 +427,12 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         # CRD = MIN
         # =========================================================
         po_data = (
-            PO_erp.objects.filter(po_q).values('buy_text', 'ftystyle_text', ).annotate(total_qty=Sum('poqty_int'),
-                                                                                       min_crd=Min('pocrd_date'), ))
+            PO_erp.objects.filter(filter_condition).filter(po_q).values('buy_text', 'ftystyle_text', ).annotate(
+                total_qty=Sum('poqty_int'),
+                min_crd=Min('pocrd_date'),
+                customer=Min('customer_text'),
+                season=Min('season_text'),
+            ))
 
         po_map = {(row['buy_text'], row['ftystyle_text'],): row for row in po_data}
 
@@ -353,7 +496,8 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         for buy_text, style in keys:
             detail_q |= Q(buy_text=buy_text, style_text=style, )
 
-        existing = (buyprojectdetail.objects.filter(detail_q).values('buy_text', 'style_text', ))
+        existing = (buyprojectdetail.objects.filter(buyproject=selected_buyproject).filter(detail_q)
+                    .values('buy_text', 'style_text', ))
 
         existing_keys = {(row['buy_text'], row['style_text'],) for row in existing}
 
@@ -361,7 +505,6 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         # 11. CREATE / UPDATE
         # =========================================================
         create_list = []
-        update_list = []
 
         # =========================================================
         # 12. 這個 BUY 對應的 STYLE
@@ -372,15 +515,11 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             buy_styles.setdefault(buy_text, []).append(style)
 
         # =========================================================
-        # 13. 第一個 STYLE → UPDATE 原本勾選資料
+        # 13. 建立尚未存在的 BUY + STYLE 明細
         # =========================================================
         for buy_text, styles in buy_styles.items():
             # -----------------------------------------------------
-            # 只有一筆，所以直接使用 obj
-            # -----------------------------------------------------
-            obj = queryset.first()
-
-            for index, style in enumerate(styles):
+            for style in styles:
                 key = (buy_text, style,)
 
                 po = po_map.get(key)
@@ -389,82 +528,27 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
 
                 qc = qc_map.get(key, 0)
 
-                # =================================================
-                # 第一個 STYLE
-                # → UPDATE 原本資料
-                # =================================================
-                if index == 0:
-                    obj.style_text = style
+                if key in existing_keys:
+                    continue
 
-                    # -------------------------------------------------
-                    # PO
-                    # -------------------------------------------------
-                    if po:
-                        obj.poqty_int = (po['total_qty'] or 0)
-
-                        obj.crd_date = (po['min_crd'])
-
-                    # -------------------------------------------------
-                    # PLAN
-                    # -------------------------------------------------
-                    if plan:
-                        obj.prod_date = (plan['prod_date'])
-                        obj.group_text = (','.join(plan['groups']))[:8]
-                        obj.ftytext_text = (','.join(plan['factories']))
-
-                    # -------------------------------------------------
-                    # QC
-                    # -------------------------------------------------
-                    obj.qc_int = qc
-                    update_list.append(obj)
-
-                # =================================================
-                # 後面的 STYLE
-                # → CREATE
-                # =================================================
-                else:
-                    # -------------------------------------------------
-                    # 已存在就跳過
-                    # -------------------------------------------------
-                    if key in existing_keys:
-                        continue
-
-                    create_list.append(buyprojectdetail(  # =========================================
-                        # ★ 從原本勾選資料繼承
-                        # =========================================
-                        buyproject_id=(obj.buyproject_id), customer_text=(obj.customer_text),
-                        season_text=(obj.season_text),  # =========================================
-                        # BUY / STYLE
-                        # =========================================
-                        buy_text=buy_text, style_text=style,  # =========================================
-                        # PO
-                        # =========================================
-                        poqty_int=(po['total_qty'] if po else 0), crd_date=(po['min_crd'] if po else None),
-                        # =========================================
-                        # PLAN
-                        # =========================================
-                        prod_date=(plan['prod_date'] if plan else None),
-                        group_text=(','.join(plan['groups'])[:8] if plan else ''),
-                        ftytext_text=(','.join(plan['factories']) if plan else ''),
-                        # =========================================
-                        # QC
-                        # =========================================
-                        qc_int=qc, ))
+                create_list.append(buyprojectdetail(
+                    buyproject=selected_buyproject,
+                    customer_text=(po['customer'] if po else ''),
+                    season_text=(po['season'] if po else ''),
+                    buy_text=buy_text,
+                    style_text=style,
+                    poqty_int=(po['total_qty'] if po else 0),
+                    crd_date=(po['min_crd'] if po else None),
+                    prod_date=(plan['prod_date'] if plan else None),
+                    group_text=(','.join(plan['groups'])[:8] if plan else ''),
+                    ftytext_text=(','.join(plan['factories']) if plan else ''),
+                    qc_int=qc,
+                ))
 
         # =========================================================
         # 14. 寫入 DB
         # =========================================================
         with transaction.atomic():
-            # -----------------------------------------------------
-            # UPDATE
-            # -----------------------------------------------------
-            if update_list:
-                buyprojectdetail.objects.bulk_update(update_list,
-                                                     ['style_text', 'poqty_int', 'crd_date', 'prod_date', 'group_text',
-                                                      'ftytext_text', 'qc_int', ], batch_size=1000, )
-
-            # -----------------------------------------------------
-            # CREATE
             # -----------------------------------------------------
             if create_list:
                 buyprojectdetail.objects.bulk_create(create_list, batch_size=1000, )
@@ -472,9 +556,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         # =========================================================
         # 15. Admin Message
         # =========================================================
-        modeladmin.message_user(request, (f'批量建立完成：'
-                                          f'UPDATE {len(update_list)} 筆，'
-                                          f'CREATE {len(create_list)} 筆。'))
+        modeladmin.message_user(request, f'批量建立完成：CREATE {len(create_list)} 筆。')
     @admin.action(description='UPDATE FROM ERP', permissions=['change'])
     def update_data(modeladmin, request, queryset):
         # =========================================================
@@ -646,11 +728,18 @@ def get_column_list():
     COLUMNS_CHOICES = [('customer_text', '客戶'), ('season_text', 'SEASON'), ('style_text', 'STYLE'),
                        ('buy_text', 'BUY'), ('poqty_int', 'QTY'), ('ftytext_text', '工廠'), ('group_text', 'GROUP'),
                        ('col_text', 'COLOR'), ('crd_date', 'CRD'), ('prod_date', 'Line Start'),
-                       ('request_date', 'LIEU'), ]
+                       ('request_date', 'LIEU'),('CO_text','CO'),('technician_text','TECH')]
     return COLUMNS_CHOICES
 # 表单类定义
 class buyprojectForm(forms.ModelForm):
     basecolumn_text = forms.MultipleChoiceField(label='選擇基本欄位', widget=widgets.CheckboxSelectMultiple)
+    kanban = forms.ModelMultipleChoiceField(
+        label='KANBAN',
+        queryset=KANBAN.objects.all(),
+        required=False,
+        widget=FilteredSelectMultiple('KANBAN', is_stacked=False),
+    )
+
     def __init__(self, *args, **kwargs):
         super(buyprojectForm, self).__init__(*args, **kwargs)
         # 保证每次初始化有最新的标签列表
@@ -658,9 +747,51 @@ class buyprojectForm(forms.ModelForm):
         # 由于会在数据库中存储为列表字符串，需在赋值时转回列表对象，才能在修改表单时识别原值，新記錄為空，空值時會出錯
         if self.initial != {}:
             self.initial['basecolumn_text'] = eval(self.initial['basecolumn_text'])
+
+        kanban_by_id = {str(item.pk): item for item in KANBAN.objects.order_by('name', 'pk')}
+        if self.instance.pk:
+            saved_order = [str(item_id) for item_id in (self.instance.kanban_order_json or [])]
+            linked_ids = {str(item_id) for item_id in self.instance.kanban.values_list('pk', flat=True)}
+            ordered_ids = [item_id for item_id in saved_order if item_id in linked_ids]
+            if not ordered_ids:
+                ordered_ids = sorted(linked_ids, key=lambda item_id: (kanban_by_id.get(item_id).name.casefold()
+                                                                       if item_id in kanban_by_id else '', item_id))
+            selected_ids = set(ordered_ids)
+            remaining_ids = [item_id for item_id in kanban_by_id if item_id not in selected_ids]
+            self.initial['kanban'] = ordered_ids
+            self.fields['kanban'].choices = [
+                (item_id, str(kanban_by_id[item_id]))
+                for item_id in ordered_ids + remaining_ids
+                if item_id in kanban_by_id
+            ]
+        else:
+            self.fields['kanban'].choices = [
+                (str(item.pk), str(item)) for item in kanban_by_id.values()
+            ]
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        if not self.instance.pk:
+            return
+
+        posted_ids = self.data.getlist(self.add_prefix('kanban'))
+        selected_ids = {str(item.pk) for item in self.cleaned_data.get('kanban', [])}
+        ordered_ids = []
+        for item_id in posted_ids:
+            if item_id in selected_ids and item_id not in ordered_ids:
+                ordered_ids.append(item_id)
+        for item_id in sorted(selected_ids - set(ordered_ids)):
+            ordered_ids.append(item_id)
+
+        self.instance.kanban_order_json = [int(item_id) for item_id in ordered_ids]
+        self.instance.save(update_fields=['kanban_order_json'])
+
+    class Media:
+        js = ('pki/admin/kanban_order.js',)
+
     class Meta:
         model = buyproject
-        exclude = []
+        exclude = ['kanban_order_json']
 class buyprojectAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     # list_display = [('catolog_text','10px'),('proname_text', '10px'),('buy_text','10px')]
     filter_horizontal = ('kanban',)

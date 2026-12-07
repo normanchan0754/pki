@@ -272,7 +272,7 @@ class buyproject(models.Model):
         ('SMS', 'SMS'),
         ('QPP', 'QPP'),
         ('IN', 'IN'),
-        ('BULK', 'BULK'),
+        ('BULK', 'BULK'), ('LEAN', 'LEAN'),
         ('THEU', 'THEU'),
         ('ITS','ITS'),
     )
@@ -281,6 +281,7 @@ class buyproject(models.Model):
     proname_text = models.CharField(max_length=30, blank=True,verbose_name='項目名稱')
     promemo_text = models.CharField(max_length=30, blank=True, verbose_name='項目備注')
     kanban = models.ManyToManyField(KANBAN)
+    kanban_order_json = models.JSONField(default=list, blank=True, editable=False)
     basecolumn_text = models.TextField(null=True, verbose_name='基礎欄位', default='')
     # basecolumn_text = ModifiedArrayField(
     #     models.CharField(
@@ -322,6 +323,8 @@ class buyprojectdetail(models.Model):
     qc_int = models.IntegerField(default=0, verbose_name='登數分配')  # QC數
     qcolevel_text= models.CharField(max_length=4, blank=True, verbose_name='QCO')
     isnew_bool = models.BooleanField(default=True, verbose_name='新款')
+    CO_text = models.CharField(max_length=30, blank=True, verbose_name='CO')
+    technician_text=models.CharField(max_length=30, blank=True, verbose_name='技術員')
     used_bool = models.BooleanField(default=True, verbose_name='啟用')
     f1_plan_date = models.DateField(blank=True, null=True, verbose_name='f1p',help_text='abc')
     f2_plan_date = models.DateField(blank=True, null=True, verbose_name='f2p')

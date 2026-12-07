@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+    <div id="content-main">
+        <h1>{{ title }}</h1>
+        <p>
+            BUYPROJECT「{{ project }}」的 {{ month }} 已有 {{ existing_count }} 筆資料。
+            請選擇處理方式。
+        </p>
+        <form method="post" action="{{ new_buy_url }}">
+            {% csrf_token %}
+            <input type="hidden" name="add_method" value="production_month">
+            <input type="hidden" name="buyproject_id" value="{{ project.pk }}">
+            <input type="hidden" name="production_month_value" value="{{ month }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <div class="submit-row">
+                <button type="submit" class="default" name="month_action" value="update">
+                    更新（只新增缺少的組別／工廠款號）
+                </button>
+                <button type="submit" name="month_action" value="overwrite">
+                    全部覆蓋（刪除該月資料後重建）
+                </button>
+                <a href="{{ next_url }}" class="closelink">取消</a>
+            </div>
+        </form>
+    </div>
+{% endblock %}
