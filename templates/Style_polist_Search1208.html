@@ -826,7 +826,12 @@
                     const panel = this.closest('.dropdown-panel');
                     const btn = panel.previousElementSibling;
 
-                    updateHidden(param, value);
+                    // 全部貨期不帶 DELIVERY 參數；未出貨才傳 DELIVERY=0
+                    if (param === 'DELIVERY' && value === '1') {
+                        updateHidden(param, '');
+                    } else {
+                        updateHidden(param, value);
+                    }
 
                     const label = btn.id === 'btn-order' ? '排序' : btn.id === 'btn-display' ? '顯示' : '貨期';
                     btn.innerHTML = `${label}： <i class="fas fa-${icon} me-1"></i>${text}`;
