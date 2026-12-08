@@ -2839,6 +2839,17 @@ def polist_picwall(filename, df):  # DOWNLOAD WITH PIC
             except:
                 continue
 
+    # 在每個工廠區塊之間繪製藍色垂直分隔線（放在所有圖片完成後，確保線條不被圖片覆蓋）
+    canvas_draw = ImageDraw.Draw(canvas)
+    for fac_index in range(1, len(facs)):
+        line_x = (img_w + bord) * faclinepic * fac_index - 1
+        if 0 <= line_x < canvas.width:
+            canvas_draw.line(
+                (line_x, 0, line_x, canvas.height - 1),
+                fill=(0, 0, 255),
+                width=5,
+            )
+
     canvas.save(filename)
     return
 
@@ -2921,6 +2932,22 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
                                 weight='bold')
                     drawer.text((15, int(0.95 * img_h)), style, fill=(0, 0, 0), font=fontsmall,
                                 weight='bold')
+
+                    # 每張圖片右下角顯示 FOB UNIT
+                    fob_unit = dfrow.get('FOB', '')
+                    if pd.notna(fob_unit) and str(fob_unit).strip():
+                        try:
+                            fob_unit_text = f"FOB UNIT: {float(fob_unit):.2f}"
+                        except (TypeError, ValueError):
+                            fob_unit_text = f"FOB UNIT: {fob_unit}"
+                        drawer.text(
+                            (img_w - 12, img_h - 12),
+                            fob_unit_text,
+                            fill=(0, 0, 0),
+                            font=fontsmall,
+                            weight='bold',
+                            anchor='rs',
+                        )
 
                     # BACKGROUD_image = Image.new('RGB', (int(0.6 * img_w), int(0.1 * img_h)), (192, 192, 192))
                     # image.paste(BACKGROUD_image, (10, int(0.7 * img_h)))
