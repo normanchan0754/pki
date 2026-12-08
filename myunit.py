@@ -2929,9 +2929,9 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
 
                     if fob_unit != '':
                         try:
-                            fob_unit_text = f"FOB UNIT: {float(str(fob_unit).replace(',', '').strip()):.2f}"
+                            fob_unit_text = f"{float(str(fob_unit).replace(',', '').strip()):.2f}"
                         except (TypeError, ValueError):
-                            fob_unit_text = f"FOB UNIT: {str(fob_unit).strip()}"
+                            fob_unit_text = str(fob_unit).strip()
 
                         # 右下角加白底，避免照片本身顏色令文字看不見
                         text_bbox = drawer.textbbox((0, 0), fob_unit_text, font=fontsmall)
