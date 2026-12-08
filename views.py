@@ -1417,7 +1417,8 @@ def polist_1pic(request):  # 訂單貨期圖片
                                                                                                             'planfty_text',
                                                                                                             'series_text',
                                                                                                             ).annotate(
-                QTY=Sum("poqty_int"))
+                QTY=Sum("poqty_int"),
+                AMT=Sum("amt_dec"))
 
             # print('polist_1pic',base_qs)
 
