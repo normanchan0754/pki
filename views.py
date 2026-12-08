@@ -1404,7 +1404,6 @@ def polist_1pic(request):  # 訂單貨期圖片
             serial = form.cleaned_data["serial"]
             bulkonly = form.cleaned_data["bulkonly"]
 
-            # print('polist_1picaaaaaaaaaaaaaaaaaaaaaaaaaaa',faclist,crdmonstart,crdmonend,buydatestart,buydateend)
 
             base_qs = Polist.objects.filter(Q(poqty_int__gt=0), Q(crdmon_text__gte=crdmonstart),
                                             Q(crdmon_text__lte=crdmonend),
@@ -1425,20 +1424,7 @@ def polist_1pic(request):  # 訂單貨期圖片
             df = Polist.objects.get_Fcs_POLISTPIC3(base_qs)
             # 2025.1.8 在這裏學GROUP BY
             df1 = pd.DataFrame({'count': df.groupby(['planfty_text', 'series_text']).size()}).reset_index()
-            # df1 = (df.groupby(['planfty_text','series_text'])
-            #        .size()
-            #        .add_suffix('_Count')
-            #        .index
-            #        .to_frame(index=False))
-            # 列出明細
-            # df1 = df.groupby(['planfty_text'])['Similar_text'].value_counts()
 
-            # 只列出總數
-            # df1 = (df.groupby(['planfty_text','series_text'])
-            #        .value_counts()
-            #        .index
-            #        .to_frame(index=False)
-            #        .drop_duplicates('planfty_text'))
 
             # 以下得出每個系列最多的同款，以確定要開多大的相片
             idx = df1.groupby('series_text')['count'].idxmax()  # 取INDEX
