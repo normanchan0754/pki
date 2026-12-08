@@ -426,6 +426,10 @@ def export_project_excel(request):
                         cell.fill = yellowFill
                         cell.font = redFont
                         continue
+                    if cell.value == 'OK':
+                        cell.fill = greenFill
+                        cell.font = whiteFont
+                        continue
                     try:
                         kanban_date = pd.to_datetime(cell.value)
                         cell.number_format = 'yyyy-mm-dd'

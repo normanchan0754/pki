@@ -1302,10 +1302,10 @@ class DOWNPORT(models.Model):
     # 款號	部位	IE(秒）	機器速度	機器秒數	人工秒數	機臺	鐳射	寬度
     season_text = models.CharField(max_length=4, default='TBA', blank=False, null=False, verbose_name='季節')
     style_text = models.CharField(max_length=30, blank=False, null=False, verbose_name='款號')
-    col_text = models.CharField(max_length=8, blank=False, null=False, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=False, null=False, verbose_name='色組')
     item_text = models.CharField(max_length=30, blank=False, null=False, verbose_name='ITEM')
     isdown_bool = models.BooleanField(default=True, verbose_name='絨')
-    itemcol_text = models.CharField(max_length=30, blank=False, null=False, verbose_name='ITEM COL')
+    itemcol_text = models.CharField(max_length=50, blank=False, null=False, verbose_name='ITEM COL')
     vendor_text = models.CharField(max_length=10, blank=False, null=False, verbose_name='VENDOR')
     downport_float = models.FloatField(default=0, verbose_name='充絨口數')
 

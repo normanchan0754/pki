@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from ..models.models_sch import *
 from ..models.models_pki01 import *
+from ..models.models_base import Material_set, Style_fty_ERP
 from django.forms import widgets
 from django.db.models import Subquery
 from django.contrib.auth.models import User, Group
@@ -10,7 +11,7 @@ from django import forms
 from datetime import datetime
 from django.forms import TextInput, Textarea
 from django.db import models
-from django.db.models import Q, Min, Avg, OuterRef, Subquery, Sum
+from django.db.models import Q, Min, Avg, OuterRef, Subquery, Sum, Max
 from django.contrib.admin.models import LogEntry
 from django.contrib.admin import SimpleListFilter
 from django.urls import resolve, path
@@ -297,6 +298,8 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
                 crd_date=Min('plancrd_date'),
                 factory=Min('ftytext_text'),
                 customer=Min('customer_text'),
+                buy=Min('buy_text'),
+                season=Min('season_text'),
             )
             .order_by('ftystyle_text', 'group_text', 'prod_date')
         )
@@ -304,6 +307,59 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         if not current_rows:
             self.message_user(request, f'{month_value} 沒有符合條件的 LEAN 排產資料。', level='WARNING')
             return redirect(next_url)
+
+        current_source_styles = list(
+            Plan_erp.objects.filter(
+                plandate_date__gte=month_start,
+                plandate_date__lt=next_month_start,
+                ftyarea_text='PKI',
+            )
+            .exclude(group_text='')
+            .exclude(ftystyle_text='')
+            .values_list('group_text', 'ftystyle_text', 'season_text', 'style_text')
+            .distinct()
+        )
+        style_lookup_q = Q()
+        source_styles_by_group_factory = {}
+        for group, factory_style, season, style in current_source_styles:
+            style_lookup_q |= Q(season_text=season or '', style_text=style or '')
+            source_styles_by_group_factory.setdefault((group, factory_style), set()).add((season, style))
+        factory_styles_by_season_style = {}
+        if current_source_styles:
+            style_mappings = (
+                Style_fty_ERP.objects.filter(style_lookup_q)
+                .exclude(ftystyle_text__isnull=True)
+                .exclude(ftystyle_text='')
+                .values_list('season_text', 'style_text', 'ftystyle_text')
+                .distinct()
+            )
+            for season, style, factory_style in style_mappings:
+                factory_styles_by_season_style.setdefault((season, style), set()).add(factory_style)
+
+        material_pairs = set()
+        for row in current_rows:
+            source_styles = source_styles_by_group_factory.get(
+                (row['group_text'], row['ftystyle_text']), set()
+            )
+            for season_style in source_styles:
+                for factory_style in factory_styles_by_season_style.get(season_style, set()):
+                    material_pairs.add((row['buy'] or '', factory_style))
+
+        material_q = Q()
+        for buy, factory_style in material_pairs:
+            material_q |= Q(buy_text=buy, style_text=factory_style)
+        material_date_by_key = {}
+        if material_pairs:
+            material_data = (
+                Material_set.objects.filter(material_q)
+                .exclude(mpo_text__endswith='Q')
+                .values('buy_text', 'style_text')
+                .annotate(request_date=Max('FMaterial_date'))
+            )
+            material_date_by_key = {
+                (row['buy_text'], row['style_text']): row['request_date']
+                for row in material_data
+            }
 
         current_styles = {row['ftystyle_text'] for row in current_rows}
         existing_detail_rows = buyprojectdetail.objects.filter(style_text__in=current_styles)
@@ -362,8 +418,17 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
                 buyproject=selected_buyproject,
                 group_text=group,
                 style_text=factory_style,
+                season_text=(row['season'] or '')[:4],
                 ftytext_text=row['factory'] or '',
                 customer_text=row['customer'] or '',
+                buy_text=row['buy'] or '',
+                request_date=max((
+                    material_date_by_key[(row['buy'] or '', mapped_factory_style)]
+                    for season_style in source_styles_by_group_factory.get(key, set())
+                    for mapped_factory_style in factory_styles_by_season_style.get(season_style, set())
+                    if (row['buy'] or '', mapped_factory_style) in material_date_by_key
+                    and material_date_by_key[(row['buy'] or '', mapped_factory_style)] is not None
+                ), default=None),
                 prod_date=row['prod_date'],
                 crd_date=row['crd_date'],
                 CO_text=co_text,
@@ -569,12 +634,21 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         modeladmin.message_user(request, f'批量建立完成：CREATE {len(create_list)} 筆。')
     @admin.action(description='UPDATE FROM ERP', permissions=['change'])
     def update_data(modeladmin, request, queryset):
+        lean_count = queryset.filter(buyproject__catolog_text='LEAN').count()
+        queryset = queryset.exclude(buyproject__catolog_text='LEAN')
+        if not queryset.exists():
+            modeladmin.message_user(
+                request,
+                f'未更新資料：UPDATE FROM ERP 不適用於 LEAN Catalog（略過 {lean_count} 筆）。',
+                level='WARNING',
+            )
+            return
+
         # =========================================================
         # 1. 取得 Admin 勾選的 BUY + STYLE
         # =========================================================
         print(f'進入====================================1')
         keys = list(queryset.values_list('buy_text', 'style_text', ))
-
         if not keys:
             return
 
@@ -595,9 +669,15 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             plan_q |= Q(buy_text=buy, ftystyle_text=style, )
 
         qc_q = Q()
+        style_lookup_q = Q()
+        season_style_keys = set(
+            queryset.values_list('season_text', 'style_text').distinct()
+        )
         print(f'進入====================================2')
         for buy, style in keys:
             qc_q |= Q(buy_text=buy, ftystyle_text=style, )
+        for season, style in season_style_keys:
+            style_lookup_q |= Q(season_text=season, style_text=style)
 
         # =========================================================
         # 3. PO_erp
@@ -611,7 +691,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         #     crd_date  = MIN
         # =========================================================
         po_data = (PO_erp.objects.filter(po_q).values('buy_text', 'style_text', ).annotate(total_qty=Sum('poqty_int'),
-                                                                                           min_crd=Min('pocrd_date'), ))
+                                                                                   min_crd=Min('pocrd_date'), ))
 
         po_map = {(row['buy_text'], row['style_text'],): row for row in po_data}
 
@@ -678,6 +758,40 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
 
         qc_map = {(row['buy_text'], row['ftystyle_text'],): row['total_qc'] or 0 for row in qc_data}
 
+        factory_styles_by_season_style = {}
+        if season_style_keys:
+            style_mappings = (
+                Style_fty_ERP.objects.filter(style_lookup_q)
+                .exclude(ftystyle_text__isnull=True)
+                .exclude(ftystyle_text='')
+                .values_list('season_text', 'style_text', 'ftystyle_text')
+                .distinct()
+            )
+            for season, style, factory_style in style_mappings:
+                factory_styles_by_season_style.setdefault((season, style), set()).add(factory_style)
+
+        material_pairs = set()
+        for obj in queryset:
+            for factory_style in factory_styles_by_season_style.get((obj.season_text, obj.style_text), set()):
+                material_pairs.add((obj.buy_text, factory_style))
+
+        material_q = Q()
+        for buy, factory_style in material_pairs:
+            material_q |= Q(buy_text=buy, style_text=factory_style)
+
+        material_map = {}
+        if material_pairs:
+            material_data = (
+                Material_set.objects.filter(material_q)
+                .exclude(mpo_text__endswith='Q')
+                .values('buy_text', 'style_text')
+                .annotate(request_date=Max('FMaterial_date'))
+            )
+            material_map = {
+                (row['buy_text'], row['style_text']): row['request_date']
+                for row in material_data
+            }
+
         # =========================================================
         # 6. 更新 Admin 勾選的 queryset
         # =========================================================
@@ -719,6 +833,20 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
                 obj.qc_int = qc_map[key]
                 changed = True
 
+            # -----------------------------------------------------
+            # Material_set：以季別 + STYLE 找工廠款號，再取 BUY + 工廠款號的非 Q MPO 最晚材料到廠日
+            # -----------------------------------------------------
+            factory_styles = factory_styles_by_season_style.get((obj.season_text, obj.style_text), set())
+            matching_material_dates = [
+                material_map[(obj.buy_text, factory_style)]
+                for factory_style in factory_styles
+                if (obj.buy_text, factory_style) in material_map
+            ]
+            if matching_material_dates:
+                available_dates = [material_date for material_date in matching_material_dates if material_date]
+                obj.request_date = max(available_dates) if available_dates else None
+                changed = True
+
             if changed:
                 update_list.append(obj)
 
@@ -728,12 +856,19 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         if update_list:
             buyprojectdetail.objects.bulk_update(update_list,
                                                  ['poqty_int', 'crd_date', 'prod_date', 'group_text', 'ftytext_text',
-                                                  'qc_int', ], batch_size=1000, )
+                                                  'qc_int', 'request_date'], batch_size=1000, )
 
         # =========================================================
         # 8. Admin 顯示結果
         # =========================================================
-        modeladmin.message_user(request, f'UPDATE 完成，共更新 {len(update_list)} 筆。', )
+        message = f'UPDATE 完成，共更新 {len(update_list)} 筆。'
+        if lean_count:
+            message += f' 已略過 LEAN Catalog {lean_count} 筆。'
+        modeladmin.message_user(
+            request,
+            message,
+            level='WARNING' if lean_count else 'INFO',
+        )
 def get_column_list():
     COLUMNS_CHOICES = [('customer_text', '客戶'), ('season_text', 'SEASON'), ('style_text', 'STYLE'),
                        ('buy_text', 'BUY'), ('poqty_int', 'QTY'), ('ftytext_text', '工廠'), ('group_text', 'GROUP'),

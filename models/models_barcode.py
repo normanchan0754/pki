@@ -163,7 +163,7 @@ class barcode(models.Model):  # 全部是PROCESS = 'FG'
     user_text = models.CharField(max_length=20, blank=True, verbose_name='用户')
     style_text = models.CharField(max_length=30, blank=True, verbose_name='STYLE')
     mpo_text = models.CharField(max_length=20, blank=True, verbose_name='MPO')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     size_text = models.CharField(max_length=10, blank=True, verbose_name='尺寸')
     country_text = models.CharField(max_length=20, blank=True, verbose_name='工廠')
     cpo_text = models.CharField(max_length=30, blank=True, verbose_name='C/PO#')
@@ -484,7 +484,7 @@ class barcode_cutting(models.Model):  # 全部是PROCESS = 'KC'
     jobno_text = models.CharField(max_length=20, blank=False, default="WDXXXX-XXXX", verbose_name='派工單號')
     style_text = models.CharField(max_length=30, blank=True, verbose_name='STYLE')
     mpo_text = models.CharField(max_length=20, blank=True, verbose_name='MPO')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     colname_text = models.CharField(max_length=60, blank=True, verbose_name='色組name')
     size_text = models.CharField(max_length=10, blank=True, verbose_name='尺寸')
     cpo_text = models.CharField(max_length=100, blank=True, verbose_name='C/PO#')  # 包括了派工数，在括号内
@@ -582,7 +582,7 @@ class gc_parts(models.Model):   #加工部件  #哪個工廠
 
 class gc_parts_detail(models.Model):  #例外的顏色配置
     part = models.ForeignKey(gc_parts, on_delete=models.CASCADE, related_name='gc_parts_details')
-    col_text = models.CharField(max_length=20, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     pcs_int=models.IntegerField(default=1, help_text='每件掃描加工片數',verbose_name='每件加工片數')
     class Meta:
         verbose_name = u'12.2 款式加工部件例外'

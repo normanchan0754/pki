@@ -47,7 +47,7 @@ class weekplan_master(models.Model):   #取自派工單
 
 class weekplan_detail(models.Model):  #派工單的明細
     weekplan_master = models.ForeignKey(weekplan_master, on_delete=models.CASCADE, related_name='weekplan_detail')
-    col_text = models.CharField(max_length=8, verbose_name='色組')
+    col_text = models.CharField(max_length=50, verbose_name='色組')
     size_text = models.CharField(max_length=20, blank=True, verbose_name='尺寸')
     priority_int=models.IntegerField(default=0, help_text='順序', verbose_name='順序')
     qty_int = models.IntegerField(default=0, help_text='數量', verbose_name='數量')
@@ -115,7 +115,7 @@ class weekplan_detail(models.Model):  #派工單的明細
 
 class weeklyplaned_detail(models.Model): #已經排入計劃的明細
     weekplan_master = models.ForeignKey(weekplan_master, on_delete=models.CASCADE, related_name='weeklyplaned_detail')
-    col_text = models.CharField(max_length=8, verbose_name='色組')
+    col_text = models.CharField(max_length=50, verbose_name='色組')
     size_text = models.CharField(max_length=20, blank=True, verbose_name='尺寸')
     priority_int=models.IntegerField(default=0, help_text='順序', verbose_name='順序')
     qty_int = models.IntegerField(default=0, help_text='數量', verbose_name='數量')

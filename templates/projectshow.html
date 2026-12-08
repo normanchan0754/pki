@@ -470,6 +470,8 @@
                 url: dataUrl,
                 method: 'get',
                 columns: tableColumns,
+                sortName: 'group_text',
+                sortOrder: 'asc',
 
                 // 將查詢條件加入 queryParams，當分頁或重新整理時會自動帶上
                 queryParams: function (params) {
@@ -706,8 +708,12 @@
                 visibleCols.forEach(c => {
                     let value = row[c.field];
                     let column = rawColumns.find(col => col.field === c.field);
-                    if ((value === null || value === undefined || value === '') && column && column.editor === 'dateEditor') {
-                        value = getLeanSuggestedDate(row, column.lt_int) || value || '';
+                    if (column && column.editor === 'dateEditor') {
+                        if (value !== null && value !== undefined && value !== '') {
+                            value = 'OK';
+                        } else {
+                            value = getLeanSuggestedDate(row, column.lt_int) || '';
+                        }
                     }
                     obj[c.field] = value;
                 });

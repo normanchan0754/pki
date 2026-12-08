@@ -1997,7 +1997,7 @@ class PO_prog(models.Model):
     style_text = models.CharField(max_length=30, blank=True, verbose_name='STYLE')
     mpo_text = models.CharField(max_length=20, blank=True, verbose_name='MPO')
     cty_text = models.CharField(max_length=100, blank=True, verbose_name='國別')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     siz_text = models.CharField(max_length=10, blank=True, verbose_name='尺寸')
     crd1_date = models.DateField(default=0, verbose_name='最早交期')
     crd2_date = models.DateField(default=0, verbose_name='最晚交期')
@@ -2045,7 +2045,7 @@ class PROC_progManager(models.Manager):
 
 class PROC_prog(models.Model):
     mpo_text = models.CharField(max_length=20, blank=True, verbose_name='MPO')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     siz_text = models.CharField(max_length=10, blank=True, verbose_name='尺寸')
     fty_text = models.CharField(max_length=20, blank=True, verbose_name='工廠')
     ORDgroup_text = models.CharField(max_length=20, blank=True, verbose_name='命令組別')
@@ -2380,7 +2380,7 @@ class PO_prog_cal(models.Model):
     Similar_text = models.CharField(max_length=50, blank=True, verbose_name='同款')
     mpo_text = models.CharField(max_length=20, blank=True, verbose_name='MPO')
     crdmon_text = models.CharField(max_length=8, blank=True, verbose_name='交期年月')
-    col_text = models.CharField(max_length=20, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     cty_text = models.CharField(max_length=100, blank=True, verbose_name='國別')
     cpo_text = models.CharField(max_length=20, blank=True, verbose_name='CPO')
     crd_date = models.DateField(default=0, verbose_name='最新交期')
@@ -2423,7 +2423,7 @@ class VIEW_PO_prog(models.Model):
     # CPO COL PO ITEM = KEY
     prog_text = models.CharField(max_length=11, blank=True, verbose_name='項目')
     cpo_text = models.CharField(max_length=20, blank=True, verbose_name='CPO')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     poitem_text = models.CharField(max_length=12, blank=True, verbose_name='PO ITEM')
     size_text = models.CharField(max_length=20, blank=True, verbose_name='尺寸')
     prog_int = models.IntegerField(default=0, verbose_name='完成數')
@@ -2439,7 +2439,7 @@ class VIEW_PO_prog(models.Model):
 class VIEW_PO_cancel(models.Model):
     # CPO COL PO ITEM = KEY
     cpo_text = models.CharField(max_length=20, blank=True, verbose_name='CPO')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
 
     class Meta:
         verbose_name = u'3.9 取消訂單'
@@ -2716,7 +2716,7 @@ class PO_erp(models.Model):
     prodtype_text = models.CharField(max_length=12, blank=True, null=True, verbose_name='产品大类')
     mpo_text = models.CharField(max_length=14, blank=True, verbose_name='MPO')
     cpo_text = models.CharField(max_length=20, blank=True, verbose_name='C/PO#')
-    col_text = models.CharField(max_length=20, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     cty_text = models.CharField(max_length=20, blank=True, verbose_name='出貨國別')
     pono_text = models.CharField(max_length=50, blank=True, verbose_name='客戶P.O.')
     poitem_text = models.CharField(max_length=60, blank=True, verbose_name='P.O. ITEM')
@@ -2768,7 +2768,7 @@ class PO_erp(models.Model):
 class PO_OA(models.Model):
     oa_mpo_text = models.CharField(max_length=14, blank=True, verbose_name='OA_MPO')
     oa_cpo_text = models.CharField(max_length=20, blank=True, verbose_name='OA_C/PO#')
-    oa_col_text = models.CharField(max_length=8, blank=True, verbose_name='OA_色組')
+    oa_col_text = models.CharField(max_length=50, blank=True, verbose_name='OA_色組')
     oa_size_text = models.CharField(max_length=20, blank=True, verbose_name='OA_尺寸')
     adjust_qty_int = models.IntegerField(default=0, verbose_name='OA_調整數')
 
@@ -2840,7 +2840,7 @@ class PO_DELAY(models.Model):
     style_text = models.CharField(max_length=30, blank=True, verbose_name='STYLE')
     mpo_text = models.CharField(max_length=14, blank=True, verbose_name='MPO')
     cpo_text = models.CharField(max_length=20, blank=True, verbose_name='C/PO#')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     poitem_text = models.CharField(max_length=60, blank=True, verbose_name='P.O. ITEM')
     pocrd_date = models.DateField(default=0, blank=True, null=True, verbose_name='交期')
     delaycrd_date = models.DateField(default=0, blank=True, null=True, verbose_name='延期交期')
@@ -2864,7 +2864,7 @@ class TEST_po(models.Model):  # 測試樣
     style_text = models.CharField(max_length=30, blank=True, verbose_name='STYLE')
     mpo_text = models.CharField(max_length=14, blank=True, verbose_name='MPO')
     cpo_text = models.CharField(max_length=20, blank=True, verbose_name='CPO')
-    col_text = models.CharField(max_length=8, blank=True, verbose_name='色組')
+    col_text = models.CharField(max_length=50, blank=True, verbose_name='色組')
     cty_text = models.CharField(max_length=20, blank=True, verbose_name='出貨國別')
     pocrd_date = models.DateField(blank=True, null=True, verbose_name='大貨最早交期')
     mr_date = models.DateField(blank=True, null=True, verbose_name='業務交期')
@@ -3459,7 +3459,7 @@ class Plan_erp(models.Model):
     group_text = models.CharField(max_length=8, verbose_name='組別')
     style_text = models.CharField(max_length=30, verbose_name='STYLE')
     mpo_text = models.CharField(max_length=14, verbose_name='MPO')
-    col_text = models.CharField(max_length=8, verbose_name='色組')
+    col_text = models.CharField(max_length=50, verbose_name='色組')
     customer_text = models.CharField(max_length=4, verbose_name='客戶')
     buy_text = models.CharField(max_length=20, verbose_name='BUY')
     plandate_date = models.DateField(verbose_name='目標日期')

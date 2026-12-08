@@ -129,7 +129,7 @@ class mcpo_master(models.Model):
 
 class mcpo_detail(models.Model):
     mcpo_master = models.ForeignKey(mcpo_master, on_delete=models.CASCADE, related_name='mcpo_details')
-    col_text = models.CharField(max_length=8, verbose_name='色組')
+    col_text = models.CharField(max_length=50, verbose_name='色組')
     size_text = models.CharField(max_length=20, blank=True, verbose_name='尺寸')
     priority_int=models.IntegerField(default=0, help_text='順序', verbose_name='順序')
     model_text = models.CharField(max_length=20, blank=True, verbose_name='模具')
