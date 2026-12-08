@@ -3886,6 +3886,7 @@ class PolistManager(models.Manager):
                                                           'planfty_text',
                                                           'series_text',
                                                           'QTY',
+                                                          'AMT',
                                                           ))
         detail = get_factory(detail, 'sea_text', 'style_text', 'buy_text', 'Similar_text', 'photo')
         # 這裏導致DOUBLE
@@ -3894,14 +3895,17 @@ class PolistManager(models.Manager):
         detail['customer_text'].fillna('TBA', inplace=True)
         detail['planfty_text'].fillna('TBA', inplace=True)
 
+        # 同一客戶、同款、系列、工廠先合計訂單金額及數量，再計算加權平均 FOB UNIT
         detail = pd.pivot_table(detail, index=['customer_text', 'Similar_text', 'series_text', 'planfty_text'],
                                 # columns=['buy_text'],
-                                values=['QTY'],
-                                aggfunc={'QTY': np.sum}, fill_value=0, margins=False)
+                                values=['QTY', 'AMT'],
+                                aggfunc={'QTY': np.sum, 'AMT': np.sum}, fill_value=0, margins=False)
 
         detail.reset_index(drop=False, inplace=True)
         detail.columns = [''.join(col).strip().replace('sum', '') for col in
                           detail.columns.values]
+        detail['FOBUNIT'] = np.where(detail['QTY'] > 0, detail['AMT'] / detail['QTY'], np.nan)
+        detail.drop(columns=['AMT'], inplace=True)
         # 以下要加FILTER, 可以提升速度
         df_fty = pd.DataFrame.from_records(Style_fty.objects.all().values())
         detail = pd.merge(
