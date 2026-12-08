@@ -305,7 +305,7 @@
     <div class="py-1">
         <div class="card card-shadow mb-0">
             <div class="card-body p-0">
-                <form method="get" class="d-flex">
+                <form method="get" id="searchForm" class="d-flex">
                     <input class="form-control form-control-sm shadow-sm" type="text" name="q"
                            value="{{ request.GET.q }}" placeholder="輸入款號或關鍵字，如：33RG">
                     <button class="btn btn-primary px-4 ms-2" type="submit">Search</button>
@@ -707,6 +707,22 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const filterForm = document.getElementById('filterForm');
+            const searchForm = document.getElementById('searchForm');
+
+            // Search 時同步帶上目前 FILTER 表單的全部隱藏參數。
+            // 不複製 q，避免與 Search 輸入框產生重複參數；
+            // 逐個複製 input，確保多選欄位的重複參數完整保留。
+            searchForm.addEventListener('submit', function () {
+                searchForm.querySelectorAll('input[data-preserved-filter="1"]').forEach(input => input.remove());
+
+                filterForm.querySelectorAll('input[type="hidden"]').forEach(source => {
+                    if (source.name === 'q') return;
+
+                    const input = source.cloneNode(true);
+                    input.dataset.preservedFilter = '1';
+                    searchForm.appendChild(input);
+                });
+            });
 
             function updateHidden(name, value) {
                 filterForm.querySelectorAll(`input[name="${name}"]`).forEach(el => el.remove());
