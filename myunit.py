@@ -34,17 +34,36 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import NOT_PROVIDED
 import numpy as np
-TYPE_DEFAULTS = {models.CharField: "", models.TextField: "", models.IntegerField: 0,
-    models.FloatField: 0.0, models.DecimalField: Decimal("0"), models.BooleanField: False,
-    models.DateField: date(2099, 12, 31), }
+
+TYPE_DEFAULTS = {
+    models.CharField: "",
+    models.TextField: "",
+    models.IntegerField: 0,
+    models.FloatField: 0.0,
+    models.DecimalField: Decimal("0"),
+    models.BooleanField: False,
+    models.DateField: date(2099, 12, 31),
+}
+
+
 def safe_date(df, cols):
     for c in cols:
         if c in df.columns:
             df[c] = pd.to_datetime(df[c], errors='coerce')
     return df
+
 def get_style_photo_maps():
-    qs = Style_fty.objects.filter(season_text__used_bool=True).exclude(photo__isnull=True).exclude(
-        photo='').values('style_text', 'Similar_text', 'photo')
+    qs = Style_fty.objects.filter(
+        season_text__used_bool=True
+    ).exclude(
+        photo__isnull=True
+    ).exclude(
+        photo=''
+    ).values(
+        'style_text',
+        'Similar_text',
+        'photo'
+    )
 
     style_map = {}
     similar_map = {}
@@ -54,6 +73,7 @@ def get_style_photo_maps():
         similar_map.setdefault(row['Similar_text'], row['photo'])
 
     return style_map, similar_map
+
 def read_excel_auto_header(file, column_mapping, max_scan=5, min_match=3):
     """
     自动识别 Header，并统一栏位名称
@@ -70,30 +90,52 @@ def read_excel_auto_header(file, column_mapping, max_scan=5, min_match=3):
     suffix = Path(file.name).suffix.lower()
     engine = "xlrd" if suffix == ".xls" else "openpyxl"
 
-    preview = pd.read_excel(file, header=None, nrows=max_scan, engine=engine, )
+    preview = pd.read_excel(
+        file,
+        header=None,
+        nrows=max_scan,
+        engine=engine,
+    )
 
-    aliases = {str(k).strip() for k in column_mapping.keys()}
+    aliases = {
+        str(k).strip()
+        for k in column_mapping.keys()
+    }
 
     for i in range(len(preview)):
-        cols = (preview.iloc[i].dropna().astype(str).str.strip().tolist())
+        cols = (
+            preview.iloc[i]
+            .dropna()
+            .astype(str)
+            .str.strip()
+            .tolist()
+        )
 
         matched = len(set(cols) & aliases)
 
         if matched >= min_match:
             df = pd.read_excel(file, header=i, engine=engine, )
 
-            df.columns = (df.columns.astype(str).str.strip())
+            df.columns = (
+                df.columns
+                .astype(str)
+                .str.strip()
+            )
 
             df.rename(columns=column_mapping, inplace=True)
             print(df)
             return df
 
     raise ValueError("Cannot detect header row")
+
+
 def get_type_default(field):
     for field_type, default in TYPE_DEFAULTS.items():
         if isinstance(field, field_type):
             return default() if callable(default) else default
     return NOT_PROVIDED
+
+
 # from django.core.cache import cache
 #
 # style_photo_dict = cache.get('style_photo_dict')
@@ -144,7 +186,9 @@ def filter_outliers_iqr(data, factor=1.5):
 
     # return clean_data, lower_bound, upper_bound
     return np.mean(cleaned)
+
     def is_empty(value):
+
         if value is None:
             return True
 
@@ -152,13 +196,20 @@ def filter_outliers_iqr(data, factor=1.5):
             return True
 
         if isinstance(value, str):
+
             if value.strip() == "":
                 return True
 
-            if value.lower() in ("nan", "none", "null",):
+            if value.lower() in (
+                    "nan",
+                    "none",
+                    "null",
+            ):
                 return True
 
         return False
+
+
 def is_empty(value):
     if value is None:
         return True
@@ -167,15 +218,31 @@ def is_empty(value):
         return True
 
     if isinstance(value, str):
+
         if value.strip() == "":
             return True
 
-        if value.lower() in ("nan", "none", "null",):
+        if value.lower() in (
+                "nan",
+                "none",
+                "null",
+        ):
             return True
 
     return False
-def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, apply_default=True,
-        ignore_extra_columns=True, progress=None, offset=None, grand_total=None, ):
+
+
+def bulk_create_from_dataframe(
+        dataframe,
+        model,
+        batch_size=1000,
+        strict=True,
+        apply_default=True,
+        ignore_extra_columns=True,
+        progress=None,
+        offset=None,
+        grand_total=None,
+):
     """
     DataFrame -> Model Objects -> bulk_create()
 
@@ -215,7 +282,13 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
 
     # 整理 DataFrame
     if ignore_extra_columns:
-        dataframe = dataframe[[c for c in dataframe.columns if c in model_fields]]
+        dataframe = dataframe[
+            [
+                c
+                for c in dataframe.columns
+                if c in model_fields
+            ]
+        ]
 
     for field_name in model_fields:
         if field_name not in dataframe.columns:
@@ -224,6 +297,7 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
     dataframe.columns = [str(col).strip() for col in dataframe.columns]
     # 第四步，建立 Model Object。
     # records = dataframe.to_dict("records")
+
     columns = list(dataframe.columns)
 
     for excel_row, values in enumerate(dataframe.itertuples(index=False, name=None), start=2):
@@ -247,7 +321,8 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
 
             # 最后检查
             if value is None and not field.null:
-                raise ValueError(f"""
+                raise ValueError(
+                    f"""
                 Model      : {model.__name__}
                 Field      : {field.attname}
                 Type       : {field.__class__.__name__}
@@ -258,7 +333,8 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
                 Default    : {field.default}
                 Null       : {field.null}
                 Blank      : {field.blank}
-                """)
+                """
+                )
 
             if value is not None:
                 value = field.to_python(value)
@@ -267,13 +343,16 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
 
         # STEP 7
         try:
-            obj = model(**kwargs)  # print(obj.plandate_date)
+            obj = model(**kwargs)
+            # print(obj.plandate_date)
         except Exception as ex:
             if strict:
-                raise ValueError(f"""
+                raise ValueError(
+                    f"""
         Model : {model.__name__}
         Excel Row : {excel_row}
-        {ex}        """)
+        {ex}        """
+                )
             continue
 
         batch.append(obj)
@@ -284,13 +363,17 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
             done = offset + min(excel_row - 1, total)
 
             if progress:
-                progress.log(f"{model.__name__}: "
-                             f"{done:,}/{grand_total:,} "
-                             f"({100 * done / grand_total:.1f}%)")
+                progress.log(
+                    f"{model.__name__}: "
+                    f"{done:,}/{grand_total:,} "
+                    f"({100 * done / grand_total:.1f}%)"
+                )
             else:
-                print(f"{model.__name__}: "
-                      f"{done:,}/{grand_total:,} "
-                      f"({100 * done / grand_total:.1f}%)")
+                print(
+                    f"{model.__name__}: "
+                    f"{done:,}/{grand_total:,} "
+                    f"({100 * done / grand_total:.1f}%)"
+                )
 
             batch.clear()
 
@@ -298,15 +381,21 @@ def bulk_create_from_dataframe(dataframe, model, batch_size=1000, strict=True, a
         model.objects.bulk_create(batch)
         done = offset + total
         if progress:
-            progress.log(f"{model.__name__}: "
-                         f"{done:,}/{grand_total:,} "
-                         f"({100 * done / grand_total:.1f}%)")
+            progress.log(
+                f"{model.__name__}: "
+                f"{done:,}/{grand_total:,} "
+                f"({100 * done / grand_total:.1f}%)"
+            )
         else:
-            print(f"{model.__name__}: "
-                  f"{done:,}/{grand_total:,} "
-                  f"({100 * done / grand_total:.1f}%)")
+            print(
+                f"{model.__name__}: "
+                f"{done:,}/{grand_total:,} "
+                f"({100 * done / grand_total:.1f}%)"
+            )
 
     return
+
+
 def remove_timezone_from_df(df):
     """
     檢查 DataFrame 中所有帶有時區的 datetime 欄位，並將其轉換為無時區格式。
@@ -322,6 +411,8 @@ def remove_timezone_from_df(df):
             df[col] = df[col].dt.tz_localize(None)
 
     return df
+
+
 def get_next_sequence_name(business_type, category, prefix_format=None):
     """
     獲取下一個唯一名稱
@@ -339,18 +430,26 @@ def get_next_sequence_name(business_type, category, prefix_format=None):
     with transaction.atomic():
         # 獲取或創建當天的計數記錄，並鎖定行
         seq_obj, created = FileSequence.objects.select_for_update().get_or_create(
-            business_type=business_type, category=category, date=today)
+            business_type=business_type,
+            category=category,
+            date=today
+        )
 
         # 序號遞增
         seq_obj.last_seq += 1
         seq_obj.save()
 
         # 格式化輸出
-        formatted_name = prefix_format.format(# category=category,
-            date=now.strftime('%Y%m%d'), # time=now.strftime('%H%M%S'),
-            seq=seq_obj.last_seq)
+        formatted_name = prefix_format.format(
+            # category=category,
+            date=now.strftime('%Y%m%d'),
+            # time=now.strftime('%H%M%S'),
+            seq=seq_obj.last_seq
+        )
 
         return formatted_name
+
+
 # 以下這兩行真的有用嗎？
 JpegImagePlugin._getmp = lambda x: None  # 這個很重要，避開一些無法打開的JPG
 # 首先要知道openpyxl是使用Pillow来识别图片的
@@ -359,6 +458,8 @@ JpegImagePlugin._getmp = lambda x: None  # 這個很重要，避開一些無法�
 # 可能是Pillow识别格式为JPEG或者Png的时候多加了一个额外的Flag并且标记为MPO
 # 所以我们可以在导入任何图片之前，在pillow识别图片之前，加上方的两行代码（我不知道他的意思，JpegImagePlugin是pillow用于处理图片的，应该是不对源图片加任何尾缀处理）。
 path = os.getcwd()
+
+
 def get_real_image_format(path):
     """
     回傳檔案的真實圖片格式（不看副檔名）
@@ -369,6 +470,8 @@ def get_real_image_format(path):
             return img.format  # Pillow 會根據內容判斷
     except Exception:
         return None
+
+
 def is_actual_webp(path):
     """根據檔案內容（而非副檔名）判斷是否為 WebP"""
     try:
@@ -376,6 +479,8 @@ def is_actual_webp(path):
             return img.format == 'WEBP'
     except Exception:
         return False
+
+
 def convert_to_png_if_webp(original_path):
     """
     如果圖片內容是 WebP，自動轉成 PNG 並回傳新路徑
@@ -405,6 +510,8 @@ def convert_to_png_if_webp(original_path):
     except Exception as e:
         print(f"轉檔失敗 {original_path}: {e}")
         return original_path  # 失敗就用原檔（避免中斷）
+
+
 def make_save_path(base_dir, path_parts, filename):
     """
     base_dir:    settings.MEDIA_ROOT
@@ -429,6 +536,8 @@ def make_save_path(base_dir, path_parts, filename):
 
     # 4. 回傳完整路徑
     return save_dir / safe_filename
+
+
 def generate_halfyear_month_list(year: int, half: str) -> list:
     """
     根據年份和半年標籤 (1st/2nd)，自動計算並回傳對應的月份範圍列表。
@@ -466,11 +575,12 @@ def generate_halfyear_month_list(year: int, half: str) -> list:
         return [f"{year}{month:02d}" for month in range(4, 10)]
 
     elif half_lower == '2nd':
-        return [f"{year}{month:02d}" for month in range(10, 13)] + [f"{year + 1}{month:02d}" for
-                                                                    month in range(1, 4)]
+        return [f"{year}{month:02d}" for month in range(10, 13)] + [f"{year + 1}{month:02d}" for month in range(1, 4)]
     else:
         print(f"⚠️ 錯誤：無效的半年標籤 '{half}'。請使用 '1st' 或 '2nd'。")
         return []
+
+
 # --- 實作您要求的函式：從字串解析並呼叫上面的生成器 ---
 
 def get_month_list_from_halfyear_tag(halfyear_tag: str) -> list:
@@ -490,12 +600,18 @@ def get_month_list_from_halfyear_tag(halfyear_tag: str) -> list:
     except ValueError:
         print(f"⚠️ 錯誤：無法解析半年標籤 '{halfyear_tag}'。請確保格式為 'YYYY-Xth'。")
         return []
+
+
 def this_mon(today):
     return datetime.datetime.strftime(today, "%Y%m")
+
+
 def last_mon(today):
     first = today.replace(day=1)
     last_month = first - datetime.timedelta(days=1)
     return last_month.strftime("%Y%m")
+
+
 def this_monday(today):
     """
     :function: 获取本周周一日期
@@ -505,6 +621,8 @@ def this_monday(today):
     """
     today = datetime.datetime.strptime(str(today), "%Y%m%d")
     return datetime.datetime.strftime(today - timedelta(today.weekday()), "%Y%m%d")
+
+
 def this_sunday(today):
     """
     :function: 获取本周周日日期
@@ -514,6 +632,8 @@ def this_sunday(today):
     """
     today = datetime.datetime.strptime(str(today), "%Y%m%d")
     return datetime.datetime.strftime(today + timedelta(7 - today.weekday() - 1), "%Y%m%d")
+
+
 def skip_monday(today, n):
     """
     :function: 获取本周周一日期
@@ -524,6 +644,8 @@ def skip_monday(today, n):
     today = datetime.datetime.strptime(str(today), "%Y%m%d")
     # return datetime.strftime(today - timedelta(7+today.weekday()), "%Y%m%d")
     return timedelta(n * 7) + today - timedelta(today.weekday())
+
+
 def skip_sunday(today, n):
     """
     :function: 获取本周周日日期
@@ -534,10 +656,14 @@ def skip_sunday(today, n):
     today = datetime.datetime.strptime(str(today), "%Y%m%d")
     # return datetime.strftime(today + timedelta(7+7 - today.weekday() - 1), "%Y%m%d")
     return timedelta(n * 7) + today + timedelta(7 - today.weekday() - 1)
+
+
 def extract_text_in_parentheses(text):
     pattern = r"\((.*?)\)"
     matches = re.findall(pattern, text)
     return ",".join(matches)
+
+
 def add_incremental_number(filepath):
     """
     在原文件名后增加递增的序号，不与现有文件重复。
@@ -576,6 +702,8 @@ def add_incremental_number(filepath):
         with open(new_filepath, 'w') as f:
             f.write("This is a new file.")  # 这里只是一个创建新文件的例子，可以根据实际情况更改。
     return new_filepath
+
+
 def readFile(filename, chunk_size=512):
     with open(filename, 'rb') as f:
         while True:
@@ -584,25 +712,32 @@ def readFile(filename, chunk_size=512):
                 yield c
             else:
                 break
+
+
 def check_file_exist(filename):
     if image_field is None:
         return True
     return True
+
+
 def check_image_field_empty(image_field):
     # print(image_field,'aaaaaaaaaaaaaaaaaaaa')
     if image_field is None:
         return True
     return True
+
+
 def CRD(gac, n):
     # print(gac+datetime.timedelta(days=n),'aaaaaaaaaaaaaaaaaaaaaaaaaaaa')
     return gac + datetime.timedelta(days=n)
+
+
 def get_faclist(fac):
     myfaclist = []
     if fac == 'ALL':
         myfaclist = Factory.objects.filter(used_bool=True).values_list('name', flat=True)
     elif fac == 'PKI':
-        myfaclist = Factory.objects.filter(used_bool=True, belong_text=fac).values_list('name',
-                                                                                        flat=True)
+        myfaclist = Factory.objects.filter(used_bool=True, belong_text=fac).values_list('name', flat=True)
     elif fac in ['A', 'B', 'C', 'M', 'EAP', 'PKI', 'OM', 'LNN_A']:
         myfaclist = Factory.objects.filter(used_bool=True, name=fac).values_list('name', flat=True)
     else:
@@ -610,8 +745,12 @@ def get_faclist(fac):
         myfaclist = fac
 
     return myfaclist
+
+
 def df_oneline(df):
     return '\n'.join(df.values)
+
+
 def ftytext_cal(group):
     if group == 'OM01':
         F = 'D'
@@ -624,29 +763,42 @@ def ftytext_cal(group):
     else:
         F = '%s' % (group[:1])
     return F
+
+
 def gethalfyear(mon):
-    halfyear = \
-    Basedata.objects.filter(myname='HALFYEAR').order_by('-used_bool', '-mydesc').values_list(
+    halfyear = Basedata.objects.filter(myname='HALFYEAR').order_by('-used_bool', '-mydesc').values_list(
         'mydesc')[0][0]
     # 取當月所在的HALFYEAR
     # return halfyear
     return "2023-1st"
+
+
 def firstdayofweek(mydate):
     mydate_str = datetime.datetime.strftime(mydate, '%G%V')
-    return datetime.datetime.strftime(datetime.datetime.strptime(mydate_str + '-1', '%G%V-%u'),
-                                      '%y%m%d')
+    return datetime.datetime.strftime(datetime.datetime.strptime(mydate_str + '-1', '%G%V-%u'), '%y%m%d')
+
+
 def droplevel(df, strfrom, strto):
     df.reset_index(inplace=True)
     df.columns = [''.join(col).strip().replace(strfrom, strto) for col in df.columns.values]
 
     return df
+
+
 def build_formatters(dataframe, dec=0):
     for column in dataframe.columns:
         # print(column,dataframe[column].dtype)
         if dataframe[column].dtype in [np.dtype('int64'), np.dtype('float64')]:
             dataframe[column] = dataframe[column].apply(lambda x: format(x, ',.' + str(dec) + 'f'))
 
-    return dataframe  # return {  #     column:format  #     for column, dtype in df.dtypes.items()  #     if dtype in [ np.dtype('int64'), np.dtype('float64') ]  # }
+    return dataframe
+    # return {
+    #     column:format
+    #     for column, dtype in df.dtypes.items()
+    #     if dtype in [ np.dtype('int64'), np.dtype('float64') ]
+    # }
+
+
 def uploadfile_formatters(dataframe):
     for column in dataframe.columns:
         if dataframe[column].dtype in [np.dtype('int64'), np.dtype('float64')]:
@@ -654,6 +806,8 @@ def uploadfile_formatters(dataframe):
         if dataframe[column].dtype in [np.dtype('datetime64[ns]'), ]:
             dataframe[column] = dataframe[column].fillna(datetime.date(2099, 12, 31))
     return dataframe
+
+
 def style2cstyle(s):
     # 應對NIK 出現"-", 調整為第5位才檢查
     # 2024/7/15 改成從"-"後開始處理，保留()內的，即(L) & (O)
@@ -665,6 +819,7 @@ def style2cstyle(s):
     # 把大寫的改為小寫
     s = s.replace('（', '(').replace('）', ')').replace(' ', '')
     # 先取括號內
+
     if match:
         s2 = '(' + match.group(1) + ')'
     else:
@@ -684,11 +839,16 @@ def style2cstyle(s):
 
     # print('style2cstyle-new',s1)
     return s1
+
+
 def fty2fty(s):
     if (len(s) > 0):
-        return s.replace('PKI_', '')  # return s.split('_')[-1]
+        return s.replace('PKI_', '')
+        # return s.split('_')[-1]
     else:
         return s
+
+
 def get_htmltitle(str):
     result = ''
     if str == 'json_po_sch':
@@ -715,145 +875,433 @@ def get_htmltitle(str):
         result = '目標比較'
 
     return result
+
+
 def dict_diangoChange(df, mydict, iskey):
     print("dict_diangoChange:", type(df))
     assert isinstance(df, pd.DataFrame)
-    dictlist = {'Polist': {'订单类型': 'bulk_text', '系列': 'series_text', '工廠': 'planfty_text',
-        '客戶': 'customer_text', '季別': 'sea_text', 'STYLE': 'style_text',
-        '基本款': 'basestyle_text', 'BUY': 'buy_text', '款式加工': 'styletype_text',  # 文件上的類型
-        '产品大类': 'prodtype_text', 'CRD MON': 'crdmon_text', '订单数量': 'poqty_int',
-        'FOB': 'fob_dec', '訂單金額': 'amt_dec', '客戶交期': 'crd_date', '接单日': 'buy_date',
-        '工廠款號': 'ftystyle_text', '物料配套期': 'material_date', },
-        'po_prog': {'客戶': 'cus_text', '季別': 'sea_text', 'BUY': 'buy_text',
-            'STYLE': 'style_text', 'MPO': 'mpo_text', '國別': 'cty_text', '色組': 'col_text',
-            '尺寸': 'siz_text', '最早交期': 'crd1_date', '最晚交期': 'crd2_date',
-            '訂單數': 'qty_int', '排程數': 'plan_int', '未排數': 'unplan_int', '指令數': 'ord_int',
-            '指令欠數': 'unord_int', '派工數F': 'prd_f_int', '派工數A': 'prd_a_int',
-            '派工欠數F': 'unprd_f_int', '派工欠數A': 'unprd_a_int', 'QC數': 'qc_int',
-            'QC欠數': 'unqc_int', '入倉數': 'ware_int', '入倉欠數': 'unware_int',
-            '指令未派': 'unprdall_int', },
-        'po_prog_cal': {'客戶': 'cus_text', '季別': 'sea_text', 'BUY': 'buy_text',
-            'STYLE': 'style_text', '同款': 'Similar_text', 'MPO': 'mpo_text',
-            '交期年月': 'crdmon_text', '色組': 'col_text', '國別': 'cty_text', 'CPO': 'cpo_text',
-            '最新交期': 'crd_date', '出貨方式': 'shipmode_text', '客戶PO': 'po_text',
-            'PO ITEM': 'poitem_text', 'PO_ITEM': 'poitem_text', '調控分廠': 'ftyname_text',
-            '廠區': 'ftyarea_text', '訂單數': 'poqty_int', '加裁數': 'qty_int',
-            '目標分配': 'plan_int', '欠數2': 'unplan_int', '目標分配金額': 'planamt_float',
-            '欠數金額2': 'unplanamt_float', '分配完成2': 'planok_text', '派工數F': 'prd_f_int',
-            '登數分配': 'qc_int', '欠數1': 'unqc_int', '登數分配金額': 'qcamt_float',
-            '欠數金額1': 'unqcamt_float', '分配完成1': 'qcok_text', 'FOB/件(HKD)': 'fob_float',
-            'FOB件HKD': 'fob_float', },
-        'PO_erp': {'BUY': 'buy_text', 'STYLE': 'style_text', '客戶': 'customer_text',
-            '季別': 'season_text', 'MPO': 'mpo_text', '色組': 'col_text', '國別': 'cty_text',
-            '出貨方式': 'shipmode_text', '交期年月': 'crdmon_text', 'CPO': 'cpo_text',
-            '客戶P.O.': 'pono_text', '客戶PO': 'pono_text', 'PO ITEM': 'poitem_text',
-            'PO_ITEM': 'poitem_text', 'GROUP NAME': 'groupname_text', 'GroupName': 'groupname_text',
-            '加裁數': 'poqty_int', '派工量': 'pcqty_int', '最新交期': 'pocrd_date',
-            'CPO交期': 'cpocrd_date', '異動貨期': 'cpocrdr_date', '預計出口日': 'export_date',
-            'IE': 'ie_dec', 'FOB': 'fob_dec', '尺寸': 'size_text', '訂單優先級': 'priority',
-            '市場需求日期': 'market_date', # 'Buy Group': 'buygroup_text',
+    dictlist = {
+        'Polist': {
+            '订单类型': 'bulk_text',
+            '系列': 'series_text',
+            '工廠': 'planfty_text',
+            '客戶': 'customer_text',
+            '季別': 'sea_text',
+            'STYLE': 'style_text',
+            '基本款': 'basestyle_text',
+            'BUY': 'buy_text',
+            '款式加工': 'styletype_text',  # 文件上的類型
+            '产品大类': 'prodtype_text',
+            'CRD MON': 'crdmon_text',
+            '订单数量': 'poqty_int',
+            'FOB': 'fob_dec',
+            '訂單金額': 'amt_dec',
+            '客戶交期': 'crd_date',
+            '接单日': 'buy_date',
+            '工廠款號': 'ftystyle_text',
+            '物料配套期':'material_date',
+        },
+        'po_prog': {
+            '客戶': 'cus_text',
+            '季別': 'sea_text',
+            'BUY': 'buy_text',
+            'STYLE': 'style_text',
+            'MPO': 'mpo_text',
+            '國別': 'cty_text',
+            '色組': 'col_text',
+            '尺寸': 'siz_text',
+            '最早交期': 'crd1_date',
+            '最晚交期': 'crd2_date',
+            '訂單數': 'qty_int',
+            '排程數': 'plan_int',
+            '未排數': 'unplan_int',
+            '指令數': 'ord_int',
+            '指令欠數': 'unord_int',
+            '派工數F': 'prd_f_int',
+            '派工數A': 'prd_a_int',
+            '派工欠數F': 'unprd_f_int',
+            '派工欠數A': 'unprd_a_int',
+            'QC數': 'qc_int',
+            'QC欠數': 'unqc_int',
+            '入倉數': 'ware_int',
+            '入倉欠數': 'unware_int',
+            '指令未派': 'unprdall_int',
+        },
+        'po_prog_cal': {
+            '客戶': 'cus_text',
+            '季別': 'sea_text',
+            'BUY': 'buy_text',
+            'STYLE': 'style_text',
+            '同款': 'Similar_text',
+            'MPO': 'mpo_text',
+            '交期年月': 'crdmon_text',
+            '色組': 'col_text',
+            '國別': 'cty_text',
+            'CPO': 'cpo_text',
+            '最新交期': 'crd_date',
+            '出貨方式': 'shipmode_text',
+            '客戶PO': 'po_text',
+            'PO ITEM': 'poitem_text',
+            'PO_ITEM': 'poitem_text',
+            '調控分廠': 'ftyname_text',
+            '廠區': 'ftyarea_text',
+            '訂單數': 'poqty_int',
+            '加裁數': 'qty_int',
+            '目標分配': 'plan_int',
+            '欠數2': 'unplan_int',
+            '目標分配金額': 'planamt_float',
+            '欠數金額2': 'unplanamt_float',
+            '分配完成2': 'planok_text',
+            '派工數F': 'prd_f_int',
+            '登數分配': 'qc_int',
+            '欠數1': 'unqc_int',
+            '登數分配金額': 'qcamt_float',
+            '欠數金額1': 'unqcamt_float',
+            '分配完成1': 'qcok_text',
+            'FOB/件(HKD)': 'fob_float',
+            'FOB件HKD': 'fob_float',
+
+        },
+        'PO_erp': {
+            'BUY': 'buy_text',
+            'STYLE': 'style_text',
+            '客戶': 'customer_text',
+            '季別': 'season_text',
+            'MPO': 'mpo_text',
+            '色組': 'col_text',
+            '國別': 'cty_text',
+            '出貨方式': 'shipmode_text',
+            '交期年月': 'crdmon_text',
+            'CPO': 'cpo_text',
+            '客戶P.O.': 'pono_text',
+            '客戶PO': 'pono_text',
+            'PO ITEM': 'poitem_text',
+            'PO_ITEM': 'poitem_text',
+            'GROUP NAME': 'groupname_text',
+            'GroupName': 'groupname_text',
+            '加裁數': 'poqty_int',
+            '派工量': 'pcqty_int',
+            '最新交期': 'pocrd_date',
+            'CPO交期': 'cpocrd_date',
+            '異動貨期': 'cpocrdr_date',
+            '預計出口日': 'export_date',
+            'IE': 'ie_dec',
+            'FOB': 'fob_dec',
+            '尺寸': 'size_text',
+            '訂單優先級': 'priority',
+            '市場需求日期': 'market_date',
+            # 'Buy Group': 'buygroup_text',
             # 'BuyGroup': 'buygroup_text',
-            'Doc Type Description': 'buygroup_text', 'DocTypeDescription': 'buygroup_text',
-            'Purchase Group': 'purgroup_text', 'PurchaseGroup': 'purgroup_text', '幣別': 'cur_text',
-            '訂單數': 'opoqty_int', 'amt_dec': 'amt_dec', '下單日': 'buy_date',
-            '工廠款號': 'ftystyle_text', '時控廠區': 'ftyarea_text', '調控分廠': 'ftyname_text',
-            '同款': 'Similar_text', '調控基本款': 'basestyle_text', '加工類型': 'proctype_text',
-            '鬆布天數': 'fabric_int', '前置編號': 'schcode_text', '訂單備註說明': 'podesc_text',
-            '中文品名': 'styledesc_text', },
-        'VIEW_PO_prog': {'cpo_text': 'CPO', 'col_text': '色組', 'poitem_text': 'PO ITEM',
-            'size_text': '尺寸', 'prog_text': '項目', 'prog_int': '完成數', },
-        'Plan_erp': {'季別': 'season_text', '計劃號': 'plangroupno_text',
-            '分段號': 'plancolno_text', '組別': 'group_text', 'STYLE': 'style_text',
-            'MPO': 'mpo_text', '色組': 'col_text', '客戶': 'customer_text', 'BUY': 'buy_text',
-            '目標日期': 'plandate_date', '目標數量': 'planqty_int', '最新交期': 'plancrd_date',
-            '月份': 'planmon_text', '分廠': 'ftytext_text', 'FOB/件(HKD)': 'fob_dec',
-            'CMT/件(HKD)': 'cmt_dec', 'FOB金額(HKD)': 'amt_dec', 'CMT金額(HKD)': 'cmtamt_dec',
+            'Doc Type Description': 'buygroup_text',
+            'DocTypeDescription': 'buygroup_text',
+            'Purchase Group': 'purgroup_text',
+            'PurchaseGroup': 'purgroup_text',
+            '幣別': 'cur_text',
+            '訂單數': 'opoqty_int',
+            'amt_dec': 'amt_dec',
+            '下單日': 'buy_date',
+
+            '工廠款號': 'ftystyle_text',
+            '時控廠區': 'ftyarea_text',
+            '調控分廠': 'ftyname_text',
+            '同款': 'Similar_text',
+            '調控基本款': 'basestyle_text',
+            '加工類型': 'proctype_text',
+            '鬆布天數': 'fabric_int',
+            '前置編號': 'schcode_text',
+            '訂單備註說明':'podesc_text',
+            '中文品名':'styledesc_text',
+
+        },
+        'VIEW_PO_prog': {
+            'cpo_text': 'CPO',
+            'col_text': '色組',
+            'poitem_text': 'PO ITEM',
+            'size_text': '尺寸',
+            'prog_text': '項目',
+            'prog_int': '完成數',
+        },
+        'Plan_erp': {
+            '季別': 'season_text',
+            '計劃號': 'plangroupno_text',
+            '分段號': 'plancolno_text',
+            '組別': 'group_text',
+            'STYLE': 'style_text',
+            'MPO': 'mpo_text',
+            '色組': 'col_text',
+            '客戶': 'customer_text',
+            'BUY': 'buy_text',
+            '目標日期': 'plandate_date',
+            '目標數量': 'planqty_int',
+            '最新交期': 'plancrd_date',
+            '月份': 'planmon_text',
+            '分廠': 'ftytext_text',
+            'FOB/件(HKD)': 'fob_dec',
+            'CMT/件(HKD)': 'cmt_dec',
+            'FOB金額(HKD)': 'amt_dec',
+            'CMT金額(HKD)': 'cmtamt_dec',
             'FOB件HKD': 'fob_dec',  # from erp
-            'CMT件HKD': 'cmt_dec', 'FOB金額HKD': 'amt_dec', 'CMT金額HKD': 'cmtamt_dec',
-            '工廠款號': 'ftystyle_text', '調控分廠': 'ftyname_text', '廠區': 'ftyarea_text',
-            '同款': 'Similar_text', '加工類型': 'proctype_text', '鬆布天數': 'fabric_int',
-            '前置編號': 'schcode_text', '件數配比': 'sizelist_text', 'CPO': 'cpo_text',
-            '領料單號': 'jobno_text', },
-        'daily3': {'組別': 'group_text', '分廠': 'fty_text', '登數日期': 'prod_date',
-            'STYLE': 'style_text', '客戶': 'CSTNAME', '季別': 'season_text',
+            'CMT件HKD': 'cmt_dec',
+            'FOB金額HKD': 'amt_dec',
+            'CMT金額HKD': 'cmtamt_dec',
+            '工廠款號': 'ftystyle_text',
+            '調控分廠': 'ftyname_text',
+            '廠區': 'ftyarea_text',
+            '同款': 'Similar_text',
+            '加工類型': 'proctype_text',
+            '鬆布天數': 'fabric_int',
+            '前置編號': 'schcode_text',
+            '件數配比': 'sizelist_text',
+            'CPO': 'cpo_text',
+            '領料單號': 'jobno_text',
+
+        },
+        'daily3': {
+            '組別': 'group_text',
+            '分廠': 'fty_text',
+            '登數日期': 'prod_date',
+            'STYLE': 'style_text',
+            '客戶': 'CSTNAME',
+            '季別': 'season_text',
             # 'STYLE': 'erpstyle_text',
             # 'cSTYLE': 'style_text',
-            'QC數量': 'qty_int', '總工時': 'hour_int', 'FOB總計': 'fob_float',
-            'CMT總計': 'cmt_float', '生产月': 'pmon_str', 'MPO': 'mpo_text',
-            '出勤': 'sewingworker_int', '工時': 'dayhour_float', '車工IE達成率': 'wkierate_float',
-            'IE車工': 'wkie_float', '車工出勤人工時': 'wkhour_float', '工廠款號': 'ftystyle_text',
-            '調控同款': 'Similar_text', },
-        'Fcs_Dialy': {'班組': 'group_text', '款號': 'style_text', '同款': 'Similar_text',
-            'BUY': 'buy_text', 'MPO': 'mpo_text', '客戶': 'customer_text', '季節': 'season_text',
-            '目標日期': 'prod_date', '目標數': 'qty_int', '日均產量': 'dailyqty_int',
-            '最新交期': 'pocrd_date', '工廠': 'fty_text', '生產月': 'pmon_str',
-            '報價單價': 'fob_float', 'IE': 'ie_float', '金額': 'fobamt_float',
-            '總IE': 'ieamt_float', '天數': 'lt_decimal', 'planno1_int': 'planno1_int',
-            'planno2_int': 'planno2_int', },
-        'Style_fty': {'季別': 'season_text_id', '工廠': 'factoryname_text_id',
-            '客戶': 'customer_text_id', '款式大类': 'style_type_text_id', 'STYLE': 'style_text',
-            '同款': 'Similar_text', '系列': 'series_text', },
-        'Style_fty_ERP': {'季別': 'season_text', '分廠': 'factoryname_text', '廠區': 'ftyarea_text',
-            '客戶': 'customer_text', 'ItemGroup': 'style_type_text', 'STYLE': 'style_text',
-            '工廠款號': 'ftystyle_text', '基本款': 'basestyle_text', '同款': 'Similar_text',
-            '加工類型': 'proctype_text', '鬆布天數': 'fabric_int', '前置編號': 'schcode_text',
-            '充絨口數': 'downport_int', '單頭機IE': 'dosoie_int', },
-        'Style_lt': {'Season': 'season_text_id', 'Style #': 'style_text',
-            'Longest Fabric/ Yarn Leadtime': 'LongestFabric_int',
-            'Fabric/ Yarn Transit Time': 'TransitTime_int', 'TOTAL PROCURE-MENT LEADTIME': 'Lt_int',
-            'Vendor': 'Longvendor_itext', 'Item': 'Longitem_text', 'Vendor': 'Mainvendor_text',
-            'Item': 'Mainitem_text', },
-        'Material_status': {'BUY': 'buy_text', 'STYLE': 'style_text', 'MPO': 'mpo_text',
-            'MPO件數': 'poqty_int', '主料最晚貨期': 'lastpi_date', 'F': 'MaterialF_text',
-            'A': 'MaterialA_text', '未到廠': 'Material_ship', '到廠': 'Material_fac', },
-        'Notes_payable': {'倉入到廠日期': 'warein_date', 'BUY': 'buy_text', 'STYLE': 'style_text',
-            '採購單號': 'ponum_text', 'MPO': 'mpo_text', '色號': 'color_text',
-            '廠商名稱': 'vendor_text', '船班代號': 'shipno_text', '收貨日期': 'delivery_date',
-            '料號': 'item_text', '本次驗收量': 'qty_int', },
-        'UNPLAN': {'上線日': 'prodbegin_text', '下線日': 'prodend_text', '班組': 'group_text',
-            '款號': 'style_text', 'BUY': 'buy_text', '客戶': 'customer_text', '季別': 'season_text',
-            '交期年月': 'crdmon_text', '最新交期': 'pocrd_date', '未排件数': 'unplanqty_int',
-            '目標數': 'dailyqty_int', '天數': 'lt_text', '效率': 'ierate_float',
-            '件數': 'poqty_int', '已排數量': 'planqty_int', '工廠': 'fty_text', 'MPO': 'mpo_text',
-            '同款': 'Similar_text', '標准到廠期': 'Material_date', '預計到廠期': 'MaterialPO_date',
-            '未排FOB': 'upplanamt_float', '訂單FOB': 'fobamt_float', 'FOBUNIT': 'fob_float', },
-        'Material_set': {'客戶': 'customer_text', '季別': 'season_text', 'STYLE': 'style_text',
-            'BUY': 'buy_text', 'MPO': 'mpo_text', '下單日': 'buy_date', '分廠': 'fty_text',
-            '最早班別': 'group_text', '訂單數': 'poqty_int', '最早上線日': 'prod_date',
-            '分批': 'FMaterial_sep', 'F預計最晚到廠': 'FMaterial_date',
-            'F預計最晚廠商': 'FLongvendor_itext', 'F預計最晚料號': 'FLongitem_text',
-            '主布廠商': 'FMainvendor_text', '主布料號': 'FMainitem_text',
-            'A預計最晚到廠': 'AMaterial_date', 'A預計最晚廠商': 'ALongvendor_itext',
-            'A預計最晚料號': 'ALongitem_text', 'P預計最晚到廠': 'PMaterial_date',
-            'P預計最晚廠商': 'PLongvendor_itext', 'P預計最晚料號': 'PLongitem_text',
-            '配套天數-主料': 'Fpredays_int', '配套天數-副料': 'Apredays_int',
-            '配套天數-包裝': 'Ppredays_int', # '備注': 'Material_text',
+            'QC數量': 'qty_int',
+            '總工時': 'hour_int',
+            'FOB總計': 'fob_float',
+            'CMT總計': 'cmt_float',
+            '生产月': 'pmon_str',
+            'MPO': 'mpo_text',
+            '出勤': 'sewingworker_int',
+            '工時': 'dayhour_float',
+            '車工IE達成率': 'wkierate_float',
+            'IE車工': 'wkie_float',
+            '車工出勤人工時': 'wkhour_float',
+            '工廠款號': 'ftystyle_text',
+            '調控同款': 'Similar_text',
+
         },
-        'Material_detail': {'狀態': 'shipstatus_text', 'STYLE': 'style_text', '結案': 'closed_int',
-            '狀態說明': 'shipstatusmemo_text', 'BUY': 'buy_text', 'MPO': 'mpo_text',
-            '採購量': 'pcqty_int', '點收量': 'shipedqty_int', '倉入量': 'wareqty_int',
-            '料別': 'materialtype_text', '客戶': 'customer_text', '季別': 'season_text',
-            '廠商': 'verdor_text', '廠商名稱': 'verdorname_text', '採購單號': 'pcpo_text',
-            '料號': 'materialno_text', '色號': 'col_text', '單位': 'unit_text',
-            '採購日期': 'pc_date', '需求日期': 'rq_date', '廠商確認交期': 'pi_date',
-            '遲期交期 ': 'delay_date', '最新需求': 'reqestqty_int', '採購MIN': 'pcmin_int',
-            '合計採購量': 'pctotalqty_int', '點收欠數': 'balanceqty_int', '抵扣在途': 'dq_pc_int',
-            '抵扣存倉': 'dq_ware_int', '船班': 'shipno_text', '預計船班': 'planshipno_text',
-            '本次點收量': 'curshipqty_int', '免費': 'free_int', '倉入日期': 'warein_date',
-            '本次倉入量': 'cuwareinqty_int', '港口': 'shipport_int', '計算到廠日': 'planatc_date',
-            'ETC': 'etc_date', '異動ETC': 'actetc_date', 'ETD': 'etc_date',
-            '異動ETD': 'actetc_date', 'ETA': 'eta_date', '異動ETA': 'acteta_date',
-            'ATC': 'atc_date', '異動ATC': 'actatc_date', },
-        'PROC_prog': {'MPO': 'mpo_text', '色組': 'col_text', '尺寸': 'siz_text', '分廠': 'fty_text',
-            '組別': 'group_text', '大段代號': 'pro_text', '生產數量': 'qty_int',
-            '生產日期': 'prod_date', 'STYLE': 'style_text', '生產命令車縫組': 'ORDgroup_text', },
-        'work_order': {'客戶': 'customer_text', '季別': 'season_text', '分廠': 'ftyname_text',
-            '車縫組別': 'group_text', 'STYLE': 'style_text', 'MPO': 'mpo_text', 'BUY': 'buy_text',
-            '領料單號': 'work_order_no', 'CPO': 'cpo_text', '色組': 'col_text',
-            '色組名稱': 'colname_text', '尺寸': 'size_text', '投產量': 'orderqty_int',
-            '預計上線': 'planstart_date', '預計下線': 'planend_date', '領料日期': 'material_date',
-            '投產日期': 'plandate_date', '上衣褲套': 'top_or_bottom_text', '排程數': 'planqty_int',
-            'QC數': 'qcqty_int', '入倉數': 'goodqty_int', '建檔日': 'created_date', }, }
+        'Fcs_Dialy': {
+            '班組': 'group_text',
+            '款號': 'style_text',
+            '同款': 'Similar_text',
+            'BUY': 'buy_text',
+            'MPO': 'mpo_text',
+            '客戶': 'customer_text',
+            '季節': 'season_text',
+            '目標日期': 'prod_date',
+            '目標數': 'qty_int',
+            '日均產量': 'dailyqty_int',
+            '最新交期': 'pocrd_date',
+            '工廠': 'fty_text',
+            '生產月': 'pmon_str',
+            '報價單價': 'fob_float',
+            'IE': 'ie_float',
+            '金額': 'fobamt_float',
+            '總IE': 'ieamt_float',
+            '天數': 'lt_decimal',
+            'planno1_int': 'planno1_int',
+            'planno2_int': 'planno2_int',
+        },
+        'Style_fty': {
+            '季別': 'season_text_id',
+            '工廠': 'factoryname_text_id',
+            '客戶': 'customer_text_id',
+            '款式大类': 'style_type_text_id',
+            'STYLE': 'style_text',
+            '同款': 'Similar_text',
+            '系列': 'series_text',
+        },
+        'Style_fty_ERP': {
+            '季別': 'season_text',
+            '分廠': 'factoryname_text',
+            '廠區': 'ftyarea_text',
+            '客戶': 'customer_text',
+            'ItemGroup': 'style_type_text',
+            'STYLE': 'style_text',
+            '工廠款號': 'ftystyle_text',
+            '基本款': 'basestyle_text',
+            '同款': 'Similar_text',
+            '加工類型': 'proctype_text',
+            '鬆布天數': 'fabric_int',
+            '前置編號': 'schcode_text',
+            '充絨口數': 'downport_int',
+            '單頭機IE': 'dosoie_int',
+        },
+        'Style_lt': {
+            'Season': 'season_text_id',
+            'Style #': 'style_text',
+            'Longest Fabric/ Yarn Leadtime': 'LongestFabric_int',
+            'Fabric/ Yarn Transit Time': 'TransitTime_int',
+            'TOTAL PROCURE-MENT LEADTIME': 'Lt_int',
+            'Vendor': 'Longvendor_itext',
+            'Item': 'Longitem_text',
+            'Vendor': 'Mainvendor_text',
+            'Item': 'Mainitem_text',
+        },
+        'Material_status': {
+            'BUY': 'buy_text',
+            'STYLE': 'style_text',
+            'MPO': 'mpo_text',
+            'MPO件數': 'poqty_int',
+            '主料最晚貨期': 'lastpi_date',
+            'F': 'MaterialF_text',
+            'A': 'MaterialA_text',
+            '未到廠': 'Material_ship',
+            '到廠': 'Material_fac',
+
+        },
+        'Notes_payable': {
+            '倉入到廠日期': 'warein_date',
+            'BUY': 'buy_text',
+            'STYLE': 'style_text',
+            '採購單號': 'ponum_text',
+            'MPO': 'mpo_text',
+            '色號': 'color_text',
+            '廠商名稱': 'vendor_text',
+            '船班代號': 'shipno_text',
+            '收貨日期': 'delivery_date',
+            '料號': 'item_text',
+            '本次驗收量': 'qty_int',
+        },
+        'UNPLAN': {
+            '上線日': 'prodbegin_text',
+            '下線日': 'prodend_text',
+            '班組': 'group_text',
+            '款號': 'style_text',
+            'BUY': 'buy_text',
+            '客戶': 'customer_text',
+            '季別': 'season_text',
+            '交期年月': 'crdmon_text',
+            '最新交期': 'pocrd_date',
+            '未排件数': 'unplanqty_int',
+            '目標數': 'dailyqty_int',
+            '天數': 'lt_text',
+            '效率': 'ierate_float',
+            '件數': 'poqty_int',
+            '已排數量': 'planqty_int',
+            '工廠': 'fty_text',
+            'MPO': 'mpo_text',
+            '同款': 'Similar_text',
+            '標准到廠期': 'Material_date',
+            '預計到廠期': 'MaterialPO_date',
+            '未排FOB': 'upplanamt_float',
+            '訂單FOB': 'fobamt_float',
+            'FOBUNIT': 'fob_float',
+        },
+        'Material_set': {
+            '客戶': 'customer_text',
+            '季別': 'season_text',
+            'STYLE': 'style_text',
+            'BUY': 'buy_text',
+            'MPO': 'mpo_text',
+            '下單日': 'buy_date',
+            '分廠': 'fty_text',
+            '最早班別': 'group_text',
+            '訂單數': 'poqty_int',
+            '最早上線日': 'prod_date',
+            '分批': 'FMaterial_sep',
+            'F預計最晚到廠': 'FMaterial_date',
+            'F預計最晚廠商': 'FLongvendor_itext',
+            'F預計最晚料號': 'FLongitem_text',
+            '主布廠商': 'FMainvendor_text',
+            '主布料號': 'FMainitem_text',
+            'A預計最晚到廠': 'AMaterial_date',
+            'A預計最晚廠商': 'ALongvendor_itext',
+            'A預計最晚料號': 'ALongitem_text',
+            'P預計最晚到廠': 'PMaterial_date',
+            'P預計最晚廠商': 'PLongvendor_itext',
+            'P預計最晚料號': 'PLongitem_text',
+            '配套天數-主料': 'Fpredays_int',
+            '配套天數-副料': 'Apredays_int',
+            '配套天數-包裝': 'Ppredays_int',
+            # '備注': 'Material_text',
+
+        },
+        'Material_detail': {
+            '狀態': 'shipstatus_text',
+            'STYLE': 'style_text',
+            '結案': 'closed_int',
+            '狀態說明': 'shipstatusmemo_text',
+            'BUY': 'buy_text',
+            'MPO': 'mpo_text',
+            '採購量': 'pcqty_int',
+            '點收量': 'shipedqty_int',
+            '倉入量': 'wareqty_int',
+            '料別': 'materialtype_text',
+            '客戶': 'customer_text',
+            '季別': 'season_text',
+            '廠商': 'verdor_text',
+            '廠商名稱': 'verdorname_text',
+            '採購單號': 'pcpo_text',
+            '料號': 'materialno_text',
+            '色號': 'col_text',
+            '單位': 'unit_text',
+            '採購日期': 'pc_date',
+            '需求日期': 'rq_date',
+            '廠商確認交期': 'pi_date',
+            '遲期交期 ': 'delay_date',
+            '最新需求': 'reqestqty_int',
+            '採購MIN': 'pcmin_int',
+            '合計採購量': 'pctotalqty_int',
+            '點收欠數': 'balanceqty_int',
+            '抵扣在途': 'dq_pc_int',
+            '抵扣存倉': 'dq_ware_int',
+            '船班': 'shipno_text',
+            '預計船班': 'planshipno_text',
+            '本次點收量': 'curshipqty_int',
+            '免費': 'free_int',
+            '倉入日期': 'warein_date',
+            '本次倉入量': 'cuwareinqty_int',
+            '港口': 'shipport_int',
+            '計算到廠日': 'planatc_date',
+            'ETC': 'etc_date',
+            '異動ETC': 'actetc_date',
+            'ETD': 'etc_date',
+            '異動ETD': 'actetc_date',
+            'ETA': 'eta_date',
+            '異動ETA': 'acteta_date',
+            'ATC': 'atc_date',
+            '異動ATC': 'actatc_date',
+
+        },
+        'PROC_prog': {
+            'MPO': 'mpo_text',
+            '色組': 'col_text',
+            '尺寸': 'siz_text',
+            '分廠': 'fty_text',
+            '組別': 'group_text',
+            '大段代號': 'pro_text',
+            '生產數量': 'qty_int',
+            '生產日期': 'prod_date',
+            'STYLE': 'style_text',
+            '生產命令車縫組': 'ORDgroup_text',
+
+        },
+        'work_order': {
+            '客戶': 'customer_text',
+            '季別': 'season_text',
+            '分廠': 'ftyname_text',
+            '車縫組別': 'group_text',
+            'STYLE': 'style_text',
+            'MPO': 'mpo_text',
+            'BUY': 'buy_text',
+            '領料單號': 'work_order_no',
+            'CPO': 'cpo_text',
+            '色組': 'col_text',
+            '色組名稱': 'colname_text',
+            '尺寸': 'size_text',
+            '投產量': 'orderqty_int',
+            '預計上線': 'planstart_date',
+            '預計下線': 'planend_date',
+            '領料日期': 'material_date',
+            '投產日期': 'plandate_date',
+            '上衣褲套': 'top_or_bottom_text',
+            '排程數': 'planqty_int',
+            'QC數': 'qcqty_int',
+            '入倉數': 'goodqty_int',
+            '建檔日': 'created_date',
+        },
+    }
 
     # 要增加判斷是否存在此欄位,如果是空記錄也給換,不知道哪裏有影響
     # 先都給加
@@ -889,13 +1337,15 @@ def dict_diangoChange(df, mydict, iskey):
         df = df[col]
 
     return df
+
+
 def parse_size_quantity_string(input_string):
     """
     解析包含 "SIZE/數量,SIZE/數量,..." 格式的字符串，提取出每個 SIZE 對應的數量。
-
+  
     Args:
       input_string: 要解析的字符串。
-
+  
     Returns:
       一個字典，鍵是 SIZE，值是數量（整數）。如果解析失敗，則返回 None。
       例如: {'3XL': 6, 'S': 22, 'M': 39, 'L': 53, 'XL': 38, '2XL': 21}
@@ -919,11 +1369,11 @@ def parse_size_quantity_string(input_string):
     except Exception as e:
         print(f"解析字符串時發生錯誤: {e}")
         return None
-def get_factory(df, season, style, buy,
-                *args):  # add factory name:factory_text, fcs 会使用，实际单不使用，配合更新表
+
+
+def get_factory(df, season, style, buy, *args):  # add factory name:factory_text, fcs 会使用，实际单不使用，配合更新表
     df_stylefty = pd.DataFrame.from_records(
-        Style_fty.objects.all().values('season_text', 'style_text', 'factoryname_text',
-                                       *args))  # args 是要返回的字段
+        Style_fty.objects.all().values('season_text', 'style_text', 'factoryname_text', *args))  # args 是要返回的字段
 
     df_stylefty.rename(columns={"season_text": season, "style_text": style}, inplace=True)
 
@@ -934,12 +1384,12 @@ def get_factory(df, season, style, buy,
 
     df["factoryname_text"] = df["factoryname_text"].fillna('TBA')  # factoryname_text 是網頁的
     return df
-def get_erpfactory(df, season, style, buy,
-                   *args):  # add factory name:factory_text, fcs 会使用，实际单不使用，配合更新表
+
+
+def get_erpfactory(df, season, style, buy, *args):  # add factory name:factory_text, fcs 会使用，实际单不使用，配合更新表
     # MPO + 色组 + 国家 + CRD + 出货方式
     df_stylefty = pd.DataFrame.from_records(
-        Style_fty.objects.all().values('season_text', 'style_text', 'factoryname_text',
-                                       *args))  # args 是要返回的字段
+        Style_fty.objects.all().values('season_text', 'style_text', 'factoryname_text', *args))  # args 是要返回的字段
 
     df_stylefty.rename(columns={"season_text": season, "style_text": style}, inplace=True)
 
@@ -948,8 +1398,9 @@ def get_erpfactory(df, season, style, buy,
 
     df_buyfty = pd.DataFrame.from_records(
         BUY_fty.objects.all().values('season_text', 'style_text', 'BUY_text', 'factoryname_text'))
-    df_buyfty.rename(columns={"season_text": season, "style_text": style, 'BUY_text': buy,
-                              "factoryname_text": "SPfactory"}, inplace=True)
+    df_buyfty.rename(
+        columns={"season_text": season, "style_text": style, 'BUY_text': buy, "factoryname_text": "SPfactory"},
+        inplace=True)
 
     df = pd.merge(df, df_buyfty, on=[season, style, buy, ], how='left', )
     df['SPfactory'].fillna('DEFAULT', inplace=True)
@@ -962,15 +1413,21 @@ def get_erpfactory(df, season, style, buy,
     # df.to_excel(writer, sheet_name='PLAN', index=True)
     # writer.close()
     return df
+
+
 # def daily3_format(upfilename):
 def daily3_format(df):
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, skipfooter=1, converters={'STYLE': str})
     # df = df[['登數日期', '組別', '分廠', 'STYLE', '總工時', 'QC數量', 'CMT車縫', 'FOB總計', '昨日人均時CMT', 'MPO', '出勤', '工時']]
     # df['CMT總計'] = df['QC數量'] * df['CMT車縫']
-    df = df[['登數日期', '組別', '廠區', '分廠', 'STYLE', '總工時', 'QC數量', 'CMT總計', 'FOB總計',
-             'MPO', '出勤', '工時', 'IE車工', '車工出勤人工時', '客戶', '季別', '工廠款號',
-             '調控同款']]
+    df = df[
+        ['登數日期', '組別', '廠區', '分廠', 'STYLE', '總工時', 'QC數量', 'CMT總計', 'FOB總計', 'MPO', '出勤', '工時',
+         'IE車工', '車工出勤人工時',            '客戶',
+            '季別',
+         '工廠款號',
+         '調控同款']]
     # df = df[['登數日期', '組別', '分廠', 'cSTYLE', '總工時', 'QC數量', 'CMT總計', 'FOB總計', 'MPO', '出勤', '工時']]
+
     df['生产月'] = df['登數日期'].apply(lambda s: s.strftime('%Y%m'))
     df['STYLE'] = df['STYLE'].fillna('--', )
     df['STYLE'].astype(str)
@@ -982,6 +1439,7 @@ def daily3_format(df):
     # df['cSTYLE'].astype(str)
     # df['cSTYLE'] = df['cSTYLE'].apply(lambda s: style2cstyle(s))
     # df.rename(columns={'cSTYLE': 'STYLE'}, inplace=True)
+
     # df['cSTYLE'] = df['STYLE'].apply(lambda s: s.replace(' ', '').split('-').pop(0))
     # df['cSTYLE'] = df['STYLE']
     # print('daily3_format',df)
@@ -997,34 +1455,40 @@ def daily3_format(df):
     df['MPO'] = df['MPO'].fillna('')
     # df['客戶'] = df['MPO'].apply(lambda s: s[1:4] if len(s) > 0 else 'NONE')
     # qty['id']=1
+
     df = df.fillna(0)
     # qty = df[['生产月', '登數日期', '組別', '分廠', 'STYLE', '總工時', 'QC數量', 'FOB總計', 'CMT總計', 'MPO']]
+
     df = dict_diangoChange(df, 'daily3', True)
     # print(df)
     return df
+
+
 def Notes_payable_format(df):  # 收貨日期不是日期格式，需要轉換
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, skipfooter=1, converters={'STYLE': str})
     # df.drop([len(df) - 1], inplace=True)
-    df['收貨日期'] = df['收貨日期'].apply(
-        lambda s: datetime.datetime.strptime(s, '%Y/%m/%d').date())
+    df['收貨日期'] = df['收貨日期'].apply(lambda s: datetime.datetime.strptime(s, '%Y/%m/%d').date())
     # df['倉入到廠日期']=df['倉入到廠日期'].apply(lambda s: datetime.datetime.strptime(s,'%Y/%m/%d').date())
     df = df.fillna('-')
 
     df.info()
-    df = pd.pivot_table(df,
-                        index=['船班代號', '採購單號', 'BUY', 'STYLE', 'MPO', '色號', '廠商名稱',
-                               '收貨日期', '倉入到廠日期', '料號'], values=['本次驗收量'],
+    df = pd.pivot_table(df, index=['船班代號', '採購單號', 'BUY', 'STYLE', 'MPO', '色號', '廠商名稱', '收貨日期',
+                                   '倉入到廠日期', '料號'],
+                        values=['本次驗收量'],
                         aggfunc={'本次驗收量': np.sum}, fill_value=0)
     df.reset_index(inplace=True)
     df.columns = [''.join(col).strip().replace('sum', '') for col in df.columns.values]  # 總目標數
 
     # df[['收貨日期']] = df[['收貨日期']].astype(object).where(df[['收貨日期']].notnull(), None)
+
     # print(df.head())
-    df = df[['倉入到廠日期', '船班代號', '採購單號', 'BUY', 'STYLE', 'MPO', '色號', '廠商名稱',
-             '收貨日期', '料號', '本次驗收量']]
+    df = df[['倉入到廠日期', '船班代號', '採購單號', 'BUY', 'STYLE', 'MPO', '色號', '廠商名稱', '收貨日期', '料號',
+             '本次驗收量']]
 
     df = dict_diangoChange(df, 'Notes_payable', True)
     return df
+
+
 def po_prog_format(df):
     # pop() 最後一個， pop(0) 第一個
     # split('.',1) 第一個split, "this is string example....wow!!!"=> 'th', 's is string example....wow!!!'
@@ -1032,10 +1496,13 @@ def po_prog_format(df):
     # dtypes = {'STYLE': str, '色組': str}
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, dtype=dtypes, skipfooter=1,
     #                    keep_default_na=False)
+
     # df['cSTYLE'] = df['STYLE'].apply(lambda s: s.replace(' ','').split('-').pop(0))
     # df = df.fillna(0)
     df = dict_diangoChange(df, 'po_prog', True)
     return df
+
+
 def style_fty_erpformat(df):
     print(f'style_fty_erpformat')
 
@@ -1050,6 +1517,8 @@ def style_fty_erpformat(df):
     # df['dosoie_int'] = df['dosoie_int'].fillna(0)
     # print(df[df['style_text']=='NF0A5GGG-B'])
     return df
+
+
 def PROC_prog_format(df):
     # dtypes = {'MPO': str, '色組': str}
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, dtype=dtypes, skipfooter=1,
@@ -1057,6 +1526,8 @@ def PROC_prog_format(df):
     df = df.fillna(0)
     df = dict_diangoChange(df, 'PROC_prog', True)
     return df
+
+
 def po_prog_calformat(df):
     # dtypes = {'STYLE': str, '色組': str}
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, dtype=dtypes, skipfooter=1,
@@ -1071,6 +1542,8 @@ def po_prog_calformat(df):
     df = df.fillna(0)
     df = dict_diangoChange(df, 'po_prog_cal', True)
     return df
+
+
 def Material_set_format(df):
     # dtypes = {'STYLE': str, '色組': str, }
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, dtype=dtypes, skipfooter=1)
@@ -1086,6 +1559,7 @@ def Material_set_format(df):
     # df['A預計最晚到廠'] = df['A預計最晚到廠'].fillna(pd.Timestamp('2099-12-31'))
     # df['P預計最晚到廠'] = pd.to_datetime(df['P預計最晚到廠'], errors='coerce')
     # df['P預計最晚到廠'] = df['P預計最晚到廠'].fillna(pd.Timestamp('2099-12-31'))
+
     # df['配套天數-主料'] = df['配套天數-主料'].fillna(0)
     # df['配套天數-副料'] = df['配套天數-副料'].fillna(0)
     # df['配套天數-包裝'] = df['配套天數-包裝'].fillna(0)
@@ -1095,9 +1569,12 @@ def Material_set_format(df):
     df = df.fillna('')
     df = dict_diangoChange(df, 'Material_set', True)
     return df
+
+
 def Material_detail_format(df):
     # dtypes = {'STYLE': str, '色組': str, }
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, index_col=None, dtype=dtypes, skipfooter=0)
+
     # df['最早上線日'].fillna(datetime.date(2099, 12, 31), inplace=True)
     # df['F預計最晚到廠'].fillna(datetime.date(2099, 12, 31), inplace=True)
     # df['A預計最晚到廠'].fillna(datetime.date(2099, 12, 31), inplace=True)
@@ -1110,11 +1587,16 @@ def Material_detail_format(df):
     df = uploadfile_formatters(df)
     df = dict_diangoChange(df, 'Material_detail', True)
     return df
+
+
 def PO_erp_format(df):
     print(f'PO_erp_format......')
     assert isinstance(df, pd.DataFrame)
-    mask = (~df['BUY'].str.contains('YP', na=False) & ~df['MPO'].str.endswith(('P', 'T', 'Q'),
-                                                                              na=False))
+    mask = (
+            ~df['BUY'].str.contains('YP', na=False)
+            &
+            ~df['MPO'].str.endswith(('P', 'T', 'Q'), na=False)
+    )
 
     df = df.loc[mask].copy()
     df['最新交期'] = pd.to_datetime(df['最新交期'])
@@ -1122,7 +1604,11 @@ def PO_erp_format(df):
     if df['STYLE'].dtype != 'object':
         df['STYLE'] = df['STYLE'].astype(str)
     # 直接取第一個 '-' 之前的字串，效率比 apply(split) 高得多
-    df['cSTYLE'] = (df['STYLE'].str.replace(' ', '', regex=False).str.partition('-')[0])
+    df['cSTYLE'] = (
+        df['STYLE']
+        .str.replace(' ', '', regex=False)
+        .str.partition('-')[0]
+    )
 
     # 3. 條件運算優化 (使用 np.where 取代 apply axis=1)
     # 這是性能提升最明顯的地方
@@ -1159,6 +1645,8 @@ def PO_erp_format(df):
     df = dict_diangoChange(df, 'PO_erp', True)
     # print(df.loc[df['podesc_text'].fillna('').str.strip().ne(''), 'podesc_text'])
     return df
+
+
 def Plan_erp_format(df):
     print('Plan_erp_format.....')
     # pop() 最後一個， pop(0) 第一個
@@ -1168,12 +1656,14 @@ def Plan_erp_format(df):
     # df = pd.read_excel(upfilename, sheet_name=0, header=0, dtype=dtypes, index_col=None,
     #                    skipfooter=1, )  # keep_default_na=False
     # df['STYLE'] = df['STYLE'].apply(lambda s: style2cstyle(s))
+
     df['計劃號'] = df['計劃號'].fillna('')
     df['異動貨期'] = df['異動貨期'].fillna(df['最新交期'])
     df['調控分廠'] = df['調控分廠'].fillna('TBA')
     df['調控分廠'] = df['調控分廠'].apply(lambda s: fty2fty(s))
     df['計劃號'] = df['計劃號'].apply(lambda s: s[:12])
     # 12/31 可以直接取了
+
     # df['工廠款號'] = df['STYLE'].apply(lambda s: style2cstyle(s))
     # df['分廠']=df['分廠'].apply(lambda s: 'OM5' if s=='LA' else s)
     df['前置編號'] = df['前置編號'].fillna('T4')
@@ -1190,6 +1680,8 @@ def Plan_erp_format(df):
     # df['ftytext_text'] = df['組別'].apply(lambda s: ftytext_cal(s))
     df = dict_diangoChange(df, 'Plan_erp', True)
     return df
+
+
 def work_order_format(df):
     print('work_order_format')
     df['建檔日'] = df['建檔日'].dt.date
@@ -1199,6 +1691,8 @@ def work_order_format(df):
     df = df.fillna(0)
     df = dict_diangoChange(df, 'work_order', True)
     return df
+
+
 # 用於更新之前的資料
 # UPDATE pki_plan_erp
 # SET
@@ -1209,8 +1703,7 @@ def work_order_format(df):
 # select distinct planmon_text from pki_plan_erp
 
 def Polist_format(data, filename):
-    data = data[(data['數據來源'] == 'FCS') & (
-                (data['生產工廠'] == 'PKI') | (data['生產工廠'] == 'ELA'))]  # 不包括IEN
+    data = data[(data['數據來源'] == 'FCS') & ((data['生產工廠'] == 'PKI') | (data['生產工廠'] == 'ELA'))]  # 不包括IEN
     data['文件廠區'] = data['調控分廠']
     data['文件廠區'] = data['文件廠區'].fillna('TBA')
     data['文件廠區'] = data['文件廠區'].apply(lambda s: fty2fty(s))
@@ -1247,11 +1740,12 @@ def Polist_format(data, filename):
     style_info = [style_dict.get(key, (None, None, None)) for key in style_keys]
     data[['style_type', 'series_text', 'proctype_text']] = pd.DataFrame(style_info,
                                                                         index=data.index, )
-    print('rename ok')
+    print('rename ok.....')
     # 這裏給出了最終要上傳的，再加一個調控分廠,同款，款式，系列不取ERP
     # data = get_factory(data, '季別', 'STYLE', 'BUY', 'Similar_text', 'style_type_text', 'series_text',
     #     'proctype_text', 'basestyle_text')
     # print('get factory ok')
+
     data.drop('系列', axis=1, inplace=True)
     data.rename(columns={'series_text': '系列'}, inplace=True)
     data.rename(columns={'proctype_text': '款式加工'}, inplace=True)
@@ -1259,39 +1753,50 @@ def Polist_format(data, filename):
     data['工廠'] = data['文件廠區']
     data['工廠'] = data['工廠'].fillna('TBA')
     # 將文件廠區重新給回OM,工廠(planfty_text)是要上傳的,這裏先存檔不一樣的廠區，工廠只取4位
-    data['工廠'] = data.apply(
-        lambda s: s['文件廠區'] if s['文件廠區'].startswith('OM') else s['工廠'], axis=1)
+    data['工廠'] = data.apply(lambda s: s['文件廠區'] if s['文件廠區'].startswith('OM') else s['工廠'], axis=1)
     data.rename(columns={'文件款式類型': '产品大类'}, inplace=True)  # 改成大類，為了找廠區而已
     data.drop('文件廠區', axis=1, inplace=True)  # 刪除這個欄位，dict_diangoChange
     data.drop('erp_STYLE', axis=1, inplace=True)  # 刪除這個欄位，dict_diangoChange
     data = dict_diangoChange(data, 'Polist', True)
-    print(data[data['style_text'] == 'IZ1572'])
+    # print(data[data['style_text']=='IZ1572'])
     # 如果沒有找到廠區檔，會出現NONE
     data['prodtype_text'] = data['prodtype_text'].fillna('TBA')
     return data
+
+
 def Gen_plan_xls(monlist, holidaylist):
     try:
         return True
     except:
         return False
+
+
 def get_choices(s):
     c = Basedata.objects.filter(myname=s)
     if c.exists():
         choices = [(x.mydesc, x.mydesc) for x in c]
     else:
-        choices = (('找管理员', '找管理员'),)
+        choices = (
+            ('找管理员', '找管理员'),
+        )
     return choices
+
+
 def get_choicesfield(model, field):
     choices = []
     for k in model.objects.order_by(field).values_list(field).distinct():
         choices.append((k[0], k[0]))
 
     return choices
+
+
 def formatdate(df):
     for column in df.columns:
         if is_datetime(df[column]):
             df[column] = df[column].dt.date
     return df
+
+
 def formulaplan(df, firstday, isplan):
     group = ''
     for index, row in df.iterrows():
@@ -1314,17 +1819,42 @@ def formulaplan(df, firstday, isplan):
         #             index + 2) + '+L' + str(index + 2) + ',1)', \
         #         '=OFFSET(C' + str(index + 2) + ',-1,0)', \
         #         '=J' + str(index + 2) + '/K' + str(index + 2) + '/M' + str(index + 2) + ''
+
         if (group != row['班組']) & isplan:
             group = row['班組']
 
-            df.loc[index, ['上線日', '下線日', '班組',
-                           '天數']] = firstday, '=IF(INDIRECT("D"&ROW())="","",AddProductionHours(INDIRECT("A"&ROW()),INDIRECT("L"&ROW())*9))', group, '=INDIRECT("J"&ROW())/INDIRECT("K"&ROW())/INDIRECT("M"&ROW())'
+            df.loc[index, ['上線日', '下線日', '班組', '天數']] = \
+                firstday, \
+                    '=IF(INDIRECT("D"&ROW())="","",AddProductionHours(INDIRECT("A"&ROW()),INDIRECT("L"&ROW())*9))', \
+                    group, \
+                    '=INDIRECT("J"&ROW())/INDIRECT("K"&ROW())/INDIRECT("M"&ROW())'
 
         else:
-            df.loc[index, ['上線日', '下線日', '班組',
-                           '天數']] = '=OFFSET(INDIRECT("A"&ROW()),-1,1)', '=IF(INDIRECT("D"&ROW())="","",AddProductionHours(INDIRECT("A"&ROW()),INDIRECT("L"&ROW())*9))', '=OFFSET(INDIRECT("C"&ROW()),-1,0)', '=INDIRECT("J"&ROW())/INDIRECT("K"&ROW())/INDIRECT("M"&ROW())'  # if (group != row['班組']) & isplan:  #     group = row['班組']  #  #     df.loc[index, ['上線日', '下線日', '班組',  #                    '天數']] = (firstday, ('=IF(INDEX(D:D,ROW())="","",AddProductionHours('  #                                          'INDEX(A:A,ROW()),INDEX(L:L,ROW())*9))'), group,  #                                '=INDEX(J:J,ROW())/INDEX(K:K,ROW())/INDEX(M:M,ROW())')  #  # else:  #     df.loc[index, ['上線日', '下線日', '班組',  #                    '天數']] = ('=INDEX(B:B,ROW()-1)', ('=IF(INDEX(D:D,ROW())="","",'  #                                                       'AddProductionHours(INDEX(A:A,'  #                                                       'ROW()),INDEX(L:L,ROW())*9))'),  #                                '=INDEX(C:C,ROW()-1)', '=INDEX(J:J,ROW())/INDEX(K:K,'  #                                                       'ROW())/INDEX(M:M,ROW())')
+            df.loc[index, ['上線日', '下線日', '班組', '天數']] = \
+                '=OFFSET(INDIRECT("A"&ROW()),-1,1)', \
+                    '=IF(INDIRECT("D"&ROW())="","",AddProductionHours(INDIRECT("A"&ROW()),INDIRECT("L"&ROW())*9))', \
+                    '=OFFSET(INDIRECT("C"&ROW()),-1,0)', \
+                    '=INDIRECT("J"&ROW())/INDIRECT("K"&ROW())/INDIRECT("M"&ROW())'
+
+        # if (group != row['班組']) & isplan:
+        #     group = row['班組']
+        #
+        #     df.loc[index, ['上線日', '下線日', '班組',
+        #                    '天數']] = (firstday, ('=IF(INDEX(D:D,ROW())="","",AddProductionHours('
+        #                                          'INDEX(A:A,ROW()),INDEX(L:L,ROW())*9))'), group,
+        #                                '=INDEX(J:J,ROW())/INDEX(K:K,ROW())/INDEX(M:M,ROW())')
+        #
+        # else:
+        #     df.loc[index, ['上線日', '下線日', '班組',
+        #                    '天數']] = ('=INDEX(B:B,ROW()-1)', ('=IF(INDEX(D:D,ROW())="","",'
+        #                                                       'AddProductionHours(INDEX(A:A,'
+        #                                                       'ROW()),INDEX(L:L,ROW())*9))'),
+        #                                '=INDEX(C:C,ROW()-1)', '=INDEX(J:J,ROW())/INDEX(K:K,'
+        #                                                       'ROW())/INDEX(M:M,ROW())')
 
     return df
+
+
 # 優化
 # def addformula(myfilename, sheetnames,FAC_rate=0.9474):  #hours 為每天加班的時數
 #     # wb = writer.sheets['PO PLAN']    ws = wb['PO PLAN']
@@ -1670,7 +2200,8 @@ def addformula(myfilename, sheetnames, FAC_rate=0.9474):  # from gemini
 
     # === 預先定義欄位格式對應表 (索引從 0 開始: A=0, B=1...) ===
     # 這樣就不需要多次呼叫 set_column_format
-    col_formats = {0: 'm/d',  # A
+    col_formats = {
+        0: 'm/d',  # A
         1: 'm/d',  # B
         8: 'm/d',  # I
         9: '#0',  # J
@@ -1741,8 +2272,10 @@ def addformula(myfilename, sheetnames, FAC_rate=0.9474):  # from gemini
             #     f'WORKDAY.INTL(A{r},INT(L{r}+MOD(A{r},1)),17,Holiday!$A$2:$A$100)'
             #     f'+MOD(A{r}+L{r},1))'
             # )
-            cell_b.value = (f'=IF(INDIRECT("D"&ROW())="","",'
-                            f'AddProductionHours(INDIRECT("A"&ROW()),INDIRECT("L"&ROW())*9))')
+            cell_b.value = (
+                f'=IF(INDIRECT("D"&ROW())="","",'
+                f'AddProductionHours(INDIRECT("A"&ROW()),INDIRECT("L"&ROW())*9))'
+            )
 
             # cell_b.value = ('=IF(INDEX(D:D,ROW())="","",'
             #                 'AddProductionHours(INDEX(A:A,ROW()),INDEX(L:L,ROW())*9))')
@@ -1755,6 +2288,7 @@ def addformula(myfilename, sheetnames, FAC_rate=0.9474):  # from gemini
                 # cell_c.value = f'=OFFSET(C{r},-1,0)'  # C = OFFSET previous C
                 # # L列公式
                 # cell_l.value = f'=J{r}/K{r}/M{r}'
+
                 cell_a.value = '=OFFSET(INDIRECT("A"&ROW()),-1,1)'  # A = previous B
                 cell_c.value = '=OFFSET(INDIRECT("C"&ROW()),-1,0)'  # C = previous C
                 cell_l.value = '=INDIRECT("J"&ROW())/INDIRECT("K"&ROW())/INDIRECT("M"&ROW())'
@@ -1776,8 +2310,7 @@ def addformula(myfilename, sheetnames, FAC_rate=0.9474):  # from gemini
                 target_fill = filllastplan
             elif val_d.startswith('SMS'):
                 target_fill = fillsms
-            elif val_d.startswith('KCO') or val_d.startswith('BLANK') or str(
-                    cell_c.value).startswith('BLANK'):
+            elif val_d.startswith('KCO') or val_d.startswith('BLANK') or str(cell_c.value).startswith('BLANK'):
                 target_fill = fillkco
             elif val_k == 0:  # 原邏輯: col11_val == 0 (K欄)
                 target_fill = filllastplan
@@ -1809,7 +2342,13 @@ def addformula(myfilename, sheetnames, FAC_rate=0.9474):  # from gemini
         wb.save(myfilename)
 
     return True
-def addformulawb(wb, sheetnames, FAC_rate=0.9474, ):
+
+
+def addformulawb(
+    wb,
+    sheetnames,
+    FAC_rate=0.9474,
+):
     """
     優化版 addformula
 
@@ -1824,50 +2363,82 @@ def addformulawb(wb, sheetnames, FAC_rate=0.9474, ):
     # ========================================================
     # 1. Fill 只建立一次
     # ========================================================
-    fillstart = PatternFill(fill_type='solid', fgColor='FF8C00')
-    fillstyleco = PatternFill(fill_type='solid', fgColor='FFFF58')
-    fillsms = PatternFill(fill_type='solid', fgColor='90EE90')
 
-    fillkco = PatternFill(fill_type='solid', fgColor='D3D3D3')
+    fillstart = PatternFill(
+        fill_type='solid',
+        fgColor='FF8C00'
+    )
+    fillstyleco = PatternFill(
+        fill_type='solid',
+        fgColor='FFFF58'
+    )
+    fillsms = PatternFill(
+        fill_type='solid',
+        fgColor='90EE90'
+    )
 
-    filllastplan = PatternFill(fill_type='solid', fgColor='FDE9D9')
+    fillkco = PatternFill(
+        fill_type='solid',
+        fgColor='D3D3D3'
+    )
+
+    filllastplan = PatternFill(
+        fill_type='solid',
+        fgColor='FDE9D9'
+    )
+
 
     # ========================================================
     # 2. 欄位格式
     # ========================================================
-    col_formats = {1: 'm/d',  # A
-        2: 'm/d',  # B
-        9: 'm/d',  # I
-        10: '#0',  # J
+
+    col_formats = {
+        1: 'm/d',       # A
+        2: 'm/d',       # B
+        9: 'm/d',       # I
+        10: '#0',       # J
         11: '#0.0',  # K
-        12: '#0.00',  # L
-        13: '#0.00',  # M
-        19: 'm/d',  # S
-        24: 'm/d',  # X
+        12: '#0.00',    # L
+        13: '#0.00',    # M
+        19: 'm/d',      # S
+        24: 'm/d',      # X
     }
+
 
     # ========================================================
     # 3. 找出需要處理的 Sheet
     # ========================================================
-    target_sheets = [ws for ws in wb.worksheets if ws.title in sheetnames]
+
+    target_sheets = [
+        ws
+        for ws in wb.worksheets
+        if ws.title in sheetnames
+    ]
+
 
     # ========================================================
     # 4. 處理 Sheet
     # ========================================================
+
     for ws in target_sheets:
+
         max_row = ws.max_row
 
         if max_row < 2:
             continue
 
+
         # ----------------------------------------------------
         # 表頭
         # ----------------------------------------------------
+
         ws['R1'] = '同款'
+
 
         # ----------------------------------------------------
         # 欄寬
         # ----------------------------------------------------
+
         ws.column_dimensions['D'].width = 20
         ws.column_dimensions['L'].width = 10
         ws.column_dimensions['M'].width = 5
@@ -1878,13 +2449,17 @@ def addformulawb(wb, sheetnames, FAC_rate=0.9474, ):
 
         ws.freeze_panes = 'E2'
 
+
         # ====================================================
         # 5. 主迴圈
         # ====================================================
+
         for r in range(2, max_row + 1):
+
             # ------------------------------------------------
             # 直接取得 Cell
             # ------------------------------------------------
+
             cell_a = ws.cell(r, 1)
             cell_b = ws.cell(r, 2)
             cell_c = ws.cell(r, 3)
@@ -1897,112 +2472,173 @@ def addformulawb(wb, sheetnames, FAC_rate=0.9474, ):
             cell_m = ws.cell(r, 13)
             cell_s = ws.cell(r, 19)
 
+
             # ------------------------------------------------
             # 讀取值
             # ------------------------------------------------
-            val_d = (str(cell_d.value) if cell_d.value is not None else '')
 
-            val_h = (str(cell_h.value) if cell_h.value is not None else '')
+            val_d = (
+                str(cell_d.value)
+                if cell_d.value is not None
+                else ''
+            )
+
+            val_h = (
+                str(cell_h.value)
+                if cell_h.value is not None
+                else ''
+            )
 
             val_k = cell_k.value
+
 
             # ------------------------------------------------
             # 判斷特殊類型
             # ------------------------------------------------
+
             is_start = val_d.startswith('START')
             is_styleco = val_d.startswith('STYLECO')
 
             is_pki = val_h.startswith('PKI PLAN')
 
-            is_special = (is_start or is_pki)
+            is_special = (
+                is_start or is_pki
+            )
+
 
             # =================================================
             # B
             #
             # 保留 INDIRECT
             # =================================================
-            cell_b.value = (f'=IF(INDIRECT("D"&ROW())="","",'
-                            f'AddProductionHours('
-                            f'INDIRECT("A"&ROW()),'
-                            f'INDIRECT("L"&ROW())*9))')
+
+            cell_b.value = (
+                f'=IF(INDIRECT("D"&ROW())="","",'
+                f'AddProductionHours('
+                f'INDIRECT("A"&ROW()),'
+                f'INDIRECT("L"&ROW())*9))'
+            )
             # cell_b.value = ('=IF(INDEX(D:D,ROW())="","",'
             #                 'AddProductionHours('
             #                 'INDEX(A:A,ROW()),'
             #                 'INDEX(L:L,ROW())*9))')
+
             # =================================================
             # M
             # =================================================
+
             cell_m.value = FAC_rate
+
 
             # =================================================
             # A / C / L
             #
             # 保留原本 INDIRECT + OFFSET
             # =================================================
+
             if not is_special:
-                cell_a.value = ('=OFFSET('
-                                'INDIRECT("A"&ROW()),'
-                                '-1,1)')
 
-                cell_c.value = ('=OFFSET('
-                                'INDIRECT("C"&ROW()),'
-                                '-1,0)')
+                cell_a.value = (
+                    '=OFFSET('
+                    'INDIRECT("A"&ROW()),'
+                    '-1,1)'
+                )
 
-                cell_l.value = ('=INDIRECT("J"&ROW())/'
-                                'INDIRECT("K"&ROW())/'
-                                'INDIRECT("M"&ROW())')
+                cell_c.value = (
+                    '=OFFSET('
+                    'INDIRECT("C"&ROW()),'
+                    '-1,0)'
+                )
+
+                cell_l.value = (
+                    '=INDIRECT("J"&ROW())/'
+                    'INDIRECT("K"&ROW())/'
+                    'INDIRECT("M"&ROW())'
+                )
                 if is_styleco:
                     cell_k.value = '=OFFSET(INDIRECT("k"&ROW()),1,0)/300'
                     cell_s.value = '=OFFSET(INDIRECT("s"&ROW()),1,0)'
             else:
                 cell_l.value = 0
 
+
             # =================================================
             # 判斷填色
             # =================================================
+
             if is_start:
                 target_fill = fillstart
             elif is_styleco:
                 target_fill = fillstyleco
             elif is_pki:
+
                 target_fill = filllastplan
 
             elif val_d.startswith('SMS'):
+
                 target_fill = fillsms
 
-            elif (val_d.startswith('KCO') or val_d.startswith('BLANK') or str(
-                cell_c.value).startswith('BLANK')):
+            elif (
+                val_d.startswith('KCO')
+                or val_d.startswith('BLANK')
+                or str(cell_c.value).startswith('BLANK')
+            ):
+
                 target_fill = fillkco
 
             elif val_k == 0:
+
                 target_fill = filllastplan
 
             else:
+
                 target_fill = None
+
 
             # =================================================
             # Number Format
             #
             # 只處理真正有格式要求的欄位
             # =================================================
+
             for col_idx, number_format in col_formats.items():
-                ws.cell(row=r, column=col_idx).number_format = number_format
+
+                ws.cell(
+                    row=r,
+                    column=col_idx
+                ).number_format = number_format
+
 
             # =================================================
             # Fill
             #
             # A:T
             # =================================================
+
             if target_fill is not None:
+
                 for col in range(1, 21):
-                    ws.cell(row=r, column=col).fill = target_fill
+
+                    ws.cell(
+                        row=r,
+                        column=col
+                    ).fill = target_fill
+
+
+
 
     # ========================================================
     # 6. 完成
     # ========================================================
-    execution_time = (time.perf_counter() - start_time)
 
+    execution_time = (
+        time.perf_counter()
+        - start_time
+    )
+
+    
     return True
+
 def formatpcpo(myfilename):
     # wb = writer.sheets['PO PLAN']
     wb = openpyxl.load_workbook(myfilename)
@@ -2011,11 +2647,9 @@ def formatpcpo(myfilename):
     font = Font(size=9)
     fontsmall = Font(size=8)
     sty = NamedStyle(name='sty', font=font,
-                     alignment=Alignment(horizontal='left', vertical='top', wrap_text=True,
-                                         text_rotation=0))
+                     alignment=Alignment(horizontal='left', vertical='top', wrap_text=True, text_rotation=0))
     stysmall = NamedStyle(name='stysmall', font=fontsmall,
-                          alignment=Alignment(horizontal='left', vertical='top', wrap_text=True,
-                                              text_rotation=0))
+                          alignment=Alignment(horizontal='left', vertical='top', wrap_text=True, text_rotation=0))
     ws.auto_filter.ref = 'A:L'
     for irow, row in enumerate(ws.rows, start=2):
         for cell in row:
@@ -2041,13 +2675,18 @@ def formatpcpo(myfilename):
     wb.save(myfilename)
 
     return True
+
+
 # 向上整点
 def toptime(date):
     return datetime.datetime.strptime(date.strftime('%Y-%m-%d') + ' 00:00:00', '%Y-%m-%d %H:%M:%S')
+
+
 # 向下整点
 def uptime(date):
-    return datetime.datetime.strptime(date.strftime('%Y-%m-%d') + ' 00:00:00',
-                                      '%Y-%m-%d %H:%M:%S') + timedelta(days=1)
+    return datetime.datetime.strptime(date.strftime('%Y-%m-%d') + ' 00:00:00', '%Y-%m-%d %H:%M:%S') + timedelta(days=1)
+
+
 # 一天时间
 def oneday_worktime(start_date, end_date, begin, rest, restend, end):
     # 开始时间和结束时间当天小时换算
@@ -2109,12 +2748,16 @@ def oneday_worktime(start_date, end_date, begin, rest, restend, end):
     if end_date == start_date:
         gap = 0
     return gap
+
+
 def work_day(start_date, end_date):
     days_off = 5, 6
     workdays = [x for x in range(7) if x not in days_off]
     secondly = rrule.rrule(rrule.DAILY, dtstart=start_date, until=end_date, byweekday=workdays)
     seconds = secondly.count()
     return seconds - 1
+
+
 # gap = 0
 # start_date = datetime.datetime.strptime('2020-09-02 13:21:46', '%Y-%m-%d %H:%M:%S')
 # end_date = datetime.datetime.strptime('2020-09-09 17:21:46', '%Y-%m-%d %H:%M:%S')
@@ -2142,12 +2785,16 @@ def gap_time(start_date, end_date, begin=8.0, rest=11.5, restend=12.5, end=16.5)
         gap3 = daynum * (rest - begin + end - restend)
         gap = gap1 + gap2 + gap3
     return gap
+
+
 def query_savetoexcel(filename, qs, valuelist):  # DOWNLOAD QS
     writer = pd.ExcelWriter(filename, engine='openpyxl')
     df = pd.DataFrame.from_records(qs)
     df[valuelist].to_excel(writer, sheet_name='detail', index=False)
     writer.close()
     return filename
+
+
 def polist_picwall(filename, df):  # DOWNLOAD WITH PIC
     ttl = len(df)  # 160 * 120
     print('size', ttl)
@@ -2177,15 +2824,15 @@ def polist_picwall(filename, df):  # DOWNLOAD WITH PIC
                     image = Image.new('RGB', (img_w, img_h), (255, 255, 0))
 
                 image = image.resize((img_w, img_h))
-                white_image = Image.new('RGB', (int(0.8 * img_w), int(0.15 * img_h)),
-                                        (255, 255, 255))
+                white_image = Image.new('RGB', (int(0.8 * img_w), int(0.15 * img_h)), (255, 255, 255))
                 image.paste(white_image, (10, int(0.4 * img_h)))
                 drawer = ImageDraw.Draw(image)
                 font = ImageFont.truetype("C:\\Windows\\Fonts\\simsun.ttc", 10)
-                drawer.text((15, int(0.4 * img_h)), season + "/" + style + ":" + fty,
-                            fill=(0, 0, 0), font=font, weight='bold')
+                drawer.text((15, int(0.4 * img_h)), season + "/" + style + ":" + fty, fill=(0, 0, 0), font=font,
+                            weight='bold')
                 # drawer.text((11, 62), season + "/" + style, fill=(255, 255, 255), font=font, weight='bold')
                 # 重新设置当前照片的尺寸大小
+
                 # 将照片image对象，放在画布的特定位置
                 canvas.paste(image, (img_w * column, img_h * row))
 
@@ -2194,7 +2841,10 @@ def polist_picwall(filename, df):  # DOWNLOAD WITH PIC
 
     canvas.save(filename)
     return
+
+
 def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
+
     ttl = len(df)  # 160 * 120
     print('size', ttl, seriesdict)
     faclinepic = 5
@@ -2232,14 +2882,14 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
     for fac in facs:
         faccol = facs.index(fac)
         for series in serieses:
+
             # serrow = math.ceil(seriesdict[series] / faclinepic)  # 是欠一行
             serrow = int(seriesdict[series])
             print('serrow', serrow)
             i = 0
 
             df.sort_values(by=['QTY', 'Similar_text'], ascending=False, inplace=True)
-            for index, dfrow in df[
-                (df['planfty_text'] == fac) & (df['series_text'] == series)].iterrows():
+            for index, dfrow in df[(df['planfty_text'] == fac) & (df['series_text'] == series)].iterrows():
                 style = dfrow['style_text']
                 series_text = dfrow['series_text']
                 fty = dfrow['planfty_text']
@@ -2263,51 +2913,33 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
                     drawer.text((15, int(0.05 * img_h)), fty, fill=(0, 0, 0), font=font,
                                 weight='bold')
 
-                    white_image = Image.new('RGB', (int(0.95 * img_w), int(0.17 * img_h)),
-                                            (255, 255, 255))
+                    white_image = Image.new('RGB', (int(0.95 * img_w), int(0.17 * img_h)), (255, 255, 255))
                     image.paste(white_image, (10, int(0.85 * img_h)))
                     font = ImageFont.truetype("C:\\Windows\\Fonts\\simsun.ttc", int(0.1 * img_h))
-                    fontsmall = ImageFont.truetype("C:\\Windows\\Fonts\\simsun.ttc",
-                                                   int(0.05 * img_h))
+                    fontsmall = ImageFont.truetype("C:\\Windows\\Fonts\\simsun.ttc", int(0.05 * img_h))
                     drawer.text((15, int(0.85 * img_h)), similar, fill=(0, 0, 0), font=font,
                                 weight='bold')
                     drawer.text((15, int(0.95 * img_h)), style, fill=(0, 0, 0), font=fontsmall,
                                 weight='bold')
 
-                    # 每張圖片右下角顯示 FOB UNIT
-                    fob_unit = dfrow.get('FOB', '')
-                    if pd.notna(fob_unit) and str(fob_unit).strip():
-                        try:
-                            fob_unit_text = f"FOB UNIT: {float(fob_unit):.2f}"
-                        except (TypeError, ValueError):
-                            fob_unit_text = f"FOB UNIT: {fob_unit}"
-                        drawer.text((img_w - 12, img_h - 12), fob_unit_text, fill=(0, 0, 0),
-                            font=fontsmall, weight='bold', anchor='rs', )
-
                     # BACKGROUD_image = Image.new('RGB', (int(0.6 * img_w), int(0.1 * img_h)), (192, 192, 192))
                     # image.paste(BACKGROUD_image, (10, int(0.7 * img_h)))
                     font1 = ImageFont.truetype("C:\\Windows\\Fonts\\simsun.ttc", int(0.08 * img_h))
-                    drawer.text((15, int(0.7 * img_h)), series_text + QTYstr, fill=(0, 0, 0),
-                                font=font1, weight='bold')
-                    drawer.text((15 + 2, int(0.7 * img_h) + 2), series_text + QTYstr,
-                                fill=(255, 255, 255), font=font1, weight='bold')
+                    drawer.text((15, int(0.7 * img_h)), series_text + QTYstr, fill=(0, 0, 0), font=font1,
+                                weight='bold')
+                    drawer.text((15 + 2, int(0.7 * img_h) + 2), series_text + QTYstr, fill=(255, 255, 255), font=font1,
+                                weight='bold')
                     # canvas.paste(image, (img_w * column, img_h * row))
                     # if canvas.height <= img_h * (serrow + int(i / faclinepic))-img_h:
                     #     canvas = ImageOps.expand(canvas, border=(0, 0, 0, 40), fill=(255, 0, 0))
-                    canvas.paste(image, ((img_w + bord) * (faccol * faclinepic + i % 5),
-                                         (img_h + bord) * (serrow + int(i / faclinepic))))
+                    canvas.paste(image, (
+                        (img_w + bord) * (faccol * faclinepic + i % 5),
+                        (img_h + bord) * (serrow + int(i / faclinepic))))
 
                 except:
                     continue
 
                 i = i + 1
-    # 在每個工廠區塊之間繪製藍色垂直分隔線（放在所有圖片完成後，確保線條不被圖片覆蓋）
-    canvas_draw = ImageDraw.Draw(canvas)
-    for fac_index in range(1, len(facs)):
-        line_x = (img_w + bord) * faclinepic * fac_index - 1
-        if 0 <= line_x < canvas.width:
-            canvas_draw.line((line_x, 0, line_x, canvas.height - 1), fill=(0, 0, 255), width=5, )
-
     canvas.save(filename)
 
     # for row in range(rows):
@@ -2347,29 +2979,29 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
     #
     # canvas.save(filename)
     return
+
+
 def polist_save_toexcel(filename, qs, jpgwithL=False):  # DOWNLOAD WITH PIC
     writer = pd.ExcelWriter(filename, engine='openpyxl')
     df_prog = pd.DataFrame.from_records(qs)
     df_pic = pd.pivot_table(df_prog,
-                            index=['photo', 'photolarge', 'customer_text', 'sea_text', 'style_text',
-                                   'Similar_text', 'series_text', 'planfty_text', ],
-                            columns=['crdmon_text'], values=['QTY'], margins=True,
-                            margins_name='TOTAL', aggfunc=[np.sum], fill_value=0)
+                            index=['photo', 'photolarge', 'customer_text', 'sea_text', 'style_text', 'Similar_text',
+                                   'series_text', 'planfty_text', ], columns=['crdmon_text'],
+                            values=['QTY'], margins=True, margins_name='TOTAL',
+                            aggfunc=[np.sum], fill_value=0)
     df_pic.columns = [''.join(col).strip().replace('sum', '').replace('QTY', '') for col in
                       df_pic.columns.values]  # 總目標數
     df_pic.reset_index(drop=False, inplace=True)
-    df_pic.sort_values(
-        ['planfty_text', 'customer_text', 'series_text', 'Similar_text', 'style_text', ],
-        inplace=True)
+    df_pic.sort_values(['planfty_text', 'customer_text', 'series_text', 'Similar_text', 'style_text', ], inplace=True)
 
-    df_pic.rename(columns={'style_text': 'STYLE', 'planfty_text': 'FTY', 'Similar_text': 'Similar',
-                           'series_text': 'series'}, inplace=True)
+    df_pic.rename(
+        columns={'style_text': 'STYLE', 'planfty_text': 'FTY', 'Similar_text': 'Similar', 'series_text': 'series'},
+        inplace=True)
     df_pic.to_excel(writer, sheet_name='PIC', index=False)
-    df_prog.columns = [''.join(col).strip().replace('_text', '') for col in
-                       df_prog.columns.values]  # 總目標數
+    df_prog.columns = [''.join(col).strip().replace('_text', '') for col in df_prog.columns.values]  # 總目標數
     df_prog['FOB'] = df_prog['FOB'].astype(int)
-    df_prog[['customer', 'sea', 'style', 'Similar', 'series', 'styletype', 'crdmon', 'crd_date',
-             'planfty', 'QTY', 'FOB']].to_excel(writer, sheet_name='LIST', index=False)
+    df_prog[['customer', 'sea', 'style', 'Similar', 'series', 'styletype', 'crdmon', 'crd_date', 'planfty',
+             'QTY', 'FOB']].to_excel(writer, sheet_name='LIST', index=False)
     writer.close()
 
     filepath = settings.MEDIA_ROOT
@@ -2411,10 +3043,13 @@ def polist_save_toexcel(filename, qs, jpgwithL=False):  # DOWNLOAD WITH PIC
     ws.column_dimensions['B'].width = 15
     wb.save(filename)
     return filename
+
+
 def UPDATE_BALANCE(FILENAME, base_qs, sheetname, valuelist):
     from openpyxl.utils.dataframe import dataframe_to_rows
     import openpyxl
     import pandas as pd
+
     df = pd.DataFrame.from_records(base_qs)
     df = df[valuelist]
 
@@ -2437,8 +3072,7 @@ def UPDATE_BALANCE(FILENAME, base_qs, sheetname, valuelist):
 
             cell.value = value
 
-            if field in ('poqty_int', 'PRICE', 'AMT', "qc_qty", "qcamt_float", "qty_int",
-                         "prd_f_int"):
+            if field in ('poqty_int', 'PRICE', 'AMT',"qc_qty","qcamt_float","qty_int", "prd_f_int"):
                 cell.number_format = '0.00' if field in ('PRICE', 'AMT') else '0'
             elif field in ('buy_date', 'crd_date'):
                 cell.number_format = 'yyyy/mm/dd'
@@ -2446,6 +3080,8 @@ def UPDATE_BALANCE(FILENAME, base_qs, sheetname, valuelist):
     wb.save(FILENAME)
     wb.close
     return
+
+
 def UPDATE_FROMSERVER(FILENAME, df, sheetname, valuelist):
     from openpyxl.utils.dataframe import dataframe_to_rows
     try:
@@ -2469,6 +3105,7 @@ def UPDATE_FROMSERVER(FILENAME, df, sheetname, valuelist):
 
     rows = dataframe_to_rows(df, index=False)
     # 要刪掉原有的記錄
+
     for r_idx, row in enumerate(rows, 1):
         for c_idx, value in enumerate(row, 1):
             print(f"row {row} FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
@@ -2478,11 +3115,15 @@ def UPDATE_FROMSERVER(FILENAME, df, sheetname, valuelist):
     wb.close
     print(f"成功更新了 {FILENAME} 文件FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
     return
+
+
 def File_download(sourcefile, targefile):
     response = StreamingHttpResponse(readFile(sourcefile))
     response['Content-Type'] = 'application/octet-stream'
     response['Content-Disposition'] = 'attachment;filename="{0}"'.format(targefile)
     return response
+
+
 def pdf2image1(path, pic_path, pre):
     checkIM = r"/Subtype(?= */Image)"
     pdf = fitz.open(path)
@@ -2496,13 +3137,17 @@ def pdf2image1(path, pic_path, pre):
         # pix = pdf[i].get_pixmap(matrix=fitz.Matrix(3, 3))
         pix = fitz.Pixmap(pdf, i)
         # pix.tobytes("jpg")
+
         new_name = pre + f"{count}.jpg"
         # 先生成展開的PNG, 每個文件後面加序號
         # pix.writePNG(os.path.join(pic_path, new_name))
         pix.save(os.path.join(pic_path, new_name), 'jpg')
         # pix.save(os.path.join(pic_path, new_name), 'png')
+
         count += 1
         pix = None
+
+
 def load_spcepic(style):
     # path 可以服務器的最基礎路徑
     styledir = os.path.join(settings.MEDIA_ROOT, 'style_spec', style)
@@ -2512,10 +3157,13 @@ def load_spcepic(style):
     if os.path.exists(styledir):  # 判断是否存在文件夹如果不存在则创建为文件夹
         for root, dirs, files in os.walk(styledir):
             for item in files:
-                fileslist.append(os.path.join(mediadir,
-                                              item))  # print(root, dirs, files,path,'aaaaaaaaaaaaaaaa')  # files = os.listdir(styledir)
+                fileslist.append(os.path.join(mediadir, item))
+            # print(root, dirs, files,path,'aaaaaaaaaaaaaaaa')
+        # files = os.listdir(styledir)
 
     return fileslist
+
+
 def save_spcepic(style_text, files):
     # 先檢查款式目錄
     styledir = os.path.join(settings.MEDIA_ROOT, 'style_spec', style_text)
@@ -2525,7 +3173,8 @@ def save_spcepic(style_text, files):
             # shutil.rmtree(styledir)
             os.makedirs(styledir)
         except FileExistsError:
-            print("檔案已存在。")  # 權限不足的例外處理
+            print("檔案已存在。")
+            # 權限不足的例外處理
         except PermissionError:
             print("權限不足。")
 
@@ -2541,15 +3190,26 @@ def save_spcepic(style_text, files):
                     try:
                         os.remove(os.path.join(settings.MEDIA_ROOT, 'style_spec', style_text, item))
                     except:
-                        continue  # 全部刪除後有問題  # print(os.path.split(str)[1], 'aaaaaaaaaaaaaaaaaaaa',item)  # #print(files, 'files')  # if item  os.path.split(str)[1]:  #     print(os.path.split(str)[1],item)  #     try:  #         os.remove(os.path.join(settings.MEDIA_ROOT, 'style_spec',style_text,item))  #     except:  #         continue  # count=int(item.split('_')[1].split('.')[0])  # if not item in files:  #     os.remove(os.path.join(settings.MEDIA_ROOT, 'style_spec',style,item))
+                        continue
+                    # 全部刪除後有問題
+                    # print(os.path.split(str)[1], 'aaaaaaaaaaaaaaaaaaaa',item)
+                    # #print(files, 'files')
+                    # if item  os.path.split(str)[1]:
+                    #     print(os.path.split(str)[1],item)
+                    #     try:
+                    #         os.remove(os.path.join(settings.MEDIA_ROOT, 'style_spec',style_text,item))
+                    #     except:
+                    #         continue
+                # count=int(item.split('_')[1].split('.')[0])
+                # if not item in files:
+                #     os.remove(os.path.join(settings.MEDIA_ROOT, 'style_spec',style,item))
 
     for i in range(0, len(files)):
         src = files[i]
         ext = os.path.splitext(src)[1]
         # 款式名不包括#
         UUID4 = '{}'.format(uuid.uuid4())[:8]
-        dst = os.path.join(settings.MEDIA_ROOT, 'style_spec', style_text,
-                           style_text + '_' + UUID4 + ext)
+        dst = os.path.join(settings.MEDIA_ROOT, 'style_spec', style_text, style_text + '_' + UUID4 + ext)
         if not os.path.isfile(dst):
             shutil.move(src, dst)
     # folder = os.path.exists(path)
@@ -2557,13 +3217,18 @@ def save_spcepic(style_text, files):
     #     os.makedirs(path)
     # if os.path.isdir(folderpath):
     #     if os.path.isfile(filepath):
+
     return 'OK'
+
+
 def string_to_boolean(s):
     """将字符串 "True" 和 "False" 转换为布尔值。"""
     if s:
         return 1
     else:
         return 0
+
+
 # 生成唯一序号 的代替
 # unique_id = str(uuid.uuid4())
 class UniqueIDGenerator:  # 唯一码
@@ -2571,6 +3236,7 @@ class UniqueIDGenerator:  # 唯一码
         self.lock = threading.Lock()
         self.last_timestamp = 0
         self.counter = 0
+
     def generate(self):
         with self.lock:
             timestamp = int(time.time() * 1000)  # 毫秒级时间戳
@@ -2580,6 +3246,7 @@ class UniqueIDGenerator:  # 唯一码
                 self.last_timestamp = timestamp
                 self.counter = 0
             return f"{timestamp}{self.counter:04d}"  # 格式化：时间戳 + 计数器
+
     def generatepki(self):
         with self.lock:
             # 获取当前时间并格式化为 YYYYMMDDHHMMSS
@@ -2595,6 +3262,8 @@ class UniqueIDGenerator:  # 唯一码
 
             # 返回格式化的唯一序号：日期时间 + 4位计数器
             return f"{timestamp}{self.counter:04d}"
+
+
 # def get_unique_from_df(dforg,dfvalue,field1,field2):
 #     resultsarray = {}
 #     for key in dfvalue:
@@ -2611,8 +3280,9 @@ FAC_ALL = get_faclist('PKI')  # ['A', 'B', 'C', 'PRE', 'PKI','EAP']
 FAC_VN = get_faclist(
     'ALL')  # ['A', 'B', 'C', 'LA', 'PRE', 'EAP','TBA', 'PKI', 'D', 'OM', 'OM4', 'OM5', 'OM6', 'OM7', 'OM8', 'OM9', '美心', '恩典']
 FAC_EIFFIC = 0.9474  # 每迥加班4晚1.5小時   轉款 95%未加
-CATOLOG_ALL = ['DG', 'MDB1', 'MDB2', 'MDB3', 'MDB4', 'KBL', 'MKT', 'MR',
-               'WORKLINE']  # for root, dir, files in os.walk('/path/to/files/'):
+CATOLOG_ALL = ['DG', 'MDB1', 'MDB2', 'MDB3', 'MDB4', 'KBL', 'MKT', 'MR', 'WORKLINE']
+
+# for root, dir, files in os.walk('/path/to/files/'):
 #     for filename in files:
 #         with open(os.path.join(root, filename)) as f:
 #             for line in f:
