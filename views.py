@@ -4,7 +4,7 @@ from django.shortcuts import render, redirect
 from django.http import HttpResponse, StreamingHttpResponse, JsonResponse,FileResponse
 from django.views.decorators.csrf import csrf_exempt
 from PIL import Image
-from openpyxl.styles import Side, Border
+from openpyxl.styles import Side, Border, PatternFill, Font
 from rapidfuzz import process, fuzz
 from django.db.models import Exists, F, Case, Q, BooleanField,When, Sum, Avg, Count, Max, Func, Min, CharField, DateTimeField, \
     DateField, FloatField, IntegerField, Subquery, OuterRef, ExpressionWrapper, Value
@@ -374,6 +374,19 @@ def export_project_excel(request):
     data = json.loads(request.POST['json'])
     cols = json.loads(request.POST['columns'])
 
+    kanban_fields = {
+        col.get('field') for col in cols
+        if isinstance(col.get('field'), str) and col['field'].endswith('_plan_date')
+    }
+    for row in data:
+        for field in kanban_fields:
+            value = row.get(field)
+            if isinstance(value, str) and value:
+                try:
+                    row[field] = datetime.strptime(value[:10], '%Y-%m-%d').date()
+                except ValueError:
+                    pass
+
     df = pd.DataFrame(data)
 
     renameMap = {c['field']: c['title'] for c in cols}
@@ -381,6 +394,10 @@ def export_project_excel(request):
 
     order = [c['title'] for c in cols]
     df = df[order]
+    kanban_excel_columns = {
+        index for index, col in enumerate(cols, start=1)
+        if col.get('field') in kanban_fields
+    }
 
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
@@ -395,6 +412,7 @@ def export_project_excel(request):
             )
         greenFill = PatternFill(start_color='00AA00', end_color='00AA00', fill_type='solid')
         yellowFill = PatternFill(start_color='FFFF00', end_color='FFFF00', fill_type='solid')
+        overdueFill = PatternFill(start_color='FF0000', end_color='FF0000', fill_type='solid')
         redFont = Font(color='FF0000', bold=True)
         whiteFont = Font(color='FFFFFF', bold=True)
         today = pd.Timestamp.today().normalize()
@@ -403,6 +421,21 @@ def export_project_excel(request):
         for row in ws.iter_rows(min_row=2):
             for cell in row:
                 cell.border = border
+                if cell.column in kanban_excel_columns:
+                    if cell.value in [None, '']:
+                        cell.fill = yellowFill
+                        cell.font = redFont
+                        continue
+                    try:
+                        kanban_date = pd.to_datetime(cell.value)
+                        cell.number_format = 'yyyy-mm-dd'
+                        ws.column_dimensions[cell.column_letter].width = 12
+                        if kanban_date.normalize() < today:
+                            cell.fill = overdueFill
+                            cell.font = whiteFont
+                    except (TypeError, ValueError):
+                        pass
+                    continue
                 if cell.value in [None, '']:
                     cell.fill = yellowFill
                     cell.font = redFont

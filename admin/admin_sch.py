@@ -306,6 +306,13 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             return redirect(next_url)
 
         current_styles = {row['ftystyle_text'] for row in current_rows}
+        existing_detail_rows = buyprojectdetail.objects.filter(style_text__in=current_styles)
+        if month_action == 'overwrite':
+            existing_detail_rows = existing_detail_rows.exclude(pk__in=month_rows.values('pk'))
+        existing_detail_keys = set(
+            existing_detail_rows.values_list('group_text', 'style_text').distinct()
+        )
+
         historical_plan_keys = set(
             Plan_erp.objects.filter(
                 plandate_date__lt=month_start,
@@ -335,6 +342,9 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             factory_style = row['ftystyle_text']
             key = (group, factory_style)
             if month_action == 'update' and key in existing_month_keys:
+                skipped_count += 1
+                continue
+            if key in existing_detail_keys:
                 skipped_count += 1
                 continue
 
