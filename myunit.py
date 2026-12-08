@@ -2868,7 +2868,9 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
 
     img_w = 360
     img_h = 480
-    canvas = Image.new("RGB", (img_w * (len(facs) * faclinepic), img_h * ttlcol), "black")  # 暫時寫60個
+    canvas_w = (img_w + bord) * faclinepic * len(facs) - bord
+    canvas_h = (img_h + bord) * ttlcol - bord
+    canvas = Image.new("RGB", (canvas_w, canvas_h), "black")  # 保留圖片間距及工廠區塊寬度
     # index = 0
     filepath = settings.MEDIA_ROOT
 
@@ -2922,15 +2924,33 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
                     drawer.text((15, int(0.95 * img_h)), style, fill=(0, 0, 0), font=fontsmall,
                                 weight='bold')
 
-                    # 每張圖片右下角顯示 FOB UNIT
-                    fob_unit = dfrow.get('FOB', '')
-                    if pd.notna(fob_unit) and str(fob_unit).strip():
+                    # 每張圖片右下角顯示 FOB UNIT；兼容不同資料欄位名稱
+                    fob_unit = ''
+                    for fob_column in ('FOB', 'FOBUNIT', 'fob_float', 'fob_dec'):
+                        if fob_column in dfrow.index:
+                            candidate = dfrow.get(fob_column)
+                            if pd.notna(candidate) and str(candidate).strip():
+                                fob_unit = candidate
+                                break
+
+                    if fob_unit != '':
                         try:
-                            fob_unit_text = f"FOB UNIT: {float(fob_unit):.2f}"
+                            fob_unit_text = f"FOB UNIT: {float(str(fob_unit).replace(',', '').strip()):.2f}"
                         except (TypeError, ValueError):
-                            fob_unit_text = f"FOB UNIT: {fob_unit}"
+                            fob_unit_text = f"FOB UNIT: {str(fob_unit).strip()}"
+
+                        # 右下角加白底，避免照片本身顏色令文字看不見
+                        text_bbox = drawer.textbbox((0, 0), fob_unit_text, font=fontsmall)
+                        text_w = text_bbox[2] - text_bbox[0]
+                        text_h = text_bbox[3] - text_bbox[1]
+                        text_x = img_w - 12 - text_w
+                        text_y = img_h - 12 - text_h
+                        drawer.rectangle(
+                            (text_x - 5, text_y - 3, img_w - 5, img_h - 5),
+                            fill=(255, 255, 255),
+                        )
                         drawer.text(
-                            (img_w - 12, img_h - 12),
+                            (img_w - 10, img_h - 10),
                             fob_unit_text,
                             fill=(0, 0, 0),
                             font=fontsmall,
@@ -2956,10 +2976,10 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
                     continue
 
                 i = i + 1
-    # 在每個工廠區塊之間繪製藍色垂直分隔線（放在所有圖片完成後，確保線條不被圖片覆蓋）
+    # 所有圖片貼完後，在每個工廠區塊交界處畫藍色垂直分隔線
     canvas_draw = ImageDraw.Draw(canvas)
     for fac_index in range(1, len(facs)):
-        line_x = (img_w + bord) * faclinepic * fac_index - 1
+        line_x = (img_w + bord) * faclinepic * fac_index - bord
         if 0 <= line_x < canvas.width:
             canvas_draw.line(
                 (line_x, 0, line_x, canvas.height - 1),
