@@ -2924,14 +2924,8 @@ def polist_picwall2(filename, df, seriesdict):  # DOWNLOAD WITH PIC
                     drawer.text((15, int(0.95 * img_h)), style, fill=(0, 0, 0), font=fontsmall,
                                 weight='bold')
 
-                    # 每張圖片右下角顯示 FOB UNIT；兼容不同資料欄位名稱
-                    fob_unit = ''
-                    for fob_column in ('FOB', 'FOBUNIT', 'fob_float', 'fob_dec'):
-                        if fob_column in dfrow.index:
-                            candidate = dfrow.get(fob_column)
-                            if pd.notna(candidate) and str(candidate).strip():
-                                fob_unit = candidate
-                                break
+                    # FOB UNIT 由 get_Fcs_POLISTPIC3 按訂單總金額 / 訂單總數計算
+                    fob_unit = dfrow.get('FOBUNIT', '')
 
                     if fob_unit != '':
                         try:
