@@ -147,6 +147,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     list_display_links = ('style_text',)
     list_editable = ('used_bool',)
     list_filter = ('used_bool', 'buy_text','prod_date','ftytext_text',  'buyproject')
+    date_hierarchy = 'pocrd_date'
     actions = ['update_data']
 
     def get_urls(self):
@@ -289,7 +290,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
                 plandate_date__gte=month_start,
                 plandate_date__lt=next_month_start,
                 ftyarea_text='PKI',
-            )
+            ).exclude(mpo_text__endswith='S')
             .exclude(group_text='')
             .exclude(ftystyle_text='')
             .values('group_text', 'ftystyle_text')
