@@ -708,7 +708,17 @@
                 visibleCols.forEach(c => {
                     let value = row[c.field];
                     let column = rawColumns.find(col => col.field === c.field);
-                    if (column && column.editor === 'dateEditor') {
+
+                    // KANBAN 的 NV PP 欄位特殊匯出規則
+                    if (c.title === 'NV PP' || c.field === 'NV PP') {
+                        const dateValue = value === null || value === undefined ? '' : String(value).trim();
+                        if (!dateValue) {
+                            value = '未復';
+                        } else if (isBeforeToday(dateValue.substring(0, 10))) {
+                            value = 'OK';
+                        }
+                        // 日期是今天或未來：保留原日期
+                    } else if (column && column.editor === 'dateEditor') {
                         if (value !== null && value !== undefined && value !== '') {
                             value = 'OK';
                         } else {
