@@ -378,8 +378,26 @@ def export_project_excel(request):
         col.get('field') for col in cols
         if isinstance(col.get('field'), str) and col['field'].endswith('_plan_date')
     }
+    # NV PP 使用獨立規則：空值=未復；早於今天=OK；今天或未來保留日期
+    nv_pp_fields = {
+        col.get('field') for col in cols
+        if col.get('title') == 'NV PP' or col.get('field') == 'NV PP'
+    }
+    today_date = pd.Timestamp.today().date()
     for row in data:
-        for field in kanban_fields:
+        for field in nv_pp_fields:
+            value = row.get(field)
+            if value is None or str(value).strip() == '':
+                row[field] = '未復'
+            else:
+                try:
+                    nv_pp_date = datetime.strptime(str(value)[:10], '%Y-%m-%d').date()
+                    row[field] = 'OK' if nv_pp_date < today_date else nv_pp_date
+                except (TypeError, ValueError):
+                    # 非日期的既有文字值保持原樣
+                    pass
+
+        for field in kanban_fields - nv_pp_fields:
             value = row.get(field)
             if isinstance(value, str) and value:
                 try:
@@ -397,6 +415,10 @@ def export_project_excel(request):
     kanban_excel_columns = {
         index for index, col in enumerate(cols, start=1)
         if col.get('field') in kanban_fields
+    }
+    nv_pp_excel_columns = {
+        index for index, col in enumerate(cols, start=1)
+        if col.get('field') in nv_pp_fields
     }
 
     output = io.BytesIO()
@@ -421,6 +443,21 @@ def export_project_excel(request):
         for row in ws.iter_rows(min_row=2):
             for cell in row:
                 cell.border = border
+                if cell.column in nv_pp_excel_columns:
+                    if cell.value == '未復':
+                        cell.fill = yellowFill
+                        cell.font = redFont
+                    elif cell.value == 'OK':
+                        cell.fill = greenFill
+                        cell.font = whiteFont
+                    else:
+                        try:
+                            pd.to_datetime(cell.value)
+                            cell.number_format = 'yyyy-mm-dd'
+                            ws.column_dimensions[cell.column_letter].width = 12
+                        except (TypeError, ValueError):
+                            pass
+                    continue
                 if cell.column in kanban_excel_columns:
                     if cell.value in [None, '']:
                         cell.fill = yellowFill
