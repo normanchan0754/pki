@@ -17,6 +17,14 @@
             LINE：
             <b id="Version">{{ layout.version }}</b>
         </span>
+
+        {% if layout.status == 'Released' %}
+            <span class="badge bg-danger">
+                <i class="bi bi-lock-fill"></i> RELEASED（唯讀）
+            </span>
+        {% else %}
+            <span class="badge bg-secondary">DRAFT</span>
+        {% endif %}
     </div>
 
     <div class="d-flex flex-wrap gap-1 action-buttons">
@@ -36,13 +44,22 @@
             <i class="bi bi-files"></i>
         </button>
 
-        <button id="btnRelease"
-                class="btn btn-sm btn-danger"
-                onclick="releaseLayout()"
-                title="Release"
-                disabled>
-            <i class="bi bi-send-check"></i>
-        </button>
+        {% if layout.status == 'Released' %}
+            <button id="btnDraft"
+                    class="btn btn-sm btn-warning"
+                    onclick="draftLayout()"
+                    title="Draft（返回草稿狀態）">
+                <i class="bi bi-pencil-square"></i>
+            </button>
+        {% else %}
+            <button id="btnRelease"
+                    class="btn btn-sm btn-danger"
+                    onclick="releaseLayout()"
+                    title="Release"
+                    disabled>
+                <i class="bi bi-send-check"></i>
+            </button>
+        {% endif %}
 
         <button id="btnCompact"
                 class="btn btn-sm btn-outline-secondary"

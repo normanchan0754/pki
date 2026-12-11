@@ -1178,6 +1178,16 @@ def save_layout_relationship(request):
             'layout_id'
         )
 
+        from .models import Layout
+        if layout_id and Layout.objects.filter(
+            pk=layout_id,
+            status='Released'
+        ).exists():
+            return JsonResponse({
+                'success': False,
+                'message': '此 Layout 已 Release，禁止修改。請先切換回 Draft。'
+            }, status=403)
+
         mode = validate_relationship_mode(
             payload.get('mode')
         )

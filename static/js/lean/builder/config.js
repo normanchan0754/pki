@@ -45,8 +45,23 @@
             String(bootstrapData.urls?.loadRelationships || ''),
 
         relationshipsProcessList:
-            String(bootstrapData.urls?.relationshipsProcessList || '')
+            String(bootstrapData.urls?.relationshipsProcessList || ''),
+
+        layoutList:
+            String(bootstrapData.urls?.layoutList || ''),
+
+        draftLayout:
+            String(bootstrapData.urls?.draftLayout || '')
     });
+
+    /*
+     * Released 的 Layout 為唯讀，由 readonly.js 統一攔截所有修改操作。
+     */
+    window.LAYOUT_STATUS =
+        String(bootstrapData.layoutStatus || 'Draft');
+
+    window.LAYOUT_READONLY =
+        window.LAYOUT_STATUS === 'Released';
 
     window.CURRENT_LAYOUT_ID =
         Number(bootstrapData.layoutId || 0);

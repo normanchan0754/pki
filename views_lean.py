@@ -698,6 +698,10 @@ def save_layout(request):
         'layout_id'
     ]
 
+    blocked = released_layout_response(layout_id)
+    if blocked:
+        return blocked
+
     stations = data[
         'stations'
     ]
@@ -1940,6 +1944,10 @@ def create_workstation(request):
                 'message': '缺少 layout_id'
             })
 
+        blocked = released_layout_response(layout_id)
+        if blocked:
+            return blocked
+
         with transaction.atomic():
             operation = Operation.objects.get(pk=op_id)
             layout = Layout.objects.get(pk=layout_id)
@@ -2455,16 +2463,100 @@ def workstation_builder(
     )
 
 
-@require_POST
-def release_layout(request, layout_id):
-    Layout.objects.filter(
-        pk=layout_id
-    ).update(
+def released_layout_response(layout_id):
+    """
+    Layout 為 Released 時禁止任何修改，回傳 403；否則回傳 None。
+    """
+    if layout_id and Layout.objects.filter(
+        pk=layout_id,
         status='Released'
+    ).exists():
+        return JsonResponse({
+            'success': False,
+            'message': '此 Layout 已 Release，禁止修改。請先切換回 Draft。'
+        }, status=403)
+
+    return None
+
+
+@require_POST
+def draft_layout(request, layout_id):
+    """
+    將 Released 的 Layout 返回 Draft 狀態，之後可以再次修改。
+    """
+    layout = get_object_or_404(
+        Layout,
+        pk=layout_id
     )
+
+    Layout.objects.filter(
+        pk=layout.pk
+    ).update(
+        status='Draft'
+    )
+
+    print(f'draft_layout:{layout_id}')
 
     return JsonResponse({
         'success': True
+    })
+
+
+@require_POST
+def release_layout(request, layout_id):
+    """
+    Release Layout：
+    1. 刪除工序池中未分配到任何工作站的 OP（未出現在 OperationGroupDetail）
+    2. 將 Layout 狀態改為 Released
+    兩步驟在同一個 transaction 內，任何一步失敗都會整體回滾。
+    """
+    layout = get_object_or_404(
+        Layout,
+        pk=layout_id
+    )
+
+    if layout.status == 'Released':
+        return JsonResponse({
+            'success': False,
+            'message': '此 Layout 已經是 Released 狀態'
+        }, status=400)
+
+    with transaction.atomic():
+        assigned_ids = (
+            OperationGroupDetail.objects
+                .filter(
+                group__layout=layout
+            )
+                .values_list(
+                'operation_id',
+                flat=True
+            )
+        )
+
+        unassigned_operations = (
+            Operation.objects
+                .filter(
+                layout=layout
+            )
+                .exclude(
+                id__in=assigned_ids
+            )
+        )
+
+        deleted_count = unassigned_operations.count()
+        unassigned_operations.delete()
+
+        Layout.objects.filter(
+            pk=layout.pk
+        ).update(
+            status='Released'
+        )
+
+    print(f'release_layout:{layout_id} deleted_unassigned_ops={deleted_count}')
+
+    return JsonResponse({
+        'success': True,
+        'deleted_operations': deleted_count
     })
 
 
@@ -2557,6 +2649,10 @@ def update_group_name(request):
             pk=data['group_id']
         )
     )
+
+    blocked = released_layout_response(group.layout_id)
+    if blocked:
+        return blocked
 
     group.group_name = (
         data['group_name']

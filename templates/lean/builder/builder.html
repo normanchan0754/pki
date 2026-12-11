@@ -48,12 +48,17 @@
     window.BUILDER_BOOTSTRAP = {
         layoutId: {{ layout.id }},
 
+        layoutStatus: "{{ layout.status|default:'Draft'|escapejs }}",
+
         urls: {
             createWorkstation:
                 "{% url 'pkiapp:create_workstation' %}",
 
             releaseLayout:
                 "{% url 'pkiapp:release_layout' layout.id %}",
+
+            draftLayout:
+                "{% url 'pkiapp:draft_layout' layout.id %}",
 
             saveLayout:
                 "{% url 'pkiapp:save_layout' %}",
@@ -93,12 +98,13 @@
     };
 </script>
 
-<script src="{% static 'js/lean/builder/config.js' %}"></script>
+<script src="{% static 'js/lean/builder/config.js' %}?v=20261211b"></script>
+<script src="{% static 'js/lean/builder/readonly.js' %}?v=20261211c"></script>
 <script src="{% static 'js/lean/builder/core.js' %}"></script>
 <script src="{% static 'js/lean/builder/summary.js' %}"></script>
 <script src="{% static 'js/lean/builder/machine_group.js' %}"></script>
 <script src="{% static 'js/lean/builder/workstation.js' %}"></script>
-<script src="{% static 'js/lean/builder/save.js' %}"></script>
+<script src="{% static 'js/lean/builder/save.js' %}?v=20261211b"></script>
 <script src="{% static 'js/lean/builder/relationships.js' %}"></script>
 <script src="{% static 'js/lean/builder/init.js' %}"></script>
 

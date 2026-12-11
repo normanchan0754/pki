@@ -422,6 +422,7 @@ path(
     # path('copy_layout/', views_lean.copy_layout, name='copy_layout'),
     path('builder/<int:layout_id>/', views_lean.workstation_builder, name='builder'),
     path('release-layout/<int:layout_id>/', views_lean.release_layout, name='release_layout'),
+    path('draft-layout/<int:layout_id>/', views_lean.draft_layout, name='draft_layout'),
     path('create_workstation/', views_lean.create_workstation, name='create_workstation'),
     path('add_operation_to_group/', views_lean.add_operation_to_group, name='add_operation_to_group'),
     # path('remove_operation/', views_lean.remove_operation, name='remove_operation'),

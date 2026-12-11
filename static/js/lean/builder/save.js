@@ -569,6 +569,61 @@
         }
     }
 
+    async function draftLayout() {
+        if (
+            !window.confirm(
+                '確認將此 Layout 返回 Draft 狀態？\n' +
+                '返回後可以再次修改，修改完成後需要重新 Release。'
+            )
+        ) {
+            return;
+        }
+
+        try {
+            const response =
+                await fetch(
+                    getRequiredUrl(
+                        'draftLayout'
+                    ),
+                    {
+                        method: 'POST',
+
+                        headers: {
+                            'Content-Type':
+                                'application/json',
+
+                            'X-CSRFToken':
+                                getCookie(
+                                    'csrftoken'
+                                )
+                        }
+                    }
+                );
+
+            await readJsonResponse(
+                response,
+                '返回 Draft 失敗'
+            );
+
+            alert(
+                '已返回 Draft 狀態'
+            );
+
+            window.location.reload();
+
+        } catch (error) {
+            console.error(
+                'Draft failed:',
+                error
+            );
+
+            alert(
+                '返回 Draft 失敗：' +
+                error.message
+            );
+        }
+    }
+
     async function releaseLayout() {
         window
             .refreshAllBalanceUI?.();
@@ -580,19 +635,16 @@
                 )
                 .length;
 
-        if (
+        const confirmMessage =
             unassignedOperations > 0
-        ) {
-            alert(
-                `還有 ${unassignedOperations} 個 OP 未分配，不能 Release`
-            );
-
-            return;
-        }
+                ? `工序池還有 ${unassignedOperations} 個 OP 未分配。\n\n` +
+                  '確認 Release 此 Layout？\n' +
+                  'Release 後未排的 OP 將會清空（無法復原），狀態會變成 Released。'
+                : '確認 Release 此 Layout？Release 後狀態會變成 Released。';
 
         if (
             !window.confirm(
-                '確認 Release 此 Layout？Release 後狀態會變成 Released。'
+                confirmMessage
             )
         ) {
             return;
@@ -662,8 +714,13 @@
 
             markSaved();
 
+            const deletedCount =
+                Number(releaseData?.deleted_operations || 0);
+
             alert(
-                'Release OK'
+                deletedCount > 0
+                    ? `Release OK，已清空 ${deletedCount} 個未排的 OP`
+                    : 'Release OK'
             );
 
             window.location.href =
@@ -1002,6 +1059,7 @@
             showSaveAsModal,
             saveAsLayout,
             releaseLayout,
+            draftLayout,
             collectExcelStations,
             exportExcel
         }
@@ -1022,6 +1080,9 @@
 
         release:
             releaseLayout,
+
+        draft:
+            draftLayout,
 
         exportExcel:
             exportExcel,
