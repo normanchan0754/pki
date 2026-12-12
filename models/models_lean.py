@@ -426,8 +426,28 @@ class Operation(models.Model):
         on_delete=models.SET_NULL
     )
 
+    # ---------- OP 拆分 ----------
+    # 拆分出來的子 OP 指向原本的 OP
+    parent_operation = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='split_children'
+    )
+
+    # 子 OP 的順序（1, 2, 3...）；一般 OP 為 0
+    split_no = models.IntegerField(
+        default=0
+    )
+
+    # 原 OP 已被拆分：保留作為還原依據，但不顯示在 OP 池
+    is_split = models.BooleanField(
+        default=False
+    )
+
     class Meta:
-        ordering = ['seq_no']
+        ordering = ['seq_no', 'split_no']
 
 
 class WorkStation(models.Model):

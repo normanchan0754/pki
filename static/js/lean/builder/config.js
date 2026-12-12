@@ -51,7 +51,13 @@
             String(bootstrapData.urls?.layoutList || ''),
 
         draftLayout:
-            String(bootstrapData.urls?.draftLayout || '')
+            String(bootstrapData.urls?.draftLayout || ''),
+
+        splitOperation:
+            String(bootstrapData.urls?.splitOperation || ''),
+
+        mergeOperation:
+            String(bootstrapData.urls?.mergeOperation || '')
     });
 
     /*

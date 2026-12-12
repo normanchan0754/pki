@@ -60,6 +60,12 @@
             draftLayout:
                 "{% url 'pkiapp:draft_layout' layout.id %}",
 
+            splitOperation:
+                "{% url 'pkiapp:split_operation' %}",
+
+            mergeOperation:
+                "{% url 'pkiapp:merge_operation' %}",
+
             saveLayout:
                 "{% url 'pkiapp:save_layout' %}",
 
@@ -98,13 +104,14 @@
     };
 </script>
 
-<script src="{% static 'js/lean/builder/config.js' %}?v=20261211b"></script>
-<script src="{% static 'js/lean/builder/readonly.js' %}?v=20261211c"></script>
+<script src="{% static 'js/lean/builder/config.js' %}?v=20261211d"></script>
+<script src="{% static 'js/lean/builder/readonly.js' %}?v=20261211d"></script>
 <script src="{% static 'js/lean/builder/core.js' %}"></script>
 <script src="{% static 'js/lean/builder/summary.js' %}"></script>
 <script src="{% static 'js/lean/builder/machine_group.js' %}"></script>
 <script src="{% static 'js/lean/builder/workstation.js' %}"></script>
 <script src="{% static 'js/lean/builder/save.js' %}?v=20261211b"></script>
+<script src="{% static 'js/lean/builder/split.js' %}?v=20261211d"></script>
 <script src="{% static 'js/lean/builder/relationships.js' %}"></script>
 <script src="{% static 'js/lean/builder/init.js' %}"></script>
 

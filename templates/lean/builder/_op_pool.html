@@ -32,7 +32,8 @@
                  data-ie="{{ op.ie_time }}"
                  data-machine="{{ op.machine_type }}"
                  data-machine-model-id=""
-                 data-detail-id="">
+                 data-detail-id=""
+                 data-parent-id="{{ op.parent_operation_id|default:'' }}">
 
                 <span class="section-tag sewing"></span>
 
@@ -50,6 +51,15 @@
                 </span>
 
                 <span class="op-ie">{{ op.ie_time }}</span>
+
+                <span class="op-split-btn"
+                      title="{% if op.parent_operation_id %}合併還原{% else %}拆分 OP{% endif %}">
+                    {% if op.parent_operation_id %}
+                        <i class="bi bi-arrows-collapse"></i>
+                    {% else %}
+                        <i class="bi bi-scissors"></i>
+                    {% endif %}
+                </span>
             </div>
         {% endfor %}
     </div>

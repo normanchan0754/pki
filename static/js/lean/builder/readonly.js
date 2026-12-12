@@ -50,6 +50,8 @@
         'releaseLayout',
         'createWorkstation',
         'saveGroupName',
+        'openSplitOperation',
+        'mergeSplitOperation',
         'showMachinePicker',
         'applySelectedMachine',
         'selectMachineModel',
@@ -150,6 +152,7 @@
     const style = document.createElement('style');
     style.textContent =
         'body.layout-readonly .station-drag{display:none!important;}' +
+        'body.layout-readonly .op-split-btn{display:none!important;}' +
         'body.layout-readonly .operation-card,' +
         'body.layout-readonly .workstation-card{cursor:default!important;}' +
         'body.layout-readonly [data-readonly-locked="1"]{' +

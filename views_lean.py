@@ -774,6 +774,8 @@ def save_as_layout(request):
             layout_id=source_layout_id
         )
 
+        new_ops = {}
+
         for old_op in source_operations:
             new_op = Operation.objects.create(
                 layout=new_layout,
@@ -783,9 +785,18 @@ def save_as_layout(request):
                 op_name=old_op.op_name,
                 ie_time=old_op.ie_time,
                 machine_type=old_op.machine_type,
+                split_no=old_op.split_no,
+                is_split=old_op.is_split,
             )
 
             op_map[str(old_op.id)] = new_op.id
+            new_ops[old_op.id] = (old_op, new_op)
+
+        # 1b. 重建拆分關係（子 OP → 新的原 OP）
+        for old_op, new_op in new_ops.values():
+            if old_op.parent_operation_id in new_ops:
+                new_op.parent_operation = new_ops[old_op.parent_operation_id][1]
+                new_op.save(update_fields=['parent_operation'])
 
         # 2. 把前端 stations 裡的舊 op_id 轉成新 op_id
         for station in stations:
@@ -2346,13 +2357,15 @@ def workstation_builder(
     operations = (
         Operation.objects
             .filter(
-            layout=layout
+            layout=layout,
+            is_split=False
         )
             .exclude(
             id__in=assigned_ids
         )
             .order_by(
-            'seq_no'
+            'seq_no',
+            'split_no'
         )
     )
 
@@ -2463,6 +2476,136 @@ def workstation_builder(
     )
 
 
+@require_POST
+def split_operation(request):
+    """
+    拆分 OP 池中未分配的 OP。
+    body: { operation_id, parts: [ie_time, ie_time, ...] }
+    """
+    try:
+        data = json.loads(request.body)
+        op = get_object_or_404(Operation, pk=data.get('operation_id'))
+
+        blocked = released_layout_response(op.layout_id)
+        if blocked:
+            return blocked
+
+        try:
+            parts = [int(x) for x in data.get('parts', [])]
+        except (TypeError, ValueError):
+            return JsonResponse({'success': False, 'message': 'IE 時間必須是整數'})
+
+        if len(parts) < 2:
+            return JsonResponse({'success': False, 'message': '至少要拆成 2 份'})
+        if any(p <= 0 for p in parts):
+            return JsonResponse({'success': False, 'message': '每份 IE 時間必須大於 0'})
+        if sum(parts) != op.ie_time:
+            return JsonResponse({
+                'success': False,
+                'message': f'各份 IE 時間總和（{sum(parts)}）必須等於原本的 {op.ie_time}'
+            })
+        if op.is_split:
+            return JsonResponse({'success': False, 'message': '此 OP 已經拆分過'})
+        if op.parent_operation_id:
+            return JsonResponse({'success': False, 'message': '拆分出來的 OP 不能再拆分，請先合併還原'})
+        if OperationGroupDetail.objects.filter(operation=op).exists():
+            return JsonResponse({'success': False, 'message': '只能拆分 OP 池中尚未分配的 OP'})
+
+        n = len(parts)
+
+        with transaction.atomic():
+            children = []
+            previous = op.predecessor
+
+            for i, ie in enumerate(parts, start=1):
+                child = Operation.objects.create(
+                    layout=op.layout,
+                    style_no=op.style_no,
+                    seq_no=op.seq_no,
+                    op_code=f'{op.op_code}-{i}',
+                    op_name=f'{op.op_name} ({i}/{n})',
+                    ie_time=ie,
+                    machine_type=op.machine_type,
+                    section=op.section,
+                    skill_level=op.skill_level,
+                    predecessor=previous,
+                    parent_operation=op,
+                    split_no=i,
+                )
+                children.append(child)
+                previous = child
+
+            # 原本以此 OP 為前置工序的 OP，改接到最後一份
+            Operation.objects.filter(
+                predecessor=op
+            ).exclude(
+                pk__in=[c.pk for c in children]
+            ).update(
+                predecessor=children[-1]
+            )
+
+            op.is_split = True
+            op.save(update_fields=['is_split'])
+
+        print(f'split_operation:{op.id} -> {[c.id for c in children]}')
+
+        return JsonResponse({'success': True, 'children': [c.id for c in children]})
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
+@require_POST
+def merge_operation(request):
+    """
+    合併還原：刪除所有子 OP，恢復原本的 OP。
+    body: { operation_id }（可傳原 OP 或任何一個子 OP 的 id）
+    """
+    try:
+        data = json.loads(request.body)
+        op = get_object_or_404(Operation, pk=data.get('operation_id'))
+        parent = op.parent_operation if op.parent_operation_id else op
+
+        blocked = released_layout_response(parent.layout_id)
+        if blocked:
+            return blocked
+
+        if not parent.is_split:
+            return JsonResponse({'success': False, 'message': '此 OP 不是拆分出來的'})
+
+        children = list(parent.split_children.order_by('split_no'))
+
+        if OperationGroupDetail.objects.filter(operation__in=children).exists():
+            return JsonResponse({
+                'success': False,
+                'message': '還有拆分出來的 OP 已分配到工作站，請先全部移回 OP 池並儲存，再合併'
+            })
+
+        with transaction.atomic():
+            if children:
+                Operation.objects.filter(
+                    predecessor=children[-1]
+                ).exclude(
+                    pk__in=[c.pk for c in children]
+                ).update(
+                    predecessor=parent
+                )
+
+            Operation.objects.filter(
+                pk__in=[c.pk for c in children]
+            ).delete()
+
+            parent.is_split = False
+            parent.save(update_fields=['is_split'])
+
+        print(f'merge_operation:{parent.id}')
+
+        return JsonResponse({'success': True, 'operation_id': parent.id})
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
 def released_layout_response(layout_id):
     """
     Layout 為 Released 時禁止任何修改，回傳 403；否則回傳 None。
@@ -2536,7 +2679,8 @@ def release_layout(request, layout_id):
         unassigned_operations = (
             Operation.objects
                 .filter(
-                layout=layout
+                layout=layout,
+                is_split=False
             )
                 .exclude(
                 id__in=assigned_ids
