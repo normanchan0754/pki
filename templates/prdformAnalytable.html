@@ -225,82 +225,114 @@
             }
         });
 
-        // 通用数字判断与格式转换
-        function isNumber(num) {
-            return /^[0-9]+.?[0-9]*$/.test(num);
+        // 通用数字判断（千分位字串也算數字，如 "1,234.5"）
+        function isNumber(value) {
+            return /^-?[0-9][0-9,]*(\.[0-9]+)?$/.test(String(value).trim());
         }
 
         function moneyDelete(num) {
-            if (num !== undefined && num !== null) {
-                return num.toString().replace(/,/gi, '');
-            }
-            return num;
+            return (num === undefined || num === null) ? num : num.toString().replace(/,/g, '');
         }
 
-        // 动态加载并初始化 Bootstrap Table
+        // 後端把數字格式化成 "1,234" 字串，內建排序會當文字比（"300" > "1,200"），
+        // 所以用這個排序器先去掉千分位再比。
+        function numericSorter(a, b) {
+            var x = parseFloat(moneyDelete(a));
+            var y = parseFloat(moneyDelete(b));
+            var xn = isNaN(x), yn = isNaN(y);
+            if (xn && yn) return String(a).localeCompare(String(b));
+            if (xn) return -1;
+            if (yn) return 1;
+            return x - y;
+        }
+
+        var currentJson = null;   // 目前選擇的報表
+        var requestSeq = 0;       // 用來忽略過期的回應（連續點擊時以最後一次為準）
+
+        // URL 以固定的佔位符產生，再逐一代入並編碼；
+        // 原本用 '123'/'456' 逐次 replace，參數剛好含這些字串時會互相覆蓋。
+        var URL_TEMPLATE = "{% url 'pkiapp:json_analysis' halfyear='__HY__' jsonstr='__JSON__' vorh='__VH__' fieldlist='__FIELDS__' %}";
+
+        function buildUrl(halfyear, jsonstr, vorh, fields) {
+            return URL_TEMPLATE
+                .replace('__HY__', encodeURIComponent(halfyear))
+                .replace('__JSON__', encodeURIComponent(jsonstr))
+                .replace('__VH__', encodeURIComponent(vorh))
+                .replace('__FIELDS__', encodeURIComponent(fields));
+        }
+
+        function showMessage(html) {
+            $("#tablepolist").bootstrapTable('destroy')
+                .html('<thead><tr><th>' + html + '</th></tr></thead>');
+        }
+
         function changejson(data) {
+            currentJson = data;
+            var seq = ++requestSeq;
+
+            // 高亮目前選擇的報表按鈕
+            $('button[name=rpt]').removeClass('btn-primary').addClass('btn-outline-primary');
+            $('button[name=rpt][onclick="changejson(\'' + data + '\')"]')
+                .removeClass('btn-outline-primary').addClass('btn-primary');
+
             var halfyear = document.getElementById("chooiseHY").value;
-            var checkedValue = $("input[name=inlineRadioOptions]:checked").val();
+            var vorh = $("input[name=inlineRadioOptions]:checked").val();
+            // 沒選維度時預設「客戶」
+            var fields = myParam.length === 0 ? '客戶' : myParam.join(",");
 
-            // 如果没有选维度，默认赋予“客戶”
-            var fieldsindex = myParam.length === 0 ? '客戶' : myParam.join(",");
+            showMessage('LOADING...');
 
-            // Django URL 动态替换
-            var rawUrl = "{% url 'pkiapp:json_analysis' halfyear='123' jsonstr='456' vorh='789' fieldlist='888' %}";
-            var myurl = rawUrl.replace('123', halfyear)
-                              .replace('456', data)
-                              .replace('789', checkedValue)
-                              .replace('888', encodeURIComponent(fieldsindex));
+            $.ajax({
+                url: buildUrl(halfyear, data, vorh, fields),
+                type: "get",
+                dataType: "json"
+            }).done(function (res) {
+                if (seq !== requestSeq) return;  // 已有較新的請求，忽略這次結果
 
-            var $table = $("#tablepolist");
-            $table.bootstrapTable('destroy');
-
-            $table.bootstrapTable({
-                ajax: function (request) {
-                    $.ajax({
-                        url: myurl,
-                        type: "get",
-                        dataType: "json",
-                        success: function (res) {
-                            if (!res || res.length === 0) {
-                                $table.html('<thead><tr><th>no data</th></tr></thead>');
-                                return;
-                            }
-
-                            // 动态构建 Columns 映射配置
-                            var columnsArray = [];
-                            var firstRow = res[0];
-
-                            for (var property in firstRow) {
-                                if (firstRow.hasOwnProperty(property)) {
-                                    columnsArray.push({
-                                        "title": property,
-                                        "field": property,
-                                        "class": "text-end th-sm",
-                                        "sortable": true,
-                                        "filterControl": "input"
-                                    });
-                                }
-                            }
-
-                            // 重新渲染表格
-                            $table.bootstrapTable('destroy').bootstrapTable({
-                                data: res,
-                                columns: columnsArray,
-                                striped: true,
-                                search: true,
-                                exportTypes: ['excel'],
-                                pagination: true, // 建议开启分页以应对大数据量
-                                pageSize: 15
-                            });
-                        },
-                        error: function(xhr, status, error) {
-                            alert("报表数据加载失败，请检查网络或后端配置。");
-                        }
-                    });
+                if (!Array.isArray(res) || res.length === 0) {
+                    showMessage('no data');
+                    return;
                 }
+
+                // 以第一列的欄位為準；數字欄靠右、文字欄靠左
+                var firstRow = res[0];
+                var columnsArray = Object.keys(firstRow).map(function (property) {
+                    var numeric = isNumber(firstRow[property]);
+                    return {
+                        // 後端欄名前面的 '#' 只是為了保持欄位順序，不顯示
+                        title: property.replace(/^#/, ''),
+                        field: property,
+                        class: (numeric ? "text-end" : "text-start") + " th-sm",
+                        sortable: true,
+                        sorter: numeric ? numericSorter : undefined,
+                        filterControl: "input"
+                    };
+                });
+
+                $("#tablepolist").bootstrapTable('destroy').bootstrapTable({
+                    data: res,
+                    columns: columnsArray,
+                    striped: true,
+                    search: true,
+                    exportTypes: ['excel'],
+                    pagination: true,
+                    pageSize: 15
+                });
+            }).fail(function (xhr) {
+                if (seq !== requestSeq) return;
+                var msg = (xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status);
+                showMessage('報表資料載入失敗：' + $('<div>').text(msg).html());
             });
         }
+
+        // 切換年份 / 橫直排 / 維度後，自動重新載入目前的報表
+        document.addEventListener('DOMContentLoaded', function () {
+            function reload() { if (currentJson) changejson(currentJson); }
+            document.getElementById('chooiseHY').addEventListener('change', reload);
+            document.querySelectorAll('input[name=inlineRadioOptions]').forEach(function (el) {
+                el.addEventListener('change', reload);
+            });
+        });
     </script>
 
 {% endblock %}

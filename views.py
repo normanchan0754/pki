@@ -1026,27 +1026,23 @@ def analysisFMS_Rpt(request):  # 給出data 的url , 並傳入一些參數，可
 class analysisView(TemplateView):
     template_name = "prdformAnalytable.html"
 
-    def get(self, request, *args, **kwargs):
-        halfyear = Basedata.objects.filter(myname='HALFYEAR', used_bool=True).order_by('-mydesc').values_list(
-            'mydesc', 'mydesc')
+    # 前端顯示的報表名稱 → json_analysis 可呼叫的報表函式名稱（需與 views_json.json_analysis 白名單一致）
+    JSON_REPORTS = {
+        '大貨轉款': 'json_qcocount',
+        '銷樣款數': 'json_smsqcocount',
+        '產出分析': 'json_analyoutput',
+    }
 
-        fielddict = {
-            '客戶': 'CUSTOMER',
-            '系列': 'series_text',
-            '款式': 'style_type_text',
-            '工廠': 'fty_text',
-            '生產線': 'group_text',
-            '同款': 'Similar_text',
+    def get(self, request, *args, **kwargs):
+        halfyear = Basedata.objects.filter(
+            myname='HALFYEAR', used_bool=True
+        ).order_by('-mydesc').values_list('mydesc', 'mydesc')
+
+        context = {
+            'halfyear': halfyear,
+            'jsonlist': self.JSON_REPORTS,
+            'fielddict': ANALYSIS_DIMENSIONS,  # 與後端共用同一份維度定義
         }
-        jsonlist = {'大貨轉款': 'json_qcocount',
-                    '銷樣款數': 'json_smsqcocount',
-                    '產出分析': 'json_analyoutput',
-                    # '訂單分析': 'json_fobprice',
-                    }
-        context = {'halfyear': halfyear, 'jsonlist': jsonlist, 'fielddict': fielddict}
-        #
-        # context = self.get_context_data(**kwargs)
-        context["filedlist"] = 'abc'
         return self.render_to_response(context)
 
 

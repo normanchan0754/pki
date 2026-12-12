@@ -2308,267 +2308,306 @@ def json_analysisFMS(request, halfyear, fieldlist):  # views.showkpi
 
     return JsonResponse(data, safe=False,
                         json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
-def json_analysis(request, halfyear, jsonstr, vorh='h', fieldlist='客戶'):
-    fielddict = {'客戶': 'CSTNAME', '系列': 'series_text', '款式': 'style_type_text',
-        '工廠': 'fty_text', '生產線': 'group_text', '同款': 'Similar_text', }
+# ======================================================================
+# 分析報表 prd/analysisview/  （大貨轉款 / 銷樣款數 / 產出分析）
+#
+# 結構：
+#   json_analysis()            URL 入口：驗證參數、白名單派發、統一錯誤處理
+#   json_qcocount() 等         只負責查詢資料庫
+#   calc_qcocount() 等         純 pandas 計算（不碰資料庫，方便單獨測試）
+# ======================================================================
+import logging
 
-    # 优化：使用字典推导式替代原始循环
-    index_dict = {k: fielddict[k] for k in fieldlist.split(',') if k in fielddict}
+logger = logging.getLogger(__name__)
 
-    # 安全地通过 globals 执行对应的分析函数
-    if jsonstr in globals():
-        data = globals()[jsonstr](halfyear, vorh, index_dict)
+# 前端維度名稱 → 欄位名稱（與 views.analysisView 共用）
+ANALYSIS_DIMENSIONS = {
+    '客戶': 'CSTNAME',
+    '系列': 'series_text',
+    '款式': 'style_type_text',
+    '工廠': 'fty_text',
+    '生產線': 'group_text',
+    '同款': 'Similar_text',
+}
+
+# DialyFob 資料表本身有的欄位
+_DIALYFOB_DIMS = ('CSTNAME', 'fty_text', 'group_text')
+# DialyFob 沒有，必須從 Style_fty（款式主檔）帶入的欄位
+_STYLE_DIMS = ('series_text', 'style_type_text', 'Similar_text')
+
+_FOB_MEASURES = ['FOB', 'HOURS', 'CMT', 'QTY']
+
+
+def _parse_dimensions(fieldlist):
+    """'客戶,工廠' → {'客戶': 'CSTNAME', '工廠': 'fty_text'}；沒有有效維度時預設用客戶"""
+    index_dict = {
+        k: ANALYSIS_DIMENSIONS[k]
+        for k in str(fieldlist).split(',')
+        if k in ANALYSIS_DIMENSIONS
+    }
+    return index_dict or {'客戶': 'CSTNAME'}
+
+
+def _pki_factories():
+    return list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
+
+
+def _load_style_master():
+    """款式主檔：每個款號只留一筆"""
+    df = pd.DataFrame.from_records(
+        Style_fty.objects.all().values('style_text', 'Similar_text', 'series_text', 'style_type_text')
+    )
+    if df.empty:
+        return pd.DataFrame(columns=['style_text', 'Similar_text', 'series_text', 'style_type_text'])
+    return df.drop_duplicates(subset=['style_text'], keep='last')
+
+
+def _attach_style_dims(data, styletype):
+    """從款式主檔帶入 系列 / 款式 / 同款；找不到時用工廠款號、客戶碼、TBA 補上"""
+    data = data.merge(styletype, left_on='ftystyle_text', right_on='style_text', how='left')
+    customer = data['mpo_text'].str[1:4].replace('', 'TBA')
+    data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
+    data['series_text'] = data['series_text'].fillna(customer)
+    data['style_type_text'] = data['style_type_text'].fillna('TBA')
+    return data
+
+
+def _fmt(series, dec):
+    """格式化成千分位字串；空值顯示為空白（原本會顯示成 'nan'）"""
+    return series.map(lambda x: '' if pd.isna(x) else format(x, f',.{dec}f'))
+
+
+def _finalize(data, halfyear, index_dict, decimal_cols=None):  # noqa: index_dict 保留以便日後使用
+    """統一輸出：維度改回中文、加 year 欄、千分位、欄名加 '#'（保持 JSON 欄位順序）"""
+    for col, dec in (decimal_cols or {}).items():
+        if col in data.columns:
+            data[col] = _fmt(data[col], dec)
+
+    # 欄位名稱改回中文（含「只選同款」時自動改用的工廠）
+    data = data.rename(columns={v: k for k, v in ANALYSIS_DIMENSIONS.items()})
+    data.columns = [str(c) for c in data.columns]
+    data.insert(0, 'year', halfyear)
+    data = build_formatters(data, 0)
+    data.columns = ['#' + c for c in data.columns]
+
+    # JSON 不允許 NaN
+    data = data.astype(object).where(data.notna(), '')
+    return data.to_dict('records')
+
+
+# ----------------------------------------------------------------------
+# 1. 大貨轉款
+# ----------------------------------------------------------------------
+def calc_qcocount(data, history, styletype, halfyear, vorh, index_dict):
+    """
+    data    : 本期大貨記錄 (mpo_text, ftystyle_text, group_text, pmon_str, prod_date, fty_text)
+    history : 本期以前，每個 (group_text, ftystyle_text) 組合各一筆
+    """
+    if data.empty:
+        return []
+
+    data = data.merge(styletype, left_on='ftystyle_text', right_on='style_text', how='left')
+    customer = data['mpo_text'].str[1:4].replace('', 'TBA')
+    data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
+    data['series_text'] = data['series_text'].fillna(customer)
+    data['style_type_text'] = data['style_type_text'].fillna('TBA')
+    data['CSTNAME'] = customer
+
+    # 以前做過的款（pmon_str 設成 '2000' 排在最前面），用來判斷是不是「新款」
+    if history is not None and not history.empty:
+        history = history.merge(styletype[['style_text', 'Similar_text']],
+                                left_on='ftystyle_text', right_on='style_text', how='left')
+        history['Similar_text'] = history['Similar_text'].fillna(history['ftystyle_text'])
+        history = history.drop_duplicates(subset=['group_text', 'Similar_text'], keep='last')
+        history['pmon_str'] = '2000'
+        data = pd.concat([data, history], axis=0, ignore_index=True)
+
+    data = data.sort_values(['group_text', 'Similar_text', 'pmon_str', 'prod_date'])
+    same_as_prev = (data['group_text'] == data['group_text'].shift(1)) & \
+                   (data['Similar_text'] == data['Similar_text'].shift(1))
+    data['newstyle'] = (~same_as_prev).astype(int)
+    data = data[data['pmon_str'] > '2000'].copy()  # 移除輔助的歷史資料
+
+    # 只選「同款」時沒有可分組的維度，改用工廠
+    index = [v for v in index_dict.values() if v != 'Similar_text'] or ['fty_text']
+
+    if vorh == 'h':
+        pivot = data.groupby(index + ['pmon_str'])['Similar_text'].nunique() \
+            .unstack(fill_value=0).reset_index()
+        pivot.columns.name = None
+        pivot.columns = [c if i < len(index) else str(c) for i, c in enumerate(pivot.columns)]
     else:
-        data = []
+        pivot = data.groupby(index + ['pmon_str']).agg(
+            款數=('Similar_text', 'nunique'), 新款數=('newstyle', 'sum')).reset_index()
+
+    # 每個維度在整個期間內的款數合計
+    for k, v in index_dict.items():
+        if v in index and v in pivot.columns:
+            total = data.groupby(v)['Similar_text'].nunique().rename(f'{k}款數').reset_index()
+            pivot = pivot.merge(total, on=v, how='left')
+
+    pivot = pivot.fillna(0)
+    return _finalize(pivot, halfyear, index_dict)
+
+
+def json_qcocount(halfyear, vorh='h', index_dict=None):
+    index_dict = index_dict or {'客戶': 'CSTNAME'}
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    fty_list = _pki_factories()
+
+    # 大貨 = MPO 不是以 S 結尾；篩選交給資料庫，少傳資料
+    bulk = DialyFob.objects.filter(fty_text__in=fty_list).exclude(mpo_text='0').exclude(mpo_text__endswith='S')
+
+    data = pd.DataFrame.from_records(
+        bulk.filter(pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values(
+            'mpo_text', 'ftystyle_text', 'group_text', 'pmon_str', 'prod_date', 'fty_text'))
+
+    # 歷史資料只需要「哪個班做過哪個款」，用 distinct 在資料庫去重，
+    # 不再把整個歷史明細載入記憶體
+    history = pd.DataFrame.from_records(
+        bulk.filter(pmon_str__lt=monlist[0]).exclude(ftystyle_text='')
+        .values('group_text', 'ftystyle_text').distinct())
+
+    return calc_qcocount(data, history, _load_style_master(), halfyear, vorh, index_dict)
+
+
+# ----------------------------------------------------------------------
+# 2. 銷樣款數
+# ----------------------------------------------------------------------
+def calc_smsqcocount(data, styletype, halfyear, vorh, index_dict):
+    if data.empty:
+        return []
+
+    dims = list(index_dict.values())
+    if set(dims) & set(_STYLE_DIMS):
+        data = _attach_style_dims(data, styletype)
+
+    # 同一個款在期間內只算一次（保留最後出現的月份）
+    data = data.drop_duplicates(subset=dims + ['ftystyle_text'], keep='last')
+    counts = data.groupby(dims + ['pmon_str'])['ftystyle_text'].nunique()
+
+    if vorh == 'h':
+        result = counts.unstack(fill_value=0).reset_index()
+        result.columns.name = None
+    else:
+        result = counts.rename('款數').reset_index()
+
+    return _finalize(result, halfyear, index_dict)
+
+
+def json_smsqcocount(halfyear, vorh='h', index_dict=None):
+    index_dict = index_dict or {'客戶': 'CSTNAME'}
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    dims = list(index_dict.values())
+
+    # 只查資料庫真正有的欄位；系列 / 款式 / 同款由款式主檔帶入
+    # （原本直接 values('series_text') 會因 DialyFob 沒有該欄位而 500）
+    native = [d for d in dict.fromkeys(dims) if d in _DIALYFOB_DIMS]
+    fields = list(dict.fromkeys(native + ['mpo_text', 'ftystyle_text', 'pmon_str']))
+
+    data = pd.DataFrame.from_records(
+        DialyFob.objects.filter(fty_text__in=_pki_factories(), pmon_str__gte=monlist[0],
+                                pmon_str__lte=monlist[1], mpo_text__endswith='S').values(*fields))
+
+    return calc_smsqcocount(data, _load_style_master(), halfyear, vorh, index_dict)
+
+
+# ----------------------------------------------------------------------
+# 3. 產出分析
+# ----------------------------------------------------------------------
+def calc_analyoutput(data, styletype, halfyear, vorh, index_dict):
+    if data.empty:
+        return []
+
+    dims = list(index_dict.values())
+    if set(dims) & set(_STYLE_DIMS):
+        data = _attach_style_dims(data, styletype)
+    data[dims] = data[dims].fillna('TBA')
+
+    data = data.rename(columns={'qty_int': 'QTY', 'hour_int': 'HOURS',
+                                'fob_float': 'FOB', 'cmt_float': 'CMT'})
+    decimal_cols = {}
+
+    if vorh == 'h':
+        # 橫排：每個維度一列，合計整個期間
+        result = data.groupby(dims)[_FOB_MEASURES].sum().reset_index()
+
+        qty = result['QTY'].where(result['QTY'] != 0)  # 分母為 0 → 空值，不報錯
+        hrs = result['HOURS'].where(result['HOURS'] != 0)
+        result['FOB/PCS'] = result['FOB'] / qty
+        result['FOB/H'] = result['FOB'] / hrs
+        result['CMT/PCS'] = result['CMT'] / qty
+        result['CMT/H'] = result['CMT'] / hrs
+        decimal_cols.update({'FOB/PCS': 2, 'FOB/H': 2, 'CMT/PCS': 2, 'CMT/H': 2})
+
+        # 生產線工時占比與排名（在同一工廠 / 生產線內）
+        group_keys = [v for v in ('fty_text', 'group_text') if v in dims]
+        if 'group_text' in group_keys:
+            total = result.groupby(group_keys)['HOURS'].transform('sum')
+            result['GROUPHRS'] = total
+            result['GHRS%'] = 100 * result['HOURS'] / total.where(total != 0)
+            result = result.sort_values(group_keys + ['HOURS'],
+                                        ascending=[True] * len(group_keys) + [False])
+            result['SN'] = result.groupby(group_keys).cumcount() + 1
+            decimal_cols['GHRS%'] = 1
+    else:
+        # 直排：每個維度 × 項目（FOB/HOURS/CMT/QTY）一列，月份為欄
+        long = data.melt(id_vars=dims + ['pmon_str'], value_vars=_FOB_MEASURES,
+                         var_name='catalog', value_name='value')
+        result = long.pivot_table(index=dims + ['catalog'], columns='pmon_str',
+                                  values='value', aggfunc='sum', fill_value=0).reset_index()
+        result.columns.name = None
+
+    return _finalize(result, halfyear, index_dict, decimal_cols)
+
+
+def json_analyoutput(halfyear, vorh='h', index_dict=None):
+    index_dict = index_dict or {'客戶': 'CSTNAME'}
+    monlist = get_month_list_from_halfyear_tag(halfyear)
+    dims = list(index_dict.values())
+
+    native = [d for d in dict.fromkeys(dims) if d in _DIALYFOB_DIMS]
+    fields = list(dict.fromkeys(native + [
+        'mpo_text', 'ftystyle_text', 'qty_int', 'hour_int', 'fob_float', 'cmt_float', 'pmon_str']))
+
+    data = pd.DataFrame.from_records(
+        DialyFob.objects.filter(fty_text__in=_pki_factories(), pmon_str__gte=monlist[0],
+                                pmon_str__lte=monlist[1]).exclude(mpo_text__endswith='S')
+        .values(*fields))
+
+    return calc_analyoutput(data, _load_style_master(), halfyear, vorh, index_dict)
+
+
+# ----------------------------------------------------------------------
+# URL 入口
+# ----------------------------------------------------------------------
+def json_analysis(request, halfyear, jsonstr, vorh='h', fieldlist='客戶'):
+    # 白名單：只允許這三個報表。原本用 globals()[jsonstr] 會讓任何人
+    # 透過網址呼叫本模組內（含 import 進來）的任意函式。
+    reports = {
+        'json_qcocount': json_qcocount,
+        'json_smsqcocount': json_smsqcocount,
+        'json_analyoutput': json_analyoutput,
+    }
+    report = reports.get(jsonstr)
+    if report is None:
+        return JsonResponse({'error': f'未知的報表：{jsonstr}'}, status=404)
+
+    if vorh not in ('h', 'v'):
+        vorh = 'h'
+
+    try:
+        data = report(halfyear, vorh, _parse_dimensions(fieldlist))
+    except Exception as exc:
+        logger.exception('json_analysis failed: %s %s %s %s', halfyear, jsonstr, vorh, fieldlist)
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=500,
+                            json_dumps_params={'ensure_ascii': False})
 
     return JsonResponse(data, safe=False,
                         json_dumps_params={'sort_keys': False, 'ensure_ascii': False})
-# def json_qcocount(halfyear,vorh='h',fieldlist=''):  #每個班轉款數
-#     monlist = get_month_list_from_halfyear_tag(halfyear)
-#     # 這裏有多條記錄有會問題
-#     STYLETYPE = pd.DataFrame.from_records(Style_fty.objects.all().values('style_text',
-#     'Similar_text','style_type_text','series_text').distinct())
-#     STYLETYPE = STYLETYPE.drop_duplicates(subset=['style_text', ], keep='last')
-#
-#     data = pd.DataFrame.from_records(
-#         DialyFob.objects.filter(pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values())
-#     data['BULKSMS'] = data['mpo_text'].apply(lambda s: 'SMS' if s.endswith("S") else 'BULK')  #
-#     B1裁剪欠
-#     data= data[data['BULKSMS']=='BULK']
-#     data['cSTYLE'] = data['style_text'].apply(lambda s: style2cstyle(s))  # B1裁剪欠
-#     data = pd.merge(data[['fty_text','cSTYLE','pmon_str','group_text']], STYLETYPE[[
-#     'style_text','Similar_text','style_type_text','series_text']], left_on=['cSTYLE'],
-#     right_on=['style_text'], how='left', )
-#     data[['Similar_text']].fillna(data['cSTYLE'],inplace=True)
-#     data[['series_text']].fillna(data['CUSTOMER'],inplace=True)
-#     data[['style_type_text']].fillna('TBA',inplace=True)
-#
-#     g0 = data.groupby(['fty_text',],as_index=False).agg({"Similar_text":
-#     pd.Series.nunique}).rename(columns={'Similar_text': '廠款數'}) #group by chuyen
-#     g1 = data.groupby(['fty_text',"group_text"],as_index=False).agg({"Similar_text":
-#     pd.Series.nunique}).rename(columns={'Similar_text': '班款數'}) #group by chuyen
-#     g21 = data.groupby(['fty_text',"group_text","pmon_str",]).agg({"Similar_text":
-#     pd.Series.nunique}).rename(columns={'Similar_text': '月款數'}) #group by month+chuyen
-#     #g22 = g21.groupby(['fty_text',"group_text"]).sum({"Similar_text":
-#     pd.Series.nunique}).rename(columns={'Similar_text': '款數'}) #group by month+chuyen
-#
-#     print(g21)
-#     if vorh=='h':
-#         g21= g21.unstack(level=-1).fillna(0).reset_index()  # unstack crd mon
-#         g21.columns = [''.join(col).strip().replace('月款數', '') for col in g21.columns.values]
-# 總目標數
-#     else:
-#         g21 = g21.reset_index()
-#
-#     #g =pd.merge(g21, g22, on=['fty_text','group_text'],  how='left', suffixes=[None,'總'])
-#     g =pd.merge(g21, g1, on=['fty_text','group_text'],  how='left', )
-#     g =pd.merge(g, g0, on=['fty_text'],  how='left', )
-#     g.insert(0, 'year', halfyear)
-#     g.columns = ['#' + g.columns[i] for i in
-#                            range(0, g.columns.size)]  # 為了json的無序
-#     data = g.to_dict('records')
-#     return data
 
-def json_qcocount(halfyear, vorh='h', index_dict=''):
-    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
 
-    monlist = get_month_list_from_halfyear_tag(halfyear)
 
-    # 优化1：在 values() 中指定只查需要的字段，极大减少内存和数据库I/O
-    style_fields = ['style_text', 'Similar_text', 'series_text', 'style_type_text']
-    STYLETYPE = pd.DataFrame.from_records(
-        Style_fty.objects.all().values(*style_fields).distinct()).drop_duplicates(
-        subset=['style_text'], keep='last')
-
-    fob_fields = ['mpo_text', 'ftystyle_text', 'group_text', 'pmon_str', 'prod_date', 'fty_text']
-    data = pd.DataFrame.from_records(
-        DialyFob.objects.filter(Q(fty_text__in=fty_list), ~Q(mpo_text='0'),
-                                pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values(
-            *fob_fields))
-    if data.empty:
-        return []
-
-    # 优化2：利用 Pandas 向量化字符串切片，代替低效的 lambda apply
-    data['BULKSMS'] = np.where(data['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
-    data = data[data['BULKSMS'] == 'BULK'].copy()
-    data['CUSTOMER'] = data['mpo_text'].str[1:4]
-
-    # 合并款式主数据
-    data = pd.merge(data, STYLETYPE, left_on='ftystyle_text', right_on='style_text', how='left')
-
-    # 优化3：规避 SettingWithCopyWarning，改用更加高效的 fillna 方式
-    data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
-    data['series_text'] = data['series_text'].fillna(data['CUSTOMER'])
-    data['style_type_text'] = data['style_type_text'].fillna('TBA')
-    data['CUSTOMER'] = data['CUSTOMER'].fillna('TBA')
-    data['CSTNAME'] = data['CUSTOMER']
-
-    # 历史辅助数据处理 (codata)
-    codata = pd.DataFrame.from_records(
-        DialyFob.objects.filter(Q(fty_text__in=fty_list), ~Q(mpo_text='0'), ~Q(ftystyle_text=""),
-                                pmon_str__lt=monlist[0]).values('group_text', 'pmon_str',
-                                                                'mpo_text', 'ftystyle_text'))
-    if not codata.empty:
-        codata['BULKSMS'] = np.where(codata['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
-        codata = codata[codata['BULKSMS'] == 'BULK'].copy()
-        codata = pd.merge(codata, STYLETYPE[['style_text', 'Similar_text']],
-                          left_on='ftystyle_text', right_on='style_text', how='left')
-        codata['Similar_text'] = codata['Similar_text'].fillna(codata['ftystyle_text'])
-        codata = codata.drop_duplicates(subset=['group_text', 'Similar_text'], keep='last').copy()
-        codata['pmon_str'] = '2000'
-        # 合并
-        data = pd.concat([data, codata], axis=0, ignore_index=True)
-
-    # 排序与计算新旧款 (向量化加速)
-    data.sort_values(['group_text', 'Similar_text', 'pmon_str', 'prod_date'], inplace=True)
-
-    # 优化4：用简洁的向量化逻辑判定新转款
-    data['newstyle'] = ~((data['group_text'] == data['group_text'].shift(1)) & (
-            data['Similar_text'] == data['Similar_text'].shift(1)))
-    data = data[data['pmon_str'] > '2000'].copy()  # 移除辅助历史数据
-
-    index = list(index_dict.values())
-    if 'Similar_text' in index:
-        index.remove('Similar_text')
-
-    # 核心数据矩阵计算
-    if vorh == 'h':
-        # 通过 groupby+nunique 替代复杂的无行列 pivot_table，效率提升数倍
-        pivot_data = data.groupby(index + ['pmon_str'])['Similar_text'].nunique().unstack(
-            fill_value=0).reset_index()
-        pivot_data.columns = [str(col) if i >= len(index) else col for i, col in
-                              enumerate(pivot_data.columns)]
-    else:
-        pivot_data = data.groupby(index + ['pmon_str']).agg(
-            {'Similar_text': 'nunique', 'newstyle': 'sum'}).reset_index()
-
-    # 优化5：将之前的多次单循环大表 Pivot 合并，改为一次性整体按维度聚合
-    for k, v in index_dict.items():
-        if v in pivot_data.columns:
-            sub_agg = data.groupby(v)['Similar_text'].nunique().to_frame(k).reset_index()
-            pivot_data = pd.merge(pivot_data, sub_agg, on=v, how='left')
-
-    # 统一格式化输出
-    pivot_data.insert(0, 'year', halfyear)
-    pivot_data.fillna(0, inplace=True)
-    pivot_data.columns = ['#' + str(c) for c in pivot_data.columns]
-
-    return build_formatters(pivot_data, 0).to_dict('records')
-def json_smsqcocount(halfyear, vorh='h', index_dict=''):
-    monlist = get_month_list_from_halfyear_tag(halfyear)
-    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
-
-    fieldlist = list(index_dict.values())
-    # 优化1：仅查询必要字段
-    db_fields = fieldlist + ['mpo_text', 'ftystyle_text', 'pmon_str']
-    data = pd.DataFrame.from_records(
-        DialyFob.objects.filter(Q(fty_text__in=fty_list), pmon_str__gte=monlist[0],
-                                pmon_str__lte=monlist[1]).values(*db_fields))
-    if data.empty:
-        return []
-
-    # 优化2：向量化处理
-    data['BULKSMS'] = np.where(data['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
-    data = data[data['BULKSMS'] == 'SMS'].copy()
-
-    # 优化3：直接用重构后的字段过滤去重
-    data = data.drop_duplicates(subset=fieldlist + ['ftystyle_text'], keep='last')
-
-    # 聚合
-    data = data.groupby(fieldlist + ["pmon_str"]).agg({"ftystyle_text": "nunique"}).rename(
-        columns={'ftystyle_text': '款数'})
-
-    if vorh == 'h':
-        data = data.unstack(level=-1, fill_value=0).reset_index()
-        data.columns = [''.join(col).strip().replace('款数', '') for col in data.columns.values]
-    else:
-        data = data.reset_index()
-
-    data.insert(0, 'year', halfyear)
-    data.columns = ['#' + str(c) for c in data.columns]
-
-    return build_formatters(data, 0).to_dict('records')
-def json_analyoutput(halfyear, vorh='h', index_dict=''):
-    monlist = get_month_list_from_halfyear_tag(halfyear)
-    fty_list = list(Factory.objects.filter(belong_text='PKI').values_list('name', flat=True))
-
-    fieldlist = list(index_dict.values())
-    db_fields = fieldlist + ['mpo_text', 'ftystyle_text', 'qty_int', 'hour_int', 'fob_float',
-                             'cmt_float', 'pmon_str']
-
-    data = pd.DataFrame.from_records(
-        DialyFob.objects.filter(fty_text__in=fty_list, pmon_str__gte=monlist[0],
-                                pmon_str__lte=monlist[1]).values(*db_fields))
-    if data.empty:
-        return []
-
-    # 向量化处理字符串
-    data['BULKSMS'] = np.where(data['mpo_text'].str.endswith('S'), 'SMS', 'BULK')
-    data['CUSTOMER'] = data['mpo_text'].str[1:4]
-    data = data[data['BULKSMS'] == 'BULK'].copy()
-
-    # 合并款式类型
-    STYLETYPE = pd.DataFrame.from_records(
-        Style_fty.objects.all().values('style_text', 'Similar_text', 'series_text',
-                                       'style_type_text').distinct()).drop_duplicates(
-        subset=['style_text'], keep='last')
-
-    data = pd.merge(data, STYLETYPE, left_on='ftystyle_text', right_on='style_text', how='left')
-
-    # 填充空值
-    data['series_text'] = data['series_text'].fillna(data['CUSTOMER'])
-    data['style_type_text'] = data['style_type_text'].fillna('TBA')
-    data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
-
-    for v in fieldlist:
-        data[v] = data[v].fillna('TBA')
-
-    fieldlist_n = len(fieldlist)
-    data.rename(
-        columns={'qty_int': 'QTY', 'hour_int': 'HOURS', 'fob_float': 'FOB', 'cmt_float': 'CMT'},
-        inplace=True)
-
-    columns = [] if vorh == 'h' else ['pmon_str']
-
-    # 聚合
-    data = pd.pivot_table(data, index=fieldlist, columns=columns,
-                          values=['FOB', 'HOURS', 'CMT', 'QTY'], aggfunc='sum', fill_value=0)
-
-    if vorh == 'h':
-        data = data.reset_index()
-        data.columns = [''.join(col).strip().replace('sum', '') for col in data.columns.values]
-        # 规避分母为0的情况
-        data['FOB/PCS'] = data['FOB'] / data['QTY'].replace(0, np.nan)
-        data['FOB/H'] = data['FOB'] / data['HOURS'].replace(0, np.nan)
-        data['CMT/PCS'] = data['CMT'] / data['QTY'].replace(0, np.nan)
-        data['CMT/H'] = data['CMT'] / data['HOURS'].replace(0, np.nan)
-    else:
-        data = data.stack().stack()
-        data = data.unstack(level=fieldlist_n).reset_index()
-        data.columns = [''.join(col).strip().replace('sum', '') for col in data.columns.values]
-        data.rename(columns={'level_' + str(fieldlist_n): 'catalog'}, inplace=True)
-
-    # 计算生产线工时占比及排名
-    if vorh == 'h':
-        groupindex = [v for v in fieldlist if v in ["fty_text", "group_text"]]
-
-        # 优化：安全判断 group_text 是否在聚合条件里
-        if 'group_text' in groupindex:
-            data['GROUPHRS'] = data.groupby(groupindex)['HOURS'].transform('sum')
-            data['GHRS%'] = 100 * data['HOURS'] / data['GROUPHRS'].replace(0, np.nan)
-            data.sort_values(['group_text', 'HOURS'], ascending=False, inplace=True)
-
-            data['SN'] = (data['group_text'] == data['group_text'].shift(1)).astype(int)
-            data['SN'] = data.groupby('group_text')['SN'].transform('cumsum')
-
-    # 还原列名
-    inv_columns = {v: k for k, v in index_dict.items()}
-    data.rename(columns=inv_columns, inplace=True)
-
-    data.insert(0, 'year', halfyear)
-    data.columns = ['#' + str(c) for c in data.columns]
-
-    return build_formatters(data, 0).to_dict('records')
 def json_pooa_balance(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
     data = PO_erp.objects.get_po_erp(crdlt=crdlt, MPO=MPO, )
 
