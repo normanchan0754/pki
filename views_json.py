@@ -2335,7 +2335,8 @@ _DIALYFOB_DIMS = ('CSTNAME', 'fty_text', 'group_text')
 # DialyFob 沒有，必須從 Style_fty（款式主檔）帶入的欄位
 _STYLE_DIMS = ('series_text', 'style_type_text', 'Similar_text')
 
-_FOB_MEASURES = ['FOB', 'HOURS', 'CMT', 'QTY']
+# WK_HOURS = 車工出勤人工時 (wkhour_float)，同時也是 IE% 的分母
+_FOB_MEASURES = ['FOB', 'HOURS', 'WK_HOURS', 'CMT', 'QTY', 'IE']
 
 
 def _parse_dimensions(fieldlist):
@@ -2346,6 +2347,18 @@ def _parse_dimensions(fieldlist):
         if k in ANALYSIS_DIMENSIONS
     }
     return index_dict or {'客戶': 'CSTNAME'}
+
+
+def _month_range(halfyear):
+    """回傳 (全部月份列表, 起始月, 結束月)。
+
+    get_month_list_from_halfyear_tag 回傳半年內的全部 6 個月，
+    起訖必須取 [0] 和 [-1]。原本用 [0] 和 [1] 只會查到前 2 個月。
+    """
+    months = get_month_list_from_halfyear_tag(halfyear)
+    if not months:
+        raise ValueError(f'無法解析半年標籤：{halfyear}')
+    return months, months[0], months[-1]
 
 
 def _pki_factories():
@@ -2372,16 +2385,18 @@ def _attach_style_dims(data, styletype):
     return data
 
 
-def _fmt(series, dec):
-    """格式化成千分位字串；空值顯示為空白（原本會顯示成 'nan'）"""
-    return series.map(lambda x: '' if pd.isna(x) else format(x, f',.{dec}f'))
+def _fmt(series, dec, suffix=''):
+    """格式化成千分位字串（可加後綴，如 %）；空值顯示為空白（原本會顯示成 'nan'）"""
+    return series.map(lambda x: '' if pd.isna(x) else format(x, f',.{dec}f') + suffix)
 
 
 def _finalize(data, halfyear, index_dict, decimal_cols=None):  # noqa: index_dict 保留以便日後使用
     """統一輸出：維度改回中文、加 year 欄、千分位、欄名加 '#'（保持 JSON 欄位順序）"""
-    for col, dec in (decimal_cols or {}).items():
+    # decimal_cols: {欄位: 小數位數} 或 {欄位: (小數位數, 後綴)}
+    for col, spec in (decimal_cols or {}).items():
         if col in data.columns:
-            data[col] = _fmt(data[col], dec)
+            dec, suffix = spec if isinstance(spec, tuple) else (spec, '')
+            data[col] = _fmt(data[col], dec, suffix)
 
     # 欄位名稱改回中文（含「只選同款」時自動改用的工廠）
     data = data.rename(columns={v: k for k, v in ANALYSIS_DIMENSIONS.items()})
@@ -2398,7 +2413,7 @@ def _finalize(data, halfyear, index_dict, decimal_cols=None):  # noqa: index_dic
 # ----------------------------------------------------------------------
 # 1. 大貨轉款
 # ----------------------------------------------------------------------
-def calc_qcocount(data, history, styletype, halfyear, vorh, index_dict):
+def calc_qcocount(data, history, styletype, halfyear, vorh, index_dict, months=None):
     """
     data    : 本期大貨記錄 (mpo_text, ftystyle_text, group_text, pmon_str, prod_date, fty_text)
     history : 本期以前，每個 (group_text, ftystyle_text) 組合各一筆
@@ -2433,7 +2448,10 @@ def calc_qcocount(data, history, styletype, halfyear, vorh, index_dict):
 
     if vorh == 'h':
         pivot = data.groupby(index + ['pmon_str'])['Similar_text'].nunique() \
-            .unstack(fill_value=0).reset_index()
+            .unstack(fill_value=0)
+        if months:  # 沒有資料的月份也顯示（補 0），固定顯示完整 6 個月
+            pivot = pivot.reindex(columns=months, fill_value=0)
+        pivot = pivot.reset_index()
         pivot.columns.name = None
         pivot.columns = [c if i < len(index) else str(c) for i, c in enumerate(pivot.columns)]
     else:
@@ -2452,29 +2470,29 @@ def calc_qcocount(data, history, styletype, halfyear, vorh, index_dict):
 
 def json_qcocount(halfyear, vorh='h', index_dict=None):
     index_dict = index_dict or {'客戶': 'CSTNAME'}
-    monlist = get_month_list_from_halfyear_tag(halfyear)
+    months, start, end = _month_range(halfyear)
     fty_list = _pki_factories()
 
     # 大貨 = MPO 不是以 S 結尾；篩選交給資料庫，少傳資料
     bulk = DialyFob.objects.filter(fty_text__in=fty_list).exclude(mpo_text='0').exclude(mpo_text__endswith='S')
 
     data = pd.DataFrame.from_records(
-        bulk.filter(pmon_str__gte=monlist[0], pmon_str__lte=monlist[1]).values(
+        bulk.filter(pmon_str__gte=start, pmon_str__lte=end).values(
             'mpo_text', 'ftystyle_text', 'group_text', 'pmon_str', 'prod_date', 'fty_text'))
 
     # 歷史資料只需要「哪個班做過哪個款」，用 distinct 在資料庫去重，
     # 不再把整個歷史明細載入記憶體
     history = pd.DataFrame.from_records(
-        bulk.filter(pmon_str__lt=monlist[0]).exclude(ftystyle_text='')
+        bulk.filter(pmon_str__lt=start).exclude(ftystyle_text='')
         .values('group_text', 'ftystyle_text').distinct())
 
-    return calc_qcocount(data, history, _load_style_master(), halfyear, vorh, index_dict)
+    return calc_qcocount(data, history, _load_style_master(), halfyear, vorh, index_dict, months)
 
 
 # ----------------------------------------------------------------------
 # 2. 銷樣款數
 # ----------------------------------------------------------------------
-def calc_smsqcocount(data, styletype, halfyear, vorh, index_dict):
+def calc_smsqcocount(data, styletype, halfyear, vorh, index_dict, months=None):
     if data.empty:
         return []
 
@@ -2487,7 +2505,10 @@ def calc_smsqcocount(data, styletype, halfyear, vorh, index_dict):
     counts = data.groupby(dims + ['pmon_str'])['ftystyle_text'].nunique()
 
     if vorh == 'h':
-        result = counts.unstack(fill_value=0).reset_index()
+        result = counts.unstack(fill_value=0)
+        if months:
+            result = result.reindex(columns=months, fill_value=0)
+        result = result.reset_index()
         result.columns.name = None
     else:
         result = counts.rename('款數').reset_index()
@@ -2497,7 +2518,7 @@ def calc_smsqcocount(data, styletype, halfyear, vorh, index_dict):
 
 def json_smsqcocount(halfyear, vorh='h', index_dict=None):
     index_dict = index_dict or {'客戶': 'CSTNAME'}
-    monlist = get_month_list_from_halfyear_tag(halfyear)
+    months, start, end = _month_range(halfyear)
     dims = list(index_dict.values())
 
     # 只查資料庫真正有的欄位；系列 / 款式 / 同款由款式主檔帶入
@@ -2506,16 +2527,16 @@ def json_smsqcocount(halfyear, vorh='h', index_dict=None):
     fields = list(dict.fromkeys(native + ['mpo_text', 'ftystyle_text', 'pmon_str']))
 
     data = pd.DataFrame.from_records(
-        DialyFob.objects.filter(fty_text__in=_pki_factories(), pmon_str__gte=monlist[0],
-                                pmon_str__lte=monlist[1], mpo_text__endswith='S').values(*fields))
+        DialyFob.objects.filter(fty_text__in=_pki_factories(), pmon_str__gte=start,
+                                pmon_str__lte=end, mpo_text__endswith='S').values(*fields))
 
-    return calc_smsqcocount(data, _load_style_master(), halfyear, vorh, index_dict)
+    return calc_smsqcocount(data, _load_style_master(), halfyear, vorh, index_dict, months)
 
 
 # ----------------------------------------------------------------------
 # 3. 產出分析
 # ----------------------------------------------------------------------
-def calc_analyoutput(data, styletype, halfyear, vorh, index_dict):
+def calc_analyoutput(data, styletype, halfyear, vorh, index_dict, months=None):
     if data.empty:
         return []
 
@@ -2524,8 +2545,12 @@ def calc_analyoutput(data, styletype, halfyear, vorh, index_dict):
         data = _attach_style_dims(data, styletype)
     data[dims] = data[dims].fillna('TBA')
 
+    # IE = 單件 IE（wkie_float）× 數量，先逐筆相乘再加總
+    data['IE'] = data['wkie_float'].fillna(0) * data['qty_int'].fillna(0)
+
     data = data.rename(columns={'qty_int': 'QTY', 'hour_int': 'HOURS',
-                                'fob_float': 'FOB', 'cmt_float': 'CMT'})
+                                'fob_float': 'FOB', 'cmt_float': 'CMT',
+                                'wkhour_float': 'WK_HOURS'})
     decimal_cols = {}
 
     if vorh == 'h':
@@ -2538,7 +2563,9 @@ def calc_analyoutput(data, styletype, halfyear, vorh, index_dict):
         result['FOB/H'] = result['FOB'] / hrs
         result['CMT/PCS'] = result['CMT'] / qty
         result['CMT/H'] = result['CMT'] / hrs
-        decimal_cols.update({'FOB/PCS': 2, 'FOB/H': 2, 'CMT/PCS': 2, 'CMT/H': 2})
+        # IE% = IE ÷ 車工出勤人工時(wkhour_float) × 100，顯示時加 % 符號
+        result['IE%'] = 100 * result['IE'] / result['WK_HOURS'].where(result['WK_HOURS'] != 0)
+        decimal_cols.update({'FOB/PCS': 2, 'FOB/H': 2, 'CMT/PCS': 2, 'CMT/H': 2, 'IE%': (1, '%')})
 
         # 生產線工時占比與排名（在同一工廠 / 生產線內）
         group_keys = [v for v in ('fty_text', 'group_text') if v in dims]
@@ -2552,30 +2579,56 @@ def calc_analyoutput(data, styletype, halfyear, vorh, index_dict):
             decimal_cols['GHRS%'] = 1
     else:
         # 直排：每個維度 × 項目（FOB/HOURS/CMT/QTY）一列，月份為欄
-        long = data.melt(id_vars=dims + ['pmon_str'], value_vars=_FOB_MEASURES,
-                         var_name='catalog', value_name='value')
+        monthly = data.groupby(dims + ['pmon_str'])[_FOB_MEASURES].sum().reset_index()
+        qty = monthly['QTY'].where(monthly['QTY'] != 0)
+        hrs = monthly['HOURS'].where(monthly['HOURS'] != 0)
+        monthly['FOB/H'] = monthly['FOB'] / hrs
+        monthly['CMT/PCS'] = monthly['CMT'] / qty
+        monthly['CMT/H'] = monthly['CMT'] / hrs
+        monthly['IE%'] = 100 * monthly['IE'] / monthly['WK_HOURS'].where(monthly['WK_HOURS'] != 0)
+
+        # 項目顯示順序，以及每個項目的小數位數 / 後綴
+        catalogs = _FOB_MEASURES + ['FOB/H', 'CMT/PCS', 'CMT/H', 'IE%']
+        formats = {'FOB/H': (2, ''), 'CMT/PCS': (2, ''), 'CMT/H': (2, ''), 'IE%': (1, '%')}
+
+        long = monthly.melt(id_vars=dims + ['pmon_str'], value_vars=catalogs,
+                            var_name='catalog', value_name='value')
         result = long.pivot_table(index=dims + ['catalog'], columns='pmon_str',
-                                  values='value', aggfunc='sum', fill_value=0).reset_index()
+                                  values='value', aggfunc='sum', fill_value=0)
+        if months:
+            result = result.reindex(columns=months, fill_value=0)
+        result = result.reset_index()
         result.columns.name = None
+
+        # 依指定順序排列項目（否則會按字母排序）
+        result['_order'] = result['catalog'].map({c: i for i, c in enumerate(catalogs)})
+        result = result.sort_values(dims + ['_order'], kind='stable').drop(columns='_order')
+
+        # 同一欄不同列要用不同格式，所以逐列轉成字串
+        month_cols = [c for c in result.columns if c not in dims + ['catalog']]
+        specs = [formats.get(c, (0, '')) for c in result['catalog']]
+        for c in month_cols:
+            result[c] = [format(v, f',.{dec}f') + suffix for v, (dec, suffix) in zip(result[c], specs)]
 
     return _finalize(result, halfyear, index_dict, decimal_cols)
 
 
 def json_analyoutput(halfyear, vorh='h', index_dict=None):
     index_dict = index_dict or {'客戶': 'CSTNAME'}
-    monlist = get_month_list_from_halfyear_tag(halfyear)
+    months, start, end = _month_range(halfyear)
     dims = list(index_dict.values())
 
     native = [d for d in dict.fromkeys(dims) if d in _DIALYFOB_DIMS]
     fields = list(dict.fromkeys(native + [
-        'mpo_text', 'ftystyle_text', 'qty_int', 'hour_int', 'fob_float', 'cmt_float', 'pmon_str']))
+        'mpo_text', 'ftystyle_text', 'qty_int', 'hour_int', 'fob_float', 'cmt_float',
+        'wkie_float', 'wkhour_float', 'pmon_str']))
 
     data = pd.DataFrame.from_records(
-        DialyFob.objects.filter(fty_text__in=_pki_factories(), pmon_str__gte=monlist[0],
-                                pmon_str__lte=monlist[1]).exclude(mpo_text__endswith='S')
+        DialyFob.objects.filter(fty_text__in=_pki_factories(), pmon_str__gte=start,
+                                pmon_str__lte=end).exclude(mpo_text__endswith='S')
         .values(*fields))
 
-    return calc_analyoutput(data, _load_style_master(), halfyear, vorh, index_dict)
+    return calc_analyoutput(data, _load_style_master(), halfyear, vorh, index_dict, months)
 
 
 # ----------------------------------------------------------------------
