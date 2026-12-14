@@ -5123,6 +5123,87 @@ def get_backto_ogac_data(request):
     data = list(merged_data.values())  # 完美出貨給前端！
     return JsonResponse(data, safe=False)
 
+
+# EARLY SHIP：獨立查詢，不修改 BACK TO OGAC 原有查詢邏輯
+def early_ship_view(request):
+    return render(request, 'early_ship.html')
+
+
+def get_early_ship_data(request):
+    """依多行 PO + POITEM 精確查詢 EARLY SHIP 清單。"""
+    import re
+
+    raw_po = request.GET.get('po_text', '')
+    pairs = set()
+    for line in raw_po.splitlines():
+        parts = [part for part in re.split(r'[\\s,，]+', line.strip()) if part]
+        if len(parts) >= 2:
+            pairs.add((parts[0], parts[1]))
+
+    if not pairs:
+        return JsonResponse([], safe=False)
+
+    pair_filter = Q()
+    for po_no, po_item in pairs:
+        pair_filter |= Q(pono_text=po_no, poitem_text=po_item)
+
+    default_blank_date = date(2099, 12, 31)
+    db_rows = PO_erp.objects.filter(pair_filter).values(
+        'style_text', 'mpo_text', 'pono_text', 'poitem_text'
+    ).annotate(poqty_int=Sum('poqty_int')).annotate(
+        closed_status=backtoogac_status_subquery('BACKTOOGAC', 'status'),
+        suggestion=backtoogac_status_subquery('BACKTOOGAC', 'remark'),
+    ).values(
+        'style_text', 'mpo_text', 'pono_text', 'poitem_text',
+        'cpo_text', 'col_text', 'poqty_int', 'pocrd_date',
+        'cpocrd_date', 'ftyname_text', 'closed_status', 'suggestion',
+        'proctype_text', 'podesc_text'
+    )
+
+    merged_data = {}
+    for row in db_rows:
+        target_date_limit = row['cpocrd_date'] - timedelta(days=7)
+        plan = (
+            Plan_erp.objects.filter(
+                cpo_text=row['cpo_text'],
+                col_text=row['col_text'],
+                plandate_date__lt=target_date_limit,
+            ).values('cpo_text', 'col_text').annotate(
+                PLANQTY=Sum('planqty_int'),
+                PLANDATE=Max('plandate_date'),
+            ).filter(PLANQTY__gte=row['poqty_int']).values(
+                'PLANQTY', 'PLANDATE', 'group_text'
+            ).order_by('PLANDATE').first()
+        )
+        prog = PO_prog_cal.objects.filter(
+            po_text=row['pono_text'],
+            poitem_text=row['poitem_text'],
+            section_text='E1M',
+        ).exclude(shipmode_text='SB').values('qc_int').order_by('poitem_text').first()
+
+        unique_key = f"{row['pono_text']}_{row['poitem_text']}"
+        if plan and unique_key not in merged_data:
+            merged_data[unique_key] = {
+                'ftyname_text': row['ftyname_text'],
+                'cpo_text': row['cpo_text'],
+                'pono_text': row['pono_text'],
+                'poitem_text': row['poitem_text'],
+                'style_text': row['style_text'],
+                'poqty_int': row['poqty_int'],
+                'pocrd_date': row['pocrd_date'],
+                'cpocrd_date': row['cpocrd_date'],
+                'proctype_text': row['proctype_text'],
+                'podesc_text': row['podesc_text'],
+                'group_text': plan['group_text'] or default_blank_date,
+                'max_planend': plan['PLANDATE'] or default_blank_date,
+                'PLANQTY': plan['PLANQTY'] or 0,
+                'closed_status': 'CLOSED' if row['closed_status'] else 'PENDING',
+                'suggestion': row['suggestion'],
+                'QC': prog['qc_int'] if prog and prog['qc_int'] else 0,
+            }
+
+    return JsonResponse(list(merged_data.values()), safe=False)
+
 def update_backto_ogac_status(request):
     """更新 WORKORDER 各製程狀態"""
 
