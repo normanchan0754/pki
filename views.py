@@ -5129,6 +5129,16 @@ def early_ship_view(request):
     return render(request, 'early_ship.html')
 
 
+
+def early_ship_status_subquery(field='status'):
+    return Subquery(
+        DocumentStatusLog.objects.filter(
+            doc_type='EARLYSHIP',
+            process='BACKTOOGAC',
+            doc_no=Concat(OuterRef('pono_text'), OuterRef('poitem_text')),
+        ).order_by('-changed_at', '-pk').values(field)[:1]
+    )
+
 def get_early_ship_data(request):
     """依多行 PO + POITEM 精確查詢 EARLY SHIP 清單。"""
     import re
@@ -5151,8 +5161,8 @@ def get_early_ship_data(request):
     db_rows = PO_erp.objects.filter(pair_filter).values(
         'style_text', 'mpo_text', 'pono_text', 'poitem_text'
     ).annotate(poqty_int=Sum('poqty_int')).annotate(
-        closed_status=backtoogac_status_subquery('BACKTOOGAC', 'status'),
-        suggestion=backtoogac_status_subquery('BACKTOOGAC', 'remark'),
+        closed_status=early_ship_status_subquery('status'),
+        suggestion=early_ship_status_subquery('remark'),
     ).values(
         'style_text', 'mpo_text', 'pono_text', 'poitem_text',
         'cpo_text', 'col_text', 'poqty_int', 'pocrd_date',
@@ -5223,7 +5233,7 @@ def update_early_ship_status(request):
 
     try:
         DocumentStatusLog.objects.create(
-            doc_type='OGAC',
+            doc_type='EARLYSHIP',
             doc_no=po_no + poitem_text,
             process=process,
             status=action,
