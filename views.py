@@ -5145,6 +5145,7 @@ def get_early_ship_data(request):
 
     raw_po = request.GET.get('po_text', '')
     pairs = set()
+    po_only = set()
     for line in raw_po.splitlines():
         parts = [part for part in re.split(r'[\s,，]+', line.strip()) if part]
         if len(parts) >= 2:
@@ -5153,11 +5154,16 @@ def get_early_ship_data(request):
             if po_item.isdigit():
                 po_item = str(int(po_item))
             pairs.add((parts[0], po_item))
+        elif len(parts) == 1:
+            # 只有 PO 時，不限制 POITEM，列出該 PO 的全部項目。
+            po_only.add(parts[0])
 
-    if not pairs:
+    if not pairs and not po_only:
         return JsonResponse([], safe=False)
 
     pair_filter = Q()
+    if po_only:
+        pair_filter |= Q(pono_text__in=po_only)
     for po_no, po_item in pairs:
         if po_item.isdigit():
             # DB 欄位也轉成數字比較，讓資料庫中的 010 / 00100 可匹配 10 / 100。
