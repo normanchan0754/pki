@@ -1954,26 +1954,19 @@ def dailycmt(request, fac, lt):
     # 從 Layout List 取得已 Released 的 CH TT / BAL%，以 GROUP + 工廠款號配對。
     layout_values = {}
     if fac not in ('PKI', 'ALL') and not data_now.empty:
-        layout_rows = Layout.objects.filter(
-            status__iexact='Released'
-        ).values(
-            'version',
-            'style_no',
-            'balance_rate',
-        )
-        for layout_row in layout_rows:
-            layout_values[
-                (str(layout_row['version']).strip(), str(layout_row['style_no']).strip())
-            ] = {
-                'CH_TT': float(layout_row['balance_rate'] * 0 + 0),
-                'BAL': float(layout_row['balance_rate'] or 0),
-            }
-
-        # CH TT 使用 Layout List 的 chinh_takt 計算摘要值。
         from .views_lean import calc_layout_list_summary
-        for layout_row in Layout.objects.filter(status__iexact='Released'):
-            key = (str(layout_row.version).strip(), str(layout_row.style_no).strip())
+
+        group_values = data_now['group_text'].astype(str).str.strip().unique().tolist()
+        style_values = data_now['STY'].astype(str).str.strip().unique().tolist()
+        released_layouts = Layout.objects.filter(
+            status__iexact='Released',
+            version__in=group_values,
+            style_no__in=style_values,
+        )
+
+        for layout_row in released_layouts:
             summary = calc_layout_list_summary(layout_row)
+            key = (str(layout_row.version).strip(), str(layout_row.style_no).strip())
             layout_values[key] = {
                 'CH_TT': summary.get('chinh_takt', 0) or 0,
                 'BAL': float(summary.get('balance_rate', 0) or 0),
