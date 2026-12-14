@@ -21,6 +21,7 @@ from .connect_server import *
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 from .models.models_base import Events, Video, Tag, TaskProgress, Factory
+from .models.models_lean import Layout
 from .views_json import *
 from .page_componet import *
 # from .myunit import *
