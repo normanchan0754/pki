@@ -26,12 +26,7 @@
                 <h5 class="card-title mb-0">
                     <i class="bi bi-search"></i> EARLY SHIP
                 </h5>
-                <div class="d-flex align-items-center ms-auto gap-4">
-                    <div class="form-check form-switch mb-0">
-                        <input class="form-check-input me-2" type="checkbox" id="show_alldata" checked> <label
-                            class="form-check-label fw-semibold" for="show_pending_fab"> ALL </label>
-                    </div>
-                </div>
+
             </div>
             <div class="card-body">
                 <form id="searchForm" class="row g-3 align-items-end">
@@ -158,7 +153,7 @@
 
     <script>
         var dataApiUrl = "{% url 'pkiapp:get_early_ship_data' %}";
-        var updateApiUrl = "{% url 'pkiapp:update_backto_ogac_status' %}";
+        var updateApiUrl = "{% url 'pkiapp:update_early_ship_status' %}";
         console.log(dataApiUrl)
         // 設定預設日期 (今天 - 30天)
         $(document).ready(function () {
