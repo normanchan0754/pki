@@ -2501,7 +2501,8 @@ def calc_smsqcocount(data, styletype, halfyear, vorh, index_dict, months=None):
         data = _attach_style_dims(data, styletype)
 
     # 同一個款在期間內只算一次（保留最後出現的月份）
-    data = data.drop_duplicates(subset=dims + ['ftystyle_text'], keep='last')
+    # 先按月份排序，「保留最後一筆」才是確定的（否則取決於資料庫回傳順序）
+    data = data.sort_values('pmon_str').drop_duplicates(subset=dims + ['ftystyle_text'], keep='last')
     counts = data.groupby(dims + ['pmon_str'])['ftystyle_text'].nunique()
 
     if vorh == 'h':
@@ -2659,6 +2660,219 @@ def json_analysis(request, halfyear, jsonstr, vorh='h', fieldlist='客戶'):
     return JsonResponse(data, safe=False,
                         json_dumps_params={'sort_keys': False, 'ensure_ascii': False})
 
+
+
+# ======================================================================
+# DASHBOARD（prd/analysisview/ 的 DASHBOARD 分頁）
+# 今年半年 vs 去年同期（年份前四位 -1），逐月比較
+# ======================================================================
+import re
+
+DASH_ITEMS = {'bulk': '大貨款數', 'sms': '銷樣款數', 'output': '產出分析'}
+DASH_MEASURES = ['HOURS', 'WK_HOURS', 'CMT', 'QTY', 'IE', 'IE%',
+                 'FOB/PCS', 'FOB/H', 'CMT/PCS', 'CMT/H']
+# 各項目的顯示格式：(小數位數, 後綴)
+DASH_FORMATS = {'IE%': (1, '%'), 'FOB/PCS': (2, ''), 'FOB/H': (2, ''),
+                'CMT/PCS': (2, ''), 'CMT/H': (2, '')}
+# 客戶篩選使用的欄位（DialyFob.CSTNAME）
+_DASH_CUSTOMER_FIELD = 'CSTNAME'
+_HALFYEAR_RE = re.compile(r'^\d{4}-(1st|2nd)$')
+
+
+def _prev_halfyear(halfyear):
+    """2026-1st → 2025-1st（只改前四位年份）"""
+    year, rest = halfyear.split('-', 1)
+    return f'{int(year) - 1}-{rest}'
+
+
+def _split_csv(text):
+    return [x for x in (text or '').split(',') if x.strip()]
+
+
+def _dash_queryset(start, end, ftys, csts):
+    """依工廠 / 客戶篩選；沒選 = 全部 PKI 工廠、全部客戶"""
+    pki = _pki_factories()
+    qs = DialyFob.objects.filter(
+        fty_text__in=[f for f in ftys if f in pki] if ftys else pki,
+        pmon_str__gte=start, pmon_str__lte=end)
+    if csts:
+        qs = qs.filter(**{f'{_DASH_CUSTOMER_FIELD}__in': csts})
+    return qs
+
+
+def calc_dash_series(item, data, styletype, months, measures):
+    """
+    回傳 {項目名稱: {'values': [每個月的數值], 'total': 半年匯總}}。
+    沒有資料的月份：數量類為 0，比率類（分母為 0）為 None。
+
+    匯總的算法：
+      款數類   → 整個半年的不重複款數（不是各月相加，否則跨月出現的款會重複計算）
+      數量類   → 各月加總
+      比率類   → 用匯總後的分子 ÷ 分母（不是各月比率相加或平均）
+    """
+    if item in ('bulk', 'sms'):
+        name = DASH_ITEMS[item]
+        if data.empty:
+            return {name: {'values': [0] * len(months), 'total': 0}}
+        if item == 'bulk':
+            data = data.merge(styletype[['style_text', 'Similar_text']],
+                              left_on='ftystyle_text', right_on='style_text', how='left')
+            data['Similar_text'] = data['Similar_text'].fillna(data['ftystyle_text'])
+            counts = data.groupby('pmon_str')['Similar_text'].nunique()
+            total = int(data['Similar_text'].nunique())
+        else:
+            # 同一個款在期間內只算一次（保留最後出現的月份），與「銷樣款數」報表一致
+            data = data.sort_values('pmon_str').drop_duplicates(subset=['ftystyle_text'], keep='last')
+            counts = data.groupby('pmon_str')['ftystyle_text'].nunique()
+            total = int(len(data))
+        return {name: {'values': [int(counts.get(m, 0)) for m in months], 'total': total}}
+
+    # 產出分析
+    data = data.copy()
+    if not data.empty:
+        data['IE'] = data['wkie_float'].fillna(0) * data['qty_int'].fillna(0)
+    data = data.rename(columns={'qty_int': 'QTY', 'hour_int': 'HOURS', 'fob_float': 'FOB',
+                                'cmt_float': 'CMT', 'wkhour_float': 'WK_HOURS'})
+    base = ['FOB', 'HOURS', 'WK_HOURS', 'CMT', 'QTY', 'IE']
+    if data.empty:
+        monthly = pd.DataFrame(0.0, index=months, columns=base)
+    else:
+        monthly = data.groupby('pmon_str')[base].sum().reindex(months, fill_value=0)
+
+    def build(frame):
+        """frame：每月 DataFrame，或只有一列的「匯總」DataFrame → 各項目的 Series"""
+        def ratio(num, den):
+            d = frame[den].where(frame[den] != 0)
+            return frame[num] / d
+        out = {c: frame[c] for c in base}
+        out['IE%'] = 100 * ratio('IE', 'WK_HOURS')
+        out['FOB/PCS'] = ratio('FOB', 'QTY')
+        out['FOB/H'] = ratio('FOB', 'HOURS')
+        out['CMT/PCS'] = ratio('CMT', 'QTY')
+        out['CMT/H'] = ratio('CMT', 'HOURS')
+        return out
+
+    def num(v):
+        return None if pd.isna(v) else float(v)
+
+    monthly_series = build(monthly)
+    total_series = build(monthly.sum().to_frame().T)       # 先加總，再相除
+
+    return {m: {'values': [num(v) for v in monthly_series[m]],
+                'total': num(total_series[m].iloc[0])} for m in measures}
+
+
+def _diff(c, p):
+    return c - p if c is not None and p is not None else None
+
+
+def _pct(c, p):
+    return c / p * 100 if c is not None and p not in (None, 0) else None
+
+
+def dash_compare(name, cur, prev):
+    """
+    cur / prev：calc_dash_series 的 {'values': [...], 'total': x}
+    加上「今年 - 去年」和「今年 ÷ 去年 × 100」兩列（任一方沒有值或去年為 0 → None），
+    每一列另外附上半年匯總（*_total）。
+    """
+    dec, suffix = DASH_FORMATS.get(name, (0, ''))
+    cv, pv = cur['values'], prev['values']
+    return {
+        'name': name, 'decimals': dec, 'suffix': suffix,
+        'cur': cv, 'prev': pv,
+        'diff': [_diff(c, p) for c, p in zip(cv, pv)],
+        'pct': [_pct(c, p) for c, p in zip(cv, pv)],
+        'cur_total': cur['total'], 'prev_total': prev['total'],
+        'diff_total': _diff(cur['total'], prev['total']),
+        'pct_total': _pct(cur['total'], prev['total']),
+    }
+
+
+def _filter_style_type(df, styletype, types):
+    """依「款式」(style_type_text) 篩選。DialyFob 沒有這個欄位，要靠款式主檔對應；
+    主檔找不到的款式視為 'TBA'（與分析報表一致）。
+    在 pandas 裡篩選，避免對資料庫送出上千個款號的 IN 條件。"""
+    if df.empty or not types:
+        return df
+    master = styletype[['style_text', 'style_type_text']]
+    df = df.merge(master, left_on='ftystyle_text', right_on='style_text', how='left')
+    df['style_type_text'] = df['style_type_text'].fillna('TBA')
+    df = df[df['style_type_text'].isin(types)]
+    return df.drop(columns=['style_text', 'style_type_text'])
+
+
+def _dash_load(item, halfyear, ftys, csts, types=None, styletype=None):
+    """查詢某個半年的原始資料，並回傳 (月份列表, DataFrame)"""
+    months, start, end = _month_range(halfyear)
+    qs = _dash_queryset(start, end, ftys, csts)
+    if item == 'bulk':
+        qs = qs.exclude(mpo_text='0').exclude(mpo_text__endswith='S')
+        fields = ['ftystyle_text', 'pmon_str']
+    elif item == 'sms':
+        qs = qs.filter(mpo_text__endswith='S')
+        fields = ['ftystyle_text', 'pmon_str']
+    else:
+        qs = qs.exclude(mpo_text__endswith='S')
+        fields = ['ftystyle_text', 'qty_int', 'hour_int', 'fob_float', 'cmt_float',
+                  'wkie_float', 'wkhour_float', 'pmon_str']
+    df = pd.DataFrame.from_records(qs.values(*fields))
+    return months, _filter_style_type(df, styletype, types)
+
+
+def json_dashboard(request, halfyear=None):
+    """GET ?halfyear=2026-1st&item=output&fty=A,B&cst=X,Y&style=T1,T2&measures=HOURS,IE"""
+    halfyear = request.GET.get('halfyear', '')
+    item = request.GET.get('item', '')
+    if not _HALFYEAR_RE.match(halfyear):
+        return JsonResponse({'error': f'年份格式錯誤：{halfyear}'}, status=400)
+    if item not in DASH_ITEMS:
+        return JsonResponse({'error': f'未知的項目：{item}'}, status=400)
+
+    ftys = _split_csv(request.GET.get('fty'))
+    csts = _split_csv(request.GET.get('cst'))
+    types = _split_csv(request.GET.get('style'))
+    measures = [m for m in _split_csv(request.GET.get('measures')) if m in DASH_MEASURES] or DASH_MEASURES
+    measures = [m for m in DASH_MEASURES if m in measures]   # 固定順序
+
+    prev = _prev_halfyear(halfyear)
+    try:
+        styletype = _load_style_master()
+        cur_months, cur_data = _dash_load(item, halfyear, ftys, csts, types, styletype)
+        prev_months, prev_data = _dash_load(item, prev, ftys, csts, types, styletype)
+        cur_series = calc_dash_series(item, cur_data, styletype, cur_months, measures)
+        prev_series = calc_dash_series(item, prev_data, styletype, prev_months, measures)
+    except Exception as exc:
+        logger.exception('json_dashboard failed: %s %s', halfyear, item)
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=500,
+                            json_dumps_params={'ensure_ascii': False})
+
+    return JsonResponse({
+        'title': f'{halfyear} vs {prev}',
+        'cur_year': halfyear[:4], 'prev_year': prev[:4],
+        'months': [m[-2:] for m in cur_months],          # 前端顯示 #04 … #09
+        'item': DASH_ITEMS[item],
+        'sections': [dash_compare(n, cur_series[n], prev_series[n]) for n in cur_series],
+    }, json_dumps_params={'ensure_ascii': False})
+
+
+def json_dashboard_options(request):
+    """GET ?halfyear=2026-1st → 工廠、客戶的可選清單（客戶為該年與去年同期出現過的）"""
+    halfyear = request.GET.get('halfyear', '')
+    if not _HALFYEAR_RE.match(halfyear):
+        return JsonResponse({'error': f'年份格式錯誤：{halfyear}'}, status=400)
+
+    ftys = _pki_factories()
+    start = _month_range(_prev_halfyear(halfyear))[1]
+    end = _month_range(halfyear)[2]
+    csts = (DialyFob.objects.filter(fty_text__in=ftys, pmon_str__gte=start, pmon_str__lte=end)
+            .exclude(**{_DASH_CUSTOMER_FIELD: ''}).values_list(_DASH_CUSTOMER_FIELD, flat=True)
+            .distinct().order_by(_DASH_CUSTOMER_FIELD))
+    styles = sorted({t for t in _load_style_master()['style_type_text'].dropna() if str(t).strip()})
+    return JsonResponse({'factories': sorted(ftys), 'customers': [c for c in csts if c],
+                         'styles': styles + ['TBA'],    # TBA = 款式主檔找不到的款
+                         'measures': DASH_MEASURES},
+                        json_dumps_params={'ensure_ascii': False})
 
 
 def json_pooa_balance(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
