@@ -1969,7 +1969,9 @@ def dailycmt(request, fac, lt):
             key = (str(layout_row.version).strip(), str(layout_row.style_no).strip())
             layout_values[key] = {
                 'CH_TT': summary.get('chinh_takt', 0) or 0,
+                'CH_PCS_HOUR': summary.get('chinh_pcs_hour', 0) or 0,
                 'BAL': float(summary.get('balance_rate', 0) or 0),
+                'P_VS_C': summary.get('ie_ratio', 0) or 0,
             }
 
     data_now['CH_TT'] = data_now.apply(
@@ -1984,8 +1986,23 @@ def dailycmt(request, fac, lt):
         ).get('BAL', ''),
         axis=1
     )
+    data_now['CH_PCS_HOUR'] = data_now.apply(
+        lambda row: layout_values.get(
+            (str(row['group_text']).strip(), str(row['STY']).strip()), {}
+        ).get('CH_PCS_HOUR', ''),
+        axis=1
+    )
+    data_now['P_VS_C'] = data_now.apply(
+        lambda row: layout_values.get(
+            (str(row['group_text']).strip(), str(row['STY']).strip()), {}
+        ).get('P_VS_C', ''),
+        axis=1
+    )
     data_now['BAL'] = data_now['BAL'].apply(
         lambda value: f'{value:.0f}%' if value != '' else ''
+    )
+    data_now['P_VS_C'] = data_now['P_VS_C'].apply(
+        lambda value: f'{value:.1f}%' if value != '' else ''
     )
 
     data_now['HRS'] = data_now['WKHRS'] / data_now['WK']
