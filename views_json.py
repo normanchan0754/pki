@@ -2875,6 +2875,243 @@ def json_dashboard_options(request):
                         json_dumps_params={'ensure_ascii': False})
 
 
+# ======================================================================
+# 訂單分析（prd/orderanalysis/）
+# 資料來源：PO_erp（實際訂單）+ Polist 中 bulk_text='FCS' 的預測單
+#   * MPO 尾碼不是 S、Q
+#   * BUY 開頭不是 S、P
+# 季度（如 FA26）與上一年同季度（FA25，只改最後兩位年份）逐項比較。
+# ======================================================================
+import re
+
+OA_BULK_TYPE = 'FCS'                 # Polist 只取這種訂單類型
+OA_MPO_EXCLUDE_ENDS = ('S', 'Q')     # MPO 尾碼不是
+OA_BUY_EXCLUDE_STARTS = ('S', 'P')    # BUY 不是以這些字母開頭
+_SEASON_RE = re.compile(r'^[A-Z]{2}\d{2}$')
+
+# 分析維度（前端名稱 → DataFrame 欄位）
+OA_DIMENSIONS = {'客戶': 'customer', '款式': 'prodtype', '系列': 'series'}
+# PO_erp.amt_dec 是原幣（美金）；Polist 在 erp_import.update_polist 寫入時一律 × 7.8（港幣）。
+# 兩個來源要用同一個單位相加，所以 PO_erp 的金額也 × 7.8，與 Polist 及其他報表一致。
+# 想改成以美金顯示：把這個值改為 1，並把 Polist(FCS) 的金額除以 7.8。
+OA_ERP_TO_POLIST_RATE = 7.8
+OA_METRICS = ['amt', 'qty', 'styles', 'pcs_style', 'fob_pcs', 'pc']
+OA_FORMATS = {'amt': 0, 'qty': 0, 'styles': 0, 'pcs_style': 0, 'fob_pcs': 2, 'pc': 1}
+
+
+def _oa_parse_seasons(text):
+    """'FA26,HO26' → (['FA26','HO26'], 對照的上一年 ['FA25','HO25'])；不同年份或格式錯誤會丟出 ValueError"""
+    seasons = sorted({x.strip().upper() for x in str(text or '').split(',') if x.strip()})
+    if not seasons:
+        raise ValueError('請選擇季度')
+    bad = [s for s in seasons if not _SEASON_RE.match(s)]
+    if bad:
+        raise ValueError(f'季度格式錯誤：{",".join(bad)}')
+    if len({s[-2:] for s in seasons}) > 1:
+        raise ValueError('只能同時選擇同一個年份的季度')
+    prev = [f'{s[:2]}{int(s[-2:]) - 1:02d}' for s in seasons]
+    return seasons, prev
+
+
+def _oa_style_master():
+    """STYLE_FTY：每個款號取最新的一筆（id 最大）→ 同款、系列"""
+    df = pd.DataFrame.from_records(
+        Style_fty.objects.exclude(style_text__isnull=True).order_by('id')
+        .values('style_text', 'Similar_text', 'series_text'))
+    if df.empty:
+        return pd.DataFrame(columns=['style_text', 'Similar_text', 'series_text'])
+    return df.drop_duplicates(subset=['style_text'], keep='last')
+
+
+def _oa_apply_rules(qs, buy_field='buy_text', mpo_field='mpo_text'):
+    """MPO 尾碼不是 S、Q；BUY 開頭不是 S、P"""
+    for ch in OA_MPO_EXCLUDE_ENDS:
+        qs = qs.exclude(**{f'{mpo_field}__endswith': ch})
+    for ch in OA_BUY_EXCLUDE_STARTS:
+        qs = qs.exclude(**{f'{buy_field}__startswith': ch})
+    return qs
+
+
+def oa_convert_erp(erp_df):
+    """PO_erp 的金額換算成與 Polist 相同的單位（港幣）"""
+    if erp_df is not None and not erp_df.empty:
+        erp_df = erp_df.copy()
+        erp_df['amt'] = pd.to_numeric(erp_df['amt'], errors='coerce').fillna(0) * OA_ERP_TO_POLIST_RATE
+    return erp_df
+
+
+def _oa_load(seasons, ftys, csts):
+    """
+    讀取兩個來源並統一欄位：
+      customer / factory / prodtype / series / style / qty / amt
+    在資料庫先按款式加總，減少傳回的資料量。
+    """
+    erp = _oa_apply_rules(PO_erp.objects.filter(season_text__in=seasons))
+    fcs = _oa_apply_rules(Polist.objects.filter(bulk_text=OA_BULK_TYPE, sea_text__in=seasons))
+    if ftys:
+        erp = erp.filter(ftyname_text__in=ftys)
+        fcs = fcs.filter(planfty_text__in=ftys)
+    if csts:
+        erp = erp.filter(customer_text__in=csts)
+        fcs = fcs.filter(customer_text__in=csts)
+
+    erp_df = pd.DataFrame.from_records(
+        erp.values('customer_text', 'ftyname_text', 'prodtype_text', 'ftystyle_text', 'style_text')
+        .annotate(qty=Sum('poqty_int'), amt=Sum('amt_dec')))
+    fcs_df = pd.DataFrame.from_records(
+        fcs.values('customer_text', 'planfty_text', 'prodtype_text', 'series_text', 'ftystyle_text', 'style_text')
+        .annotate(qty=Sum('poqty_int'), amt=Sum('amt_dec')))
+
+    erp_df = erp_df.rename(columns={'customer_text': 'customer', 'ftyname_text': 'factory',
+                                    'prodtype_text': 'prodtype'})
+    fcs_df = fcs_df.rename(columns={'customer_text': 'customer', 'planfty_text': 'factory',
+                                    'prodtype_text': 'prodtype', 'series_text': 'series'})
+    return oa_convert_erp(erp_df), fcs_df
+
+
+def oa_prepare(erp_df, fcs_df, master):
+    """合併兩個來源，補上 同款 / 系列 / 款式 的預設值"""
+    frames = [df for df in (erp_df, fcs_df) if df is not None and not df.empty]
+    if not frames:
+        return pd.DataFrame(columns=['customer', 'factory', 'prodtype', 'series', 'style', 'similar', 'qty', 'amt'])
+    data = pd.concat(frames, ignore_index=True)
+    if 'series' not in data.columns:
+        data['series'] = None
+
+    # 款號：優先工廠款號，沒有就用 STYLE
+    data['style'] = data['ftystyle_text'].where(data['ftystyle_text'].fillna('') != '', data['style_text'])
+    data['style'] = data['style'].fillna('')
+
+    data = data.merge(master[['style_text', 'Similar_text', 'series_text']].rename(
+        columns={'series_text': 'master_series'}), left_on='style', right_on='style_text', how='left')
+    data['similar'] = data['Similar_text'].where(data['Similar_text'].fillna('') != '', data['style'])
+    series = data['series'].where(data['series'].fillna('') != '', data['master_series'])
+    data['series'] = series.fillna('').replace('', 'TBA')
+    data['prodtype'] = data['prodtype'].fillna('').replace('', 'TBA')
+    data['customer'] = data['customer'].fillna('').replace('', 'TBA')
+    data['factory'] = data['factory'].fillna('').replace('', 'TBA')
+    data['qty'] = pd.to_numeric(data['qty'], errors='coerce').fillna(0).astype(float)
+    data['amt'] = pd.to_numeric(data['amt'], errors='coerce').fillna(0).astype(float)
+    return data[['customer', 'factory', 'prodtype', 'series', 'style', 'similar', 'qty', 'amt']]
+
+
+def _oa_metrics(df, total_amt):
+    """一組資料的 FOB AMT / QTY / STYLE COUNT / PCS/STYLE / FOB/PCS / PC"""
+    amt, qty = float(df['amt'].sum()), float(df['qty'].sum())
+    styles = int(df['similar'].nunique())          # STYLE COUNT 按同款計算
+    return {
+        'amt': amt, 'qty': qty, 'styles': styles,
+        'pcs_style': qty / styles if styles else None,
+        'fob_pcs': amt / qty if qty else None,
+        'pc': amt / total_amt * 100 if total_amt else None,   # 占總計（FOB AMT）
+    }
+
+
+def _oa_diff(c, p):
+    return c - p if c is not None and p is not None else None
+
+
+def _oa_pct(c, p):
+    return c / p * 100 if c is not None and p not in (None, 0) else None
+
+
+def oa_compare(cur, prev, dim_col):
+    """
+    cur / prev：已 oa_prepare 的 DataFrame；dim_col=None 表示只看總計。
+    回傳 {'groups': [...], 'total': {...}}，每個區塊含 cur / prev / diff / pct 四組指標。
+    """
+    cur_total = float(cur['amt'].sum())
+    prev_total = float(prev['amt'].sum())
+
+    def block(label, c_df, p_df):
+        c = _oa_metrics(c_df, cur_total) if len(c_df) else \
+            {'amt': 0.0, 'qty': 0.0, 'styles': 0, 'pcs_style': None, 'fob_pcs': None, 'pc': 0.0 if cur_total else None}
+        p = _oa_metrics(p_df, prev_total) if len(p_df) else \
+            {'amt': 0.0, 'qty': 0.0, 'styles': 0, 'pcs_style': None, 'fob_pcs': None, 'pc': 0.0 if prev_total else None}
+        return {'label': label, 'cur': c, 'prev': p,
+                'diff': {k: _oa_diff(c[k], p[k]) for k in OA_METRICS},
+                'pct': {k: _oa_pct(c[k], p[k]) for k in OA_METRICS}}
+
+    groups = []
+    if dim_col:
+        keys = sorted(set(cur[dim_col]) | set(prev[dim_col]))
+        cur_g = {k: g for k, g in cur.groupby(dim_col)}
+        prev_g = {k: g for k, g in prev.groupby(dim_col)}
+        empty = cur.iloc[0:0]
+        groups = [block(k, cur_g.get(k, empty), prev_g.get(k, empty)) for k in keys]
+        groups.sort(key=lambda b: -(b['cur']['amt'] or 0))     # 依今年 FOB AMT 由大到小
+
+    total = block('總計', cur, prev)
+    if cur_total:
+        total['cur']['pc'] = 100.0
+    if prev_total:
+        total['prev']['pc'] = 100.0
+    total['diff']['pc'] = _oa_diff(total['cur']['pc'], total['prev']['pc'])
+    total['pct']['pc'] = _oa_pct(total['cur']['pc'], total['prev']['pc'])
+    return {'groups': groups, 'total': total}
+
+
+def calc_orderanalysis(cur, prev, dims):
+    """dims：要分析的維度名稱列表（客戶/款式/系列）；空 = ALL（只有總計）"""
+    if not dims:
+        return [dict(name='ALL', **oa_compare(cur, prev, None))]
+    return [dict(name=d, **oa_compare(cur, prev, OA_DIMENSIONS[d])) for d in dims]
+
+
+def json_orderanalysis(request):
+    """GET ?season=FA26,HO26&fty=A,B&cst=X,Y&dims=客戶,款式（dims 空 = ALL）"""
+    try:
+        seasons, prev_seasons = _oa_parse_seasons(request.GET.get('season'))
+    except ValueError as exc:
+        return JsonResponse({'error': str(exc)}, status=400, json_dumps_params={'ensure_ascii': False})
+
+    ftys = _split_csv(request.GET.get('fty'))
+    csts = _split_csv(request.GET.get('cst'))
+    dims = [d for d in _split_csv(request.GET.get('dims')) if d in OA_DIMENSIONS]
+
+    try:
+        master = _oa_style_master()
+        cur = oa_prepare(*_oa_load(seasons, ftys, csts), master)
+        prev = oa_prepare(*_oa_load(prev_seasons, ftys, csts), master)
+        tables = calc_orderanalysis(cur, prev, dims)
+    except Exception as exc:
+        logger.exception('json_orderanalysis failed: %s', request.GET.dict())
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=500,
+                            json_dumps_params={'ensure_ascii': False})
+
+    return JsonResponse({
+        'title': f'{",".join(seasons)} vs {",".join(prev_seasons)}',
+        'cur_year': f'20{seasons[0][-2:]}', 'prev_year': f'20{prev_seasons[0][-2:]}',
+        'decimals': OA_FORMATS, 'tables': tables,
+    }, json_dumps_params={'ensure_ascii': False})
+
+
+def json_orderanalysis_options(request):
+    """GET ?season=FA26,HO26 → 季度清單（一律回傳）；工廠、客戶清單（有給季度才回傳，含上一年同季度）"""
+    seasons = set(PO_erp.objects.exclude(season_text='').values_list('season_text', flat=True).distinct())
+    seasons |= set(Polist.objects.filter(bulk_text=OA_BULK_TYPE).exclude(sea_text='')
+                   .values_list('sea_text', flat=True).distinct())
+    seasons = sorted((s for s in seasons if s and _SEASON_RE.match(s)), key=lambda s: (-int(s[-2:]), s))
+
+    factories, customers = [], []
+    try:
+        sel, prev = _oa_parse_seasons(request.GET.get('season'))
+        both = sel + prev
+        factories = set(PO_erp.objects.filter(season_text__in=both).values_list('ftyname_text', flat=True).distinct())
+        factories |= set(Polist.objects.filter(bulk_text=OA_BULK_TYPE, sea_text__in=both)
+                         .values_list('planfty_text', flat=True).distinct())
+        customers = set(PO_erp.objects.filter(season_text__in=both).values_list('customer_text', flat=True).distinct())
+        customers |= set(Polist.objects.filter(bulk_text=OA_BULK_TYPE, sea_text__in=both)
+                         .values_list('customer_text', flat=True).distinct())
+        factories, customers = sorted(f for f in factories if f), sorted(c for c in customers if c)
+    except ValueError:
+        pass
+
+    return JsonResponse({'seasons': seasons, 'factories': factories, 'customers': customers,
+                         'dims': list(OA_DIMENSIONS)}, json_dumps_params={'ensure_ascii': False})
+
+
+
 def json_pooa_balance(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
     data = PO_erp.objects.get_po_erp(crdlt=crdlt, MPO=MPO, )
 

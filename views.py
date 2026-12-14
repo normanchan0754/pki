@@ -21,7 +21,6 @@ from .connect_server import *
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 from .models.models_base import Events, Video, Tag, TaskProgress, Factory
-from .models.models_lean import Layout
 from .views_json import *
 from .page_componet import *
 # from .myunit import *
@@ -1047,6 +1046,11 @@ class analysisView(TemplateView):
         return self.render_to_response(context)
 
 
+class orderAnalysisView(TemplateView):
+    """訂單分析頁面（資料由 views_json.json_orderanalysis 提供）"""
+    template_name = "prdorderanalysis.html"
+
+
 # def analysisQCO_Rpt(request):  # 給出data 的url , 並傳入一些參數，可以再加入FORM,不使用AJAX
 #     dataurl = reverse('pkiapp:json_qcocount',
 #                       kwargs={'halfyear': '2024-1nd'})
@@ -1950,61 +1954,6 @@ def dailycmt(request, fac, lt):
     # data_now[['filename', 'nextfilename', 'nextstartdate', 'nextstyle']] = pd.DataFrame(next_data,
     #                                                                                         index=data_now.index)
     data_now = pd.merge(data_now, data_chart, on=['group_text'], how='left')
-
-    # 從 Layout List 取得已 Released 的 CH TT / BAL%，以 GROUP + 工廠款號配對。
-    layout_values = {}
-    if fac not in ('PKI', 'ALL') and not data_now.empty:
-        from .views_lean import calc_layout_list_summary
-
-        group_values = data_now['group_text'].astype(str).str.strip().unique().tolist()
-        style_values = data_now['STY'].astype(str).str.strip().unique().tolist()
-        released_layouts = Layout.objects.filter(
-            status__iexact='Released',
-            version__in=group_values,
-            style_no__in=style_values,
-        )
-
-        for layout_row in released_layouts:
-            summary = calc_layout_list_summary(layout_row)
-            key = (str(layout_row.version).strip(), str(layout_row.style_no).strip())
-            layout_values[key] = {
-                'CH_TT': summary.get('chinh_takt', 0) or 0,
-                'CH_PCS_HOUR': summary.get('chinh_pcs_hour', 0) or 0,
-                'BAL': float(summary.get('balance_rate', 0) or 0),
-                'P_VS_C': summary.get('phu_vs_chinh', 0) or 0,
-            }
-
-    data_now['CH_TT'] = data_now.apply(
-        lambda row: layout_values.get(
-            (str(row['group_text']).strip(), str(row['STY']).strip()), {}
-        ).get('CH_TT', ''),
-        axis=1
-    )
-    data_now['BAL'] = data_now.apply(
-        lambda row: layout_values.get(
-            (str(row['group_text']).strip(), str(row['STY']).strip()), {}
-        ).get('BAL', ''),
-        axis=1
-    )
-    data_now['CH_PCS_HOUR'] = data_now.apply(
-        lambda row: layout_values.get(
-            (str(row['group_text']).strip(), str(row['STY']).strip()), {}
-        ).get('CH_PCS_HOUR', ''),
-        axis=1
-    )
-    data_now['P_VS_C'] = data_now.apply(
-        lambda row: layout_values.get(
-            (str(row['group_text']).strip(), str(row['STY']).strip()), {}
-        ).get('P_VS_C', ''),
-        axis=1
-    )
-    data_now['BAL'] = data_now['BAL'].apply(
-        lambda value: f'{value:.0f}%' if value != '' else ''
-    )
-    data_now['P_VS_C'] = data_now['P_VS_C'].apply(
-        lambda value: f'{value:.1f}%' if value != '' else ''
-    )
-
     data_now['HRS'] = data_now['WKHRS'] / data_now['WK']
     # data_now['STY'] = data_now['STY'].apply(lambda x: x[:8])
 
@@ -2017,7 +1966,7 @@ def dailycmt(request, fac, lt):
     data_now.sort_values(by=['group_text', 'prod_date'], inplace=True)
     # 将数据格式化后给trows, 结果为records,是dict的集合
     trows = data_now.to_dict('records')
-    theads = [u'班别', u'出勤人數/工時', u'PIC', u'趋势', u'CO/DATE', u'PIC_co', u'CH TT', u'BAL%', u'CMT', u'IE%', u'FOB/QTY', ]
+    theads = [u'班别', u'出勤人數/工時', u'PIC', u'趋势', u'CO/DATE', u'PIC_co', u'CMT', u'IE%', u'FOB/QTY', ]
 
     chartdata = [
         [['date', 'cmt']] +

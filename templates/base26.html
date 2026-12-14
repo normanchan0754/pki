@@ -200,7 +200,16 @@
                                    class="page-link-item"
                                    onclick="window.open('{% url 'pkiapp:analysisview' %}','ANA_window');">
                                     <i class="bi bi-bar-chart-steps text-primary"></i>
-                                    <span>數據分析</span>
+                                    <span>產出分析</span>
+                                </a>
+                            </div>
+
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:orderanalysis' %}','ORDANA_window');">
+                                    <i class="bi bi-graph-up-arrow text-primary"></i>
+                                    <span>訂單分析</span>
                                 </a>
                             </div>
                         </div>

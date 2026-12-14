@@ -1,0 +1,407 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% block content %}
+
+    <style>
+        body {
+            background-color: #F8F9FA;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        /* ---------- 篩選列 ---------- */
+        .oa-filter .form-label { font-size: 11px; margin-bottom: 2px !important; }
+        .oa-filter .ms-btn, .oa-filter .btn {
+            font-size: 12px; padding-top: .2rem; padding-bottom: .2rem; min-height: 28px; line-height: 1.4;
+        }
+
+        /* 多選下拉 */
+        .ms { position: relative; }
+        .ms-btn {
+            width: 100%; text-align: left; background: #fff; border: 1px solid #ced4da;
+            border-radius: .375rem; padding: .2rem 1.4rem .2rem .5rem; position: relative;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .ms-btn::after {
+            content: ""; position: absolute; right: .5rem; top: 50%;
+            border: 4px solid transparent; border-top-color: #6c757d; transform: translateY(-25%);
+        }
+        .ms-menu {
+            display: none; position: absolute; z-index: 1050; top: 100%; left: 0; min-width: 100%;
+            max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #ced4da;
+            border-radius: .375rem; box-shadow: 0 4px 12px rgba(0,0,0,.12); padding: 6px 0;
+        }
+        .ms.open .ms-menu { display: block; }
+        .ms-menu label {
+            display: flex; align-items: center; gap: 8px; padding: 2px 10px; margin: 0;
+            cursor: pointer; white-space: nowrap; font-size: 12px;
+        }
+        .ms-menu label:hover { background: #f1f3f5; }
+        .ms-menu hr { margin: 4px 0; }
+        @media (min-width: 1200px) {
+            .oa-filter .row { flex-wrap: nowrap; }
+            .oa-filter .row > [class*="col"] { min-width: 0; }
+            .oa-filter .ms-menu { min-width: 180px; }
+        }
+
+        /* ---------- 標題列 / 備註 ---------- */
+        .oa-head {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+            background: linear-gradient(135deg, #0d6efd 0%, #4c8dff 100%);
+            color: #fff; border-radius: 10px; padding: 12px 20px; margin-bottom: 14px;
+            box-shadow: 0 4px 14px rgba(13, 110, 253, .25);
+        }
+        .oa-head h5 { margin: 0; font-weight: 700; letter-spacing: .5px; }
+        .oa-head .badge-item { background: rgba(255,255,255,.2); border-radius: 20px; padding: 3px 14px; font-size: 13px; }
+        .oa-head .form-check { margin: 0 0 0 auto; }
+        .oa-head .form-check-input, .oa-head .form-check-label { cursor: pointer; }
+        .oa-head .form-check-label { font-size: 14px; }
+
+        .oa-note {
+            background: #fff8e6; border: 1px solid #ffe3a3; border-left: 4px solid #ffc107;
+            border-radius: 8px; padding: 8px 14px; font-size: 12px; color: #6b5200; margin-bottom: 14px;
+        }
+        .oa-note b { color: #8a6500; }
+        .oa-note ul { margin: 4px 0 0 0; padding-left: 18px; }
+
+        /* ---------- 卡片 ---------- */
+        .oa-card {
+            background: #fff; border: 1px solid #eceff3; border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.05); overflow: hidden; margin-bottom: 16px;
+        }
+        .oa-card-title {
+            display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px;
+            font-weight: 700; color: #343a40; border-bottom: 1px solid #f0f2f5; background: #fafbfc;
+        }
+        .oa-card-title::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: #0d6efd; }
+        .oa-card-body { padding: 8px 10px 10px; }
+        .oa-chart-box { position: relative; height: 220px; margin-bottom: 8px; }
+        .oa-hide-chart .oa-chart-box { display: none; }
+
+        /* ---------- 表格 ---------- */
+        .oa-scroll { max-height: 72vh; overflow: auto; scrollbar-width: thin; }
+        .oa-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+        .oa-scroll::-webkit-scrollbar-thumb { background: #ced4da; border-radius: 3px; }
+        .oa-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 11.5px; line-height: 1.3; }
+        .oa-table th, .oa-table td { padding: .18rem .5rem; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+        .oa-table thead th {
+            position: sticky; top: 0; z-index: 2; background: #f1f5fb; color: #495057;
+            font-weight: 700; border-bottom: 2px solid #dbe4f3;
+        }
+        .oa-table td.num, .oa-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        .oa-table td.grp { font-weight: 700; color: #343a40; background: #fafbfc; vertical-align: middle; }
+        .oa-table td.yr { color: #495057; font-weight: 600; }
+        .oa-table tr.row-cur td.yr::before, .oa-table tr.row-prev td.yr::before {
+            content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 4px;
+        }
+        .oa-table tr.row-cur td.yr::before { background: #0d6efd; }
+        .oa-table tr.row-prev td.yr::before { background: #adb5bd; }
+        .oa-table tr.row-diff td { font-weight: 700; border-top: 1px solid #dbe4f3; }
+        .oa-table tr.row-pct td { font-style: italic; }
+        .oa-table tr.band-1 td:not(.grp) { background: #fbfcfe; }
+        .oa-table tr.grp-end td { border-bottom: 2px solid #dbe4f3; }
+        .oa-table tr.is-total td { background: #eaf2ff !important; }
+        .oa-table tr.is-total td.grp { color: #0d6efd; }
+        .oa-table tr:hover td { background: #f6f9ff; }
+        .oa-table tr.is-total:hover td { background: #dfeaff !important; }
+    </style>
+
+    <div class="container-fluid pt-3 pb-4">
+
+        <div class="d-flex align-items-center mb-2">
+            <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-graph-up-arrow me-2"></i>訂單分析</h5>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-2 oa-filter">
+                <div class="row g-2 align-items-end">
+                    <div class="col-xl col-lg-3 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">季度（同一年份）</label>
+                        <div class="ms" id="msSea"></div>
+                    </div>
+                    <div class="col-xl col-lg-3 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">工廠</label>
+                        <div class="ms" id="msFty"></div>
+                    </div>
+                    <div class="col-xl col-lg-3 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">客戶</label>
+                        <div class="ms" id="msCst"></div>
+                    </div>
+                    <div class="col-xl col-lg-3 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">分析項目</label>
+                        <div class="ms" id="msDim"></div>
+                    </div>
+                    <div class="col-xl-auto col-lg-3 col-md-4 col-sm-6">
+                        <button class="btn btn-primary w-100" type="button" id="oaRun">
+                            <i class="bi bi-search me-1"></i>查詢
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="oa-note">
+            <b><i class="bi bi-info-circle me-1"></i>備註</b>
+            <ul>
+                <li>數據來源：<b>PO_ERP</b>（實際訂單）＋ <b>POLIST</b>（只取 bulk_text = FCS 的預測單）。</li>
+                <li>排除條件：MPO 尾碼為 <b>S、Q</b> 的訂單；BUY 含 <b>S、P</b> 的訂單。</li>
+                <li>季度只能同時選擇同一個年份（最後兩位為年份），比較對象為上一年的同季度，例如 FA26、HO26 對比 FA25、HO25。</li>
+                <li>STYLE COUNT 按<b>同款</b>計算，同款取自 STYLE_FTY 中每個款號最新的一筆；總計的款數是整體去重，不是各組相加。</li>
+                <li>PCS/STYLE = QTY ÷ STYLE COUNT；FOB/PCS = FOB AMT ÷ QTY；PC = 該組 FOB AMT 占總計的比例。</li>
+                <li>「2026 vs 2025」為今年減去年；「%」為今年 ÷ 去年 × 100；負數以紅字顯示。</li>
+            </ul>
+        </div>
+
+        <div id="oaResult"><div class="text-secondary p-3">請選擇條件後按「查詢」</div></div>
+    </div>
+
+    <script src="{% static 'js/chart/dist/chart.min.js' %}"></script>
+    <script>
+        (function () {
+            var URLS = {
+                data: "{% url 'pkiapp:json_orderanalysis' %}",
+                options: "{% url 'pkiapp:json_orderanalysis_options' %}"
+            };
+
+            function esc(t) { return $('<div>').text(t).html(); }
+
+            // ---------- 多選下拉 ----------
+            // opts.noAll：沒有「全部」選項（季度用，至少要選一個）
+            // opts.keyOf：同一個 key 才能同時選（季度：年份）；選到不同 key 時會清掉原本的選擇
+            function MultiSelect(root, opts) {
+                opts = opts || {};
+                this.root = root;
+                this.allText = opts.allText || '全部';
+                this.noAll = !!opts.noAll;
+                this.keyOf = opts.keyOf || null;
+                this.items = [];
+                this.selected = {};
+                root.innerHTML = '<button type="button" class="ms-btn"></button><div class="ms-menu"></div>';
+                this.btn = root.querySelector('.ms-btn');
+                this.menu = root.querySelector('.ms-menu');
+
+                var self = this;
+                this.btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var open = !root.classList.contains('open');
+                    document.querySelectorAll('.ms.open').forEach(function (m) { m.classList.remove('open'); });
+                    if (open) root.classList.add('open');
+                });
+                this.menu.addEventListener('click', function (e) { e.stopPropagation(); });
+                this.menu.addEventListener('change', function (e) { self.onChange(e.target); });
+                this.render();
+            }
+
+            MultiSelect.prototype.setItems = function (items, defaults) {
+                var keep = {}, self = this;
+                items.forEach(function (i) { if (self.selected[i]) keep[i] = true; });
+                (defaults || []).forEach(function (i) { if (!Object.keys(keep).length) keep[i] = true; });
+                this.items = items;
+                this.selected = keep;
+                this.render();
+            };
+
+            MultiSelect.prototype.values = function () {
+                var self = this;
+                return this.items.filter(function (i) { return self.selected[i]; });
+            };
+
+            MultiSelect.prototype.onChange = function (cb) {
+                if (cb.dataset.all) {
+                    this.selected = {};
+                } else if (cb.checked) {
+                    if (this.keyOf) {                       // 不同年份不能同時選
+                        var k = this.keyOf(cb.value), self = this;
+                        Object.keys(this.selected).forEach(function (s) {
+                            if (self.keyOf(s) !== k) delete self.selected[s];
+                        });
+                    }
+                    this.selected[cb.value] = true;
+                } else {
+                    delete this.selected[cb.value];
+                }
+                this.render();
+                if (this.onselect) this.onselect();
+            };
+
+            MultiSelect.prototype.render = function () {
+                var self = this, vals = this.values(), html = '';
+                if (!this.noAll) {
+                    html += '<label><input type="checkbox" data-all="1"' + (vals.length === 0 ? ' checked' : '') +
+                        '> ' + this.allText + '</label><hr>';
+                }
+                this.items.forEach(function (i) {
+                    html += '<label><input type="checkbox" value="' + esc(i) + '"' +
+                        (self.selected[i] ? ' checked' : '') + '> ' + esc(i) + '</label>';
+                });
+                this.menu.innerHTML = html;
+                this.btn.textContent = vals.length === 0 ? (this.noAll ? '請選擇' : this.allText)
+                    : (vals.length <= 2 ? vals.join(', ') : vals.slice(0, 2).join(', ') + ' +' + (vals.length - 2));
+            };
+
+            document.addEventListener('click', function () {
+                document.querySelectorAll('.ms.open').forEach(function (m) { m.classList.remove('open'); });
+            });
+
+            var msSea = new MultiSelect(document.getElementById('msSea'),
+                {noAll: true, keyOf: function (s) { return s.slice(-2); }});
+            var msFty = new MultiSelect(document.getElementById('msFty'));
+            var msCst = new MultiSelect(document.getElementById('msCst'));
+            var msDim = new MultiSelect(document.getElementById('msDim'), {allText: 'ALL'});
+            msDim.setItems(['客戶', '款式', '系列']);          // 沒勾選 = ALL（只看總計）
+
+            // ---------- 格式 ----------
+            function fmt(v, dec, suffix) {
+                if (v === null || v === undefined || isNaN(v)) return '';
+                return Number(v).toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec}) + (suffix || '');
+            }
+            function isNeg(v, dec) {
+                return v !== null && v !== undefined && !isNaN(v) && parseFloat(Number(v).toFixed(dec)) < 0;
+            }
+            // signOf / signDec：決定顏色的數值與其小數位數（「%」列跟著上一列「差額」）
+            function cell(v, dec, suffix, signOf, signDec) {
+                var neg = signOf === undefined ? isNeg(v, dec) : isNeg(signOf, signDec);
+                return '<td class="num' + (neg ? ' text-danger' : '') + '">' + fmt(v, dec, suffix) + '</td>';
+            }
+
+            // ---------- 篩選選項 ----------
+            function loadFacCst() {
+                var seasons = msSea.values().join(',');
+                if (!seasons) { msFty.setItems([]); msCst.setItems([]); return $.Deferred().resolve().promise(); }
+                return $.getJSON(URLS.options, {season: seasons}).done(function (res) {
+                    msFty.setItems(res.factories || []);
+                    msCst.setItems(res.customers || []);
+                });
+            }
+            msSea.onselect = function () { loadFacCst(); };
+
+            function init() {
+                $.getJSON(URLS.options).done(function (res) {
+                    var seasons = res.seasons || [];
+                    // 預設：最新年份中排在最前面的季度（例如 FA27）
+                    msSea.setItems(seasons, seasons.length ? [seasons[0]] : []);
+                    loadFacCst().always(run);
+                }).fail(function () {
+                    $('#oaResult').html('<div class="text-danger p-3">篩選選項載入失敗</div>');
+                });
+            }
+
+            // ---------- 查詢 ----------
+            var seq = 0;
+            function run() {
+                var seasons = msSea.values();
+                if (!seasons.length) {
+                    $('#oaResult').html('<div class="text-danger p-3">請先選擇季度</div>');
+                    return;
+                }
+                var mySeq = ++seq;
+                $('#oaResult').html('<div class="text-secondary p-3">LOADING...</div>');
+                $.getJSON(URLS.data, {
+                    season: seasons.join(','),
+                    fty: msFty.values().join(','),
+                    cst: msCst.values().join(','),
+                    dims: msDim.values().join(',')            // 空 = ALL
+                }).done(function (res) {
+                    if (mySeq === seq) render(res);
+                }).fail(function (xhr) {
+                    if (mySeq !== seq) return;
+                    var msg = (xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status);
+                    $('#oaResult').html('<div class="text-danger p-3">載入失敗：' + esc(msg) + '</div>');
+                });
+            }
+
+            // ---------- 顯示 ----------
+            var charts = [];
+            function destroyCharts() { charts.forEach(function (c) { c.destroy(); }); charts = []; }
+
+            var COLS = [['amt', 'FOB AMT'], ['qty', 'QTY'], ['styles', 'STYLE COUNT'],
+                        ['pcs_style', 'PCS/STYLE'], ['fob_pcs', 'FOB/PCS'], ['pc', 'PC']];
+
+            function drawChart(id, table, res) {
+                if (!window.Chart || !table.groups.length) return;
+                var top = table.groups.slice(0, 12);                 // 只畫 FOB AMT 最大的 12 組
+                charts.push(new Chart(document.getElementById(id), {
+                    type: 'bar',
+                    data: {
+                        labels: top.map(function (g) { return g.label; }),
+                        datasets: [
+                            {label: res.cur_year, data: top.map(function (g) { return g.cur.amt; }),
+                             backgroundColor: '#0d6efd', borderRadius: 3, maxBarThickness: 18},
+                            {label: res.prev_year, data: top.map(function (g) { return g.prev.amt; }),
+                             backgroundColor: '#ced4da', borderRadius: 3, maxBarThickness: 18}
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, font: {size: 10},
+                        interaction: {mode: 'index', intersect: false},
+                        plugins: {
+                            title: {display: true, text: 'FOB AMT（前 12 名）', font: {size: 11}},
+                            legend: {position: 'top', labels: {usePointStyle: true, boxWidth: 6, boxHeight: 6, padding: 8, font: {size: 10}}},
+                            tooltip: {titleFont: {size: 11}, bodyFont: {size: 11}, padding: 6,
+                                callbacks: {label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y, 0); }}}
+                        },
+                        scales: {
+                            x: {grid: {display: false}, ticks: {font: {size: 10}}},
+                            y: {beginAtZero: true, grid: {color: '#eef0f3'},
+                                ticks: {font: {size: 10}, maxTicksLimit: 6, callback: function (v) { return fmt(v, 0); }}}
+                        }
+                    }
+                }));
+            }
+
+            function decOf(res, key) { return key === 'pc' ? 1 : (res.decimals[key] || 0); }
+
+            function blockRows(b, res, band, isTotal) {
+                var cy = res.cur_year, py = res.prev_year;
+                var cls = 'band-' + band + (isTotal ? ' is-total' : '');
+
+                function values(obj) {
+                    return COLS.map(function (c) {
+                        return cell(obj[c[0]], decOf(res, c[0]), c[0] === 'pc' ? '%' : '');
+                    }).join('');
+                }
+                var diffCells = values(b.diff);
+                // 「%」列：數值為整數 + %，顏色跟著同一欄的差額
+                var pctCells = COLS.map(function (c) {
+                    return cell(b.pct[c[0]], 0, '%', b.diff[c[0]], decOf(res, c[0]));
+                }).join('');
+
+                return '<tr class="' + cls + ' row-cur"><td class="grp" rowspan="4">' + esc(b.label) + '</td>' +
+                           '<td class="yr">' + esc(cy) + '</td>' + values(b.cur) + '</tr>' +
+                       '<tr class="' + cls + ' row-prev"><td class="yr">' + esc(py) + '</td>' + values(b.prev) + '</tr>' +
+                       '<tr class="' + cls + ' row-diff"><td class="yr">' + esc(cy) + ' vs ' + esc(py) + '</td>' + diffCells + '</tr>' +
+                       '<tr class="' + cls + ' row-pct grp-end"><td class="yr">%</td>' + pctCells + '</tr>';
+            }
+
+            function render(res) {
+                destroyCharts();
+                var html = '<div id="oaBody">' +
+                    '<div class="oa-head"><i class="bi bi-bar-chart-line fs-4"></i>' +
+                    '<h5>' + esc(res.title) + '</h5>' +
+                    '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="oaShowChart" checked>' +
+                    '<label class="form-check-label" for="oaShowChart">顯示圖表</label></div></div>';
+
+                res.tables.forEach(function (t, ti) {
+                    var label = t.name === 'ALL' ? 'ALL' : t.name;
+                    html += '<div class="oa-card"><div class="oa-card-title">分析項目：' + esc(t.name) + '</div>' +
+                        '<div class="oa-card-body">';
+                    if (t.groups.length) html += '<div class="oa-chart-box"><canvas id="oaChart' + ti + '"></canvas></div>';
+                    html += '<div class="oa-scroll"><table class="oa-table"><thead><tr>' +
+                        '<th>' + esc(label) + '</th><th>YEAR</th>' +
+                        COLS.map(function (c) { return '<th class="num">' + c[1] + '</th>'; }).join('') +
+                        '</tr></thead><tbody>';
+                    t.groups.forEach(function (g, gi) { html += blockRows(g, res, gi % 2, false); });
+                    html += blockRows(t.total, res, 0, true);
+                    html += '</tbody></table></div></div></div>';
+                });
+
+                $('#oaResult').html(html + '</div>');
+                res.tables.forEach(function (t, ti) { drawChart('oaChart' + ti, t, res); });
+                $('#oaShowChart').on('change', function () { $('#oaBody').toggleClass('oa-hide-chart', !this.checked); });
+            }
+
+            $('#oaRun').on('click', run);
+            init();
+        })();
+    </script>
+
+{% endblock %}
