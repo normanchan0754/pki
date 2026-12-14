@@ -5147,7 +5147,7 @@ def get_early_ship_data(request):
     pairs = set()
     po_only = set()
     for line in raw_po.splitlines():
-        parts = [part for part in re.split(r'[\\s,，]+', line.strip()) if part]
+        parts = [part for part in re.split(r'[\s,，]+', line.strip()) if part]
         if len(parts) >= 2:
             po_item = parts[1]
             # POITEM 為數字時忽略前置 0，例如 010 -> 10。
