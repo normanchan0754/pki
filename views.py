@@ -5148,17 +5148,27 @@ def get_early_ship_data(request):
     for line in raw_po.splitlines():
         parts = [part for part in re.split(r'[\s,，]+', line.strip()) if part]
         if len(parts) >= 2:
-            pairs.add((parts[0], parts[1]))
+            po_item = parts[1]
+            # POITEM 為數字時，輸入值先去除前置 0，例如 010 -> 10、00100 -> 100。
+            if po_item.isdigit():
+                po_item = str(int(po_item))
+            pairs.add((parts[0], po_item))
 
     if not pairs:
         return JsonResponse([], safe=False)
 
     pair_filter = Q()
     for po_no, po_item in pairs:
-        pair_filter |= Q(pono_text=po_no, poitem_text=po_item)
+        if po_item.isdigit():
+            # DB 欄位也轉成數字比較，讓資料庫中的 010 / 00100 可匹配 10 / 100。
+            pair_filter |= Q(pono_text=po_no, _poitem_numeric=int(po_item))
+        else:
+            pair_filter |= Q(pono_text=po_no, poitem_text=po_item)
 
     default_blank_date = date(2099, 12, 31)
-    db_rows = PO_erp.objects.filter(pair_filter).values(
+    db_rows = PO_erp.objects.annotate(
+        _poitem_numeric=Cast('poitem_text', IntegerField())
+    ).filter(pair_filter).values(
         'style_text', 'mpo_text', 'pono_text', 'poitem_text'
     ).annotate(poqty_int=Sum('poqty_int')).annotate(
         closed_status=early_ship_status_subquery('status'),
