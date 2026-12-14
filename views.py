@@ -5298,7 +5298,6 @@ def get_early_ship_data(request):
         if unique_key not in merged_data:
             merged_data[unique_key] = {
                 'ftyname_text': row['ftyname_text'],
-                'style_text': row['style_text'],
                 'mpo_text': row['mpo_text'] or '',
                 'cpo_text': row['cpo_text'],
                 'pono_text': row['pono_text'],
