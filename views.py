@@ -5191,6 +5191,22 @@ def get_early_ship_data(request):
             section_text='E1M',
         ).exclude(shipmode_text='SB').values('qc_int').order_by('poitem_text').first()
 
+        # KHO QTY：沿用 /prd/styledetail 的定義，統計 E2M 的 qc_int。
+        kho_qty = PO_prog_cal.objects.filter(
+            mpo_text=row['mpo_text'],
+            ftystyle_text=row['style_text'],
+            ftyname_text=row['ftyname_text'],
+            crd_date=row['pocrd_date'],
+            section_text='E2M',
+        ).aggregate(total=Sum('qc_int'))['total'] or 0
+
+        # PLAN START：沿用 /prd/styledetail 的 Material_set.prod_date，
+        # 同一 MPO 如有多筆上線日期，取最早日期。
+        plan_start = Material_set.objects.filter(
+            mpo_text=row['mpo_text'],
+            prod_date__isnull=False,
+        ).aggregate(first_start=Min('prod_date'))['first_start']
+
         unique_key = f"{row['pono_text']}_{row['poitem_text']}"
         if plan and unique_key not in merged_data:
             merged_data[unique_key] = {
@@ -5207,6 +5223,8 @@ def get_early_ship_data(request):
                 'group_text': plan['group_text'] or default_blank_date,
                 'max_planend': plan['PLANDATE'] or default_blank_date,
                 'PLANQTY': plan['PLANQTY'] or 0,
+                'KHO_QTY': kho_qty,
+                'PLAN_START': plan_start or default_blank_date,
                 'closed_status': 'CLOSED' if row['closed_status'] else 'PENDING',
                 'suggestion': row['suggestion'],
                 'QC': prog['qc_int'] if prog and prog['qc_int'] else 0,
