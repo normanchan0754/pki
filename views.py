@@ -1971,7 +1971,7 @@ def dailycmt(request, fac, lt):
                 'CH_TT': summary.get('chinh_takt', 0) or 0,
                 'CH_PCS_HOUR': summary.get('chinh_pcs_hour', 0) or 0,
                 'BAL': float(summary.get('balance_rate', 0) or 0),
-                'P_VS_C': summary.get('ie_ratio', 0) or 0,
+                'P_VS_C': summary.get('phu_vs_chinh', 0) or 0,
             }
 
     data_now['CH_TT'] = data_now.apply(
