@@ -141,11 +141,11 @@
                             </td>
                             <td class="text-end align-middle">
                                 <li class="fs-5 fw-bold">{{ tr.CH_TT|floatformat:"-2g" }}</li>
-                                <li class="small text-white-50">PCS/H: {{ tr.CH_PCS_HOUR|floatformat:"-1g" }}</li>
+                                <li class="small text-white-50">{{ tr.CH_PCS_HOUR|floatformat:"-1g" }}</li>
                             </td>
                             <td class="text-end align-middle">
                                 <li class="fs-5 fw-bold">{{ tr.BAL }}</li>
-                                <li class="small text-white-50">P vs C: {{ tr.P_VS_C }}</li>
+                                <li class="small text-white-50">{{ tr.P_VS_C }}</li>
                             </td>
                             <td>
                                 <li class="fs-5 text-end {% get_cmtcol tr.CMT_H %}">
