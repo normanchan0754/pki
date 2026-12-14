@@ -5140,22 +5140,22 @@ def early_ship_status_subquery(field='status'):
     )
 
 def get_early_ship_data(request):
-    """依多行 PO + POITEM 精確查詢 EARLY SHIP 清單。"""
+    """以 PO_prog_cal（E1M）為主要資料來源查詢 EARLY SHIP。"""
     import re
 
     raw_po = request.GET.get('po_text', '')
     pairs = set()
     po_only = set()
     for line in raw_po.splitlines():
-        parts = [part for part in re.split(r'[\s,，]+', line.strip()) if part]
+        parts = [part for part in re.split(r'[\\s,，]+', line.strip()) if part]
         if len(parts) >= 2:
             po_item = parts[1]
-            # POITEM 為數字時，輸入值先去除前置 0，例如 010 -> 10、00100 -> 100。
+            # POITEM 為數字時忽略前置 0，例如 010 -> 10。
             if po_item.isdigit():
                 po_item = str(int(po_item))
             pairs.add((parts[0], po_item))
         elif len(parts) == 1:
-            # 只有 PO 時，不限制 POITEM，列出該 PO 的全部項目。
+            # 只有 PO 時，列出此 PO 在 PO_prog_cal 的全部 E1M POITEM。
             po_only.add(parts[0])
 
     if not pairs and not po_only:
@@ -5166,84 +5166,99 @@ def get_early_ship_data(request):
         pair_filter |= Q(pono_text__in=po_only)
     for po_no, po_item in pairs:
         if po_item.isdigit():
-            # DB 欄位也轉成數字比較，讓資料庫中的 010 / 00100 可匹配 10 / 100。
             pair_filter |= Q(pono_text=po_no, _poitem_numeric=int(po_item))
         else:
             pair_filter |= Q(pono_text=po_no, poitem_text=po_item)
 
     default_blank_date = date(2099, 12, 31)
-    db_rows = PO_erp.objects.annotate(
-        _poitem_numeric=Cast('poitem_text', IntegerField())
+
+    # PO_prog_cal 是主要來源。只取 E1M，避免同一訂單的 E2M 庫存記錄重複成為訂單列。
+    db_rows = PO_prog_cal.objects.filter(section_text='E1M').annotate(
+        pono_text=F('po_text'),
+        _poitem_numeric=Cast('poitem_text', IntegerField()),
     ).filter(pair_filter).values(
-        'style_text', 'mpo_text', 'pono_text', 'poitem_text'
-    ).annotate(poqty_int=Sum('poqty_int')).annotate(
+        'pono_text', 'poitem_text', 'style_text', 'mpo_text',
+        'cpo_text', 'col_text', 'poqty_int', 'crd_date', 'ftyname_text',
+    ).annotate(
+        poqty_int=Sum('poqty_int'),
+        QC=Sum('qc_int'),
         closed_status=early_ship_status_subquery('status'),
         suggestion=early_ship_status_subquery('remark'),
-    ).values(
-        'style_text', 'mpo_text', 'pono_text', 'poitem_text',
-        'cpo_text', 'col_text', 'poqty_int', 'pocrd_date',
-        'cpocrd_date', 'ftyname_text', 'closed_status', 'suggestion',
-        'proctype_text', 'podesc_text'
     )
 
     merged_data = {}
     for row in db_rows:
-        target_date_limit = row['cpocrd_date'] - timedelta(days=7)
-        plan = (
-            Plan_erp.objects.filter(
-                cpo_text=row['cpo_text'],
-                col_text=row['col_text'],
-                plandate_date__lt=target_date_limit,
-            ).values('cpo_text', 'col_text').annotate(
-                PLANQTY=Sum('planqty_int'),
-                PLANDATE=Max('plandate_date'),
-            ).filter(PLANQTY__gte=row['poqty_int']).values(
-                'PLANQTY', 'PLANDATE', 'group_text'
-            ).order_by('PLANDATE').first()
-        )
-        prog = PO_prog_cal.objects.filter(
-            po_text=row['pono_text'],
-            poitem_text=row['poitem_text'],
-            section_text='E1M',
-        ).exclude(shipmode_text='SB').values('qc_int').order_by('poitem_text').first()
+        # PO_erp 僅作補充資料來源；即使找不到 PO_erp，也不影響 PO_prog_cal 訂單顯示。
+        erp_filter = Q(pono_text=row['pono_text'])
+        if row['poitem_text'].isdigit():
+            erp_filter &= Q(_poitem_numeric=int(row['poitem_text']))
+        else:
+            erp_filter &= Q(poitem_text=row['poitem_text'])
 
-        # KHO QTY：沿用 /prd/styledetail 的定義，統計 E2M 的 qc_int。
+        erp_row = PO_erp.objects.annotate(
+            _poitem_numeric=Cast('poitem_text', IntegerField())
+        ).filter(erp_filter).values(
+            'cpocrd_date', 'proctype_text', 'podesc_text'
+        ).first() or {}
+
+        cpocrd_date = erp_row.get('cpocrd_date') or row['crd_date']
+        target_date_limit = (
+            cpocrd_date - timedelta(days=7)
+            if cpocrd_date else default_blank_date
+        )
+
+        # PLAN 是補充資訊，不再作為顯示訂單的必要條件。
+        plan = None
+        if row['cpo_text'] and row['col_text'] and target_date_limit != default_blank_date:
+            plan = (
+                Plan_erp.objects.filter(
+                    cpo_text=row['cpo_text'],
+                    col_text=row['col_text'],
+                    plandate_date__lt=target_date_limit,
+                ).values('cpo_text', 'col_text').annotate(
+                    PLANQTY=Sum('planqty_int'),
+                    PLANDATE=Max('plandate_date'),
+                ).filter(PLANQTY__gte=row['poqty_int']).values(
+                    'PLANQTY', 'PLANDATE', 'group_text'
+                ).order_by('PLANDATE').first()
+            )
+
+        # KHO QTY：沿用 /prd/styledetail 的 E2M qc_int 定義。
         kho_qty = PO_prog_cal.objects.filter(
             mpo_text=row['mpo_text'],
             ftystyle_text=row['style_text'],
             ftyname_text=row['ftyname_text'],
-            crd_date=row['pocrd_date'],
+            crd_date=row['crd_date'],
             section_text='E2M',
         ).aggregate(total=Sum('qc_int'))['total'] or 0
 
-        # PLAN START：沿用 /prd/styledetail 的 Material_set.prod_date，
-        # 同一 MPO 如有多筆上線日期，取最早日期。
+        # PLAN START：同一 MPO 取最早 Material_set.prod_date。
         plan_start = Material_set.objects.filter(
             mpo_text=row['mpo_text'],
             prod_date__isnull=False,
         ).aggregate(first_start=Min('prod_date'))['first_start']
 
         unique_key = f"{row['pono_text']}_{row['poitem_text']}"
-        if plan and unique_key not in merged_data:
+        if unique_key not in merged_data:
             merged_data[unique_key] = {
                 'ftyname_text': row['ftyname_text'],
                 'cpo_text': row['cpo_text'],
                 'pono_text': row['pono_text'],
                 'poitem_text': row['poitem_text'],
                 'style_text': row['style_text'],
-                'poqty_int': row['poqty_int'],
-                'pocrd_date': row['pocrd_date'],
-                'cpocrd_date': row['cpocrd_date'],
-                'proctype_text': row['proctype_text'],
-                'podesc_text': row['podesc_text'],
-                'group_text': plan['group_text'] or default_blank_date,
-                'max_planend': plan['PLANDATE'] or default_blank_date,
-                'PLANQTY': plan['PLANQTY'] or 0,
+                'poqty_int': row['poqty_int'] or 0,
+                'pocrd_date': row['crd_date'] or default_blank_date,
+                'cpocrd_date': cpocrd_date or default_blank_date,
+                'proctype_text': erp_row.get('proctype_text', ''),
+                'podesc_text': erp_row.get('podesc_text', ''),
+                'group_text': plan['group_text'] if plan else '',
+                'max_planend': plan['PLANDATE'] if plan else default_blank_date,
+                'PLANQTY': plan['PLANQTY'] if plan else 0,
                 'KHO_QTY': kho_qty,
                 'PLAN_START': plan_start or default_blank_date,
                 'closed_status': 'CLOSED' if row['closed_status'] else 'PENDING',
                 'suggestion': row['suggestion'],
-                'QC': prog['qc_int'] if prog and prog['qc_int'] else 0,
+                'QC': row['QC'] or 0,
             }
 
     return JsonResponse(list(merged_data.values()), safe=False)
