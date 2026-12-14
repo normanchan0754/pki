@@ -5178,7 +5178,7 @@ def get_early_ship_data(request):
         _poitem_numeric=Cast('poitem_text', IntegerField()),
     ).filter(pair_filter).values(
         'pono_text', 'poitem_text', 'style_text', 'mpo_text',
-        'cpo_text', 'col_text', 'poqty_int', 'crd_date', 'ftyname_text',
+        'cpo_text', 'col_text', 'crd_date', 'ftyname_text',
     ).annotate(
         poqty_int=Sum('poqty_int'),
         QC=Sum('qc_int'),
