@@ -415,6 +415,7 @@ path(
     path('prd/bt_ogac/api/update_status/', views.update_backto_ogac_status,name='update_backto_ogac_status'),
     path('prd/early_ship/list/', views.early_ship_view, name='early_ship_view'),
     path('prd/early_ship/api/data/', views.get_early_ship_data, name='get_early_ship_data'),
+    path('prd/early_ship/api/update_status/', views.update_early_ship_status, name='update_early_ship_status'),
 
     path('prd/lean/planie_list/', views_lean.planie_list_view, name='planie_list'),
     path('prd/lean/get_planie_data/', views_lean.get_planie_data, name='get_planie_data'),
