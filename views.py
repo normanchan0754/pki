@@ -5177,7 +5177,7 @@ def get_early_ship_data(request):
         pono_text=F('po_text'),
         _poitem_numeric=Cast('poitem_text', IntegerField()),
     ).filter(pair_filter).values(
-        'pono_text', 'poitem_text', 'style_text', 'mpo_text',
+        'pono_text', 'poitem_text', 'style_text', 'ftystyle_text', 'mpo_text',
         'cpo_text', 'col_text', 'crd_date', 'ftyname_text',
     ).annotate(
         poqty_int=Sum('poqty_int'),
@@ -5226,7 +5226,7 @@ def get_early_ship_data(request):
         # KHO QTY：沿用 /prd/styledetail 的 E2M qc_int 定義。
         kho_qty = PO_prog_cal.objects.filter(
             mpo_text=row['mpo_text'],
-            ftystyle_text=row['style_text'],
+            ftystyle_text=row['ftystyle_text'] or row['style_text'],
             ftyname_text=row['ftyname_text'],
             crd_date=row['crd_date'],
             section_text='E2M',
