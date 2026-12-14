@@ -188,6 +188,7 @@ def calc_layout_list_summary(layout):
     chinh_ie = 0
     phu_ie = 0
     chinh_max_ie = 0
+    phu_max_ie = 0
     max_ie = 0
     ws_count = 0
 
@@ -215,6 +216,7 @@ def calc_layout_list_summary(layout):
 
         elif section == 'PHU':
             phu_ie += total_ie
+            phu_max_ie = max(phu_max_ie, total_ie)
 
     total_ie = chinh_ie + phu_ie
 
@@ -226,6 +228,14 @@ def calc_layout_list_summary(layout):
     if chinh_ie and chinh_ie > 0:
         ie_ratio = (phu_ie / chinh_ie - 1) * 100
 
+    # Match BUILDER SUMMARY P vs C:
+    # (CHINH max IE - PHU max IE) / PHU max IE * 100
+    phu_vs_chinh = 0
+    if phu_max_ie > 0 and chinh_max_ie > 0:
+        phu_vs_chinh = (
+            (chinh_max_ie - phu_max_ie) / phu_max_ie
+        ) * 100
+
     balance_rate = 0
     if max_ie > 0 and ws_count > 0:
         balance_rate = total_ie / (max_ie * ws_count) * 100
@@ -235,8 +245,10 @@ def calc_layout_list_summary(layout):
         'chinh_pcs_hour': round(chinh_pcs_hour, 1),
         'chinh_ie': round(chinh_ie, 0),
         'phu_ie': round(phu_ie, 0),
+        'phu_max_ie': round(phu_max_ie, 0),
         'total_ie': round(total_ie, 0),
         'ie_ratio': round(ie_ratio, 1),
+        'phu_vs_chinh': round(phu_vs_chinh, 1),
         'balance_rate': round(balance_rate, 1),
         'ws_count': ws_count,
     }
