@@ -5146,7 +5146,7 @@ def get_early_ship_data(request):
     raw_po = request.GET.get('po_text', '')
     pairs = set()
     for line in raw_po.splitlines():
-        parts = [part for part in re.split(r'[\\s,，]+', line.strip()) if part]
+        parts = [part for part in re.split(r'[\s,，]+', line.strip()) if part]
         if len(parts) >= 2:
             pairs.add((parts[0], parts[1]))
 
