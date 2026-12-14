@@ -5204,6 +5204,38 @@ def get_early_ship_data(request):
 
     return JsonResponse(list(merged_data.values()), safe=False)
 
+
+def update_early_ship_status(request):
+    """EARLY SHIP 獨立狀態更新端點，避免改動 BACK TO OGAC API。"""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': '不支援的請求方法'})
+
+    po_no = request.POST.get('pono_text', '')
+    poitem_text = request.POST.get('poitem_text', '')
+    process = request.POST.get('process', 'BACKTOOGAC')
+    action = request.POST.get('action')
+    suggestion = request.POST.get('suggestion', '').strip()
+
+    if not po_no or not poitem_text:
+        return JsonResponse({'success': False, 'message': '缺少 PO 或 POITEM'})
+    if process != 'BACKTOOGAC':
+        return JsonResponse({'success': False, 'message': 'Process Error'})
+
+    try:
+        DocumentStatusLog.objects.create(
+            doc_type='OGAC',
+            doc_no=po_no + poitem_text,
+            process=process,
+            status=action,
+            remark=suggestion,
+        )
+        return JsonResponse({
+            'success': True,
+            'message': f'{po_no + poitem_text} {process} Added'
+        })
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
 def update_backto_ogac_status(request):
     """更新 WORKORDER 各製程狀態"""
 
