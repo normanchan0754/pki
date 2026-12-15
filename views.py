@@ -1055,7 +1055,20 @@ class inventoryForecastView(TemplateView):
         halfyear = Basedata.objects.filter(
             myname='HALFYEAR', used_bool=True
         ).order_by('-mydesc').values_list('mydesc', 'mydesc')
-        return self.render_to_response({'halfyear': halfyear})
+        factory_rows = list(
+            Factory.objects.filter(used_bool=True, belong_text='PKI').order_by('name')
+            .values_list('name', 'belong_text')
+        )
+        factory_choices = []
+        big_factories = sorted({belong for _, belong in factory_rows if belong})
+        for big_factory in big_factories:
+            factory_choices.append(('G:' + big_factory, big_factory + '（大工廠）'))
+        for factory_name, _ in factory_rows:
+            factory_choices.append(('F:' + factory_name, factory_name))
+        return self.render_to_response({
+            'halfyear': halfyear,
+            'factory_choices': factory_choices,
+        })
 
 
 class orderAnalysisView(TemplateView):
