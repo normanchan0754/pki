@@ -255,8 +255,12 @@
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
                             if (!res.editable) return numCell(v, 'c-open');
-                            return '<td class="c-open"><input class="inv-in has-val" type="number" step="any" id="invOpening" value="' +
-                                (res.opening || 0) + '"></td>';
+                            var openingValue = (res.opening === null || res.opening === undefined) ? 0 : Number(res.opening);
+                            var openingDisplay = openingValue.toLocaleString('en-US', {
+                                minimumFractionDigits: 0, maximumFractionDigits: 2
+                            });
+                            return '<td class="c-open"><input class="inv-in has-val" type="text" inputmode="decimal" id="invOpening" value="' +
+                                esc(openingDisplay) + '"></td>';
                         }
                         return numCell(v, 'c-' + c.type);
                     }).join('');
@@ -315,7 +319,7 @@
                     var v = $(this).val().replace(/,/g, '').trim();
                     forecast[$(this).data('month')] = v === '' ? null : parseFloat(v);
                 });
-                var opening = $('#invOpening').val();
+                var opening = $('#invOpening').val().replace(/,/g, '').trim();
                 var payload = {
                     halfyear: context.halfyear,
                     mode: context.mode,
