@@ -244,7 +244,7 @@
                         var v = r.values[c.key];
                         // 預計產值：月份欄可輸入
                         if (r.key === 'output' && c.type === 'month') {
-                            if (!res.editable) return numCell(v, 'c-month');
+                            if (!res.editable || !res.can_edit_forecast) return numCell(v, 'c-month');
                             var inputValue = (v === null || v === undefined) ? '' : v;
                             var displayValue = inputValue === '' ? '' : Number(inputValue).toLocaleString('en-US', {
                                 minimumFractionDigits: 0, maximumFractionDigits: 2
@@ -254,7 +254,7 @@
                         }
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
-                            if (!res.editable) return numCell(v, 'c-open');
+                            if (!res.editable || !res.can_edit_opening) return numCell(v, 'c-open');
                             var openingValue = (res.opening === null || res.opening === undefined) ? 0 : Number(res.opening);
                             var openingDisplay = openingValue.toLocaleString('en-US', {
                                 minimumFractionDigits: 0, maximumFractionDigits: 2
@@ -306,7 +306,7 @@
             var saving = false;
             var saveAgain = false;
             function save() {
-                if (!current || !current.editable) return;
+                if (!current || !current.editable || (!current.can_edit_opening && !current.can_edit_forecast)) return;
                 if (saving) { saveAgain = true; return; }
 
                 var context = {
@@ -319,14 +319,18 @@
                     var v = $(this).val().replace(/,/g, '').trim();
                     forecast[$(this).data('month')] = v === '' ? null : parseFloat(v);
                 });
-                var opening = $('#invOpening').val().replace(/,/g, '').trim();
                 var payload = {
                     halfyear: context.halfyear,
                     mode: context.mode,
-                    factory: context.factory,
-                    opening: opening === '' ? 0 : parseFloat(opening),
-                    forecast: forecast
+                    factory: context.factory
                 };
+                if (current.can_edit_opening && $('#invOpening').length) {
+                    var opening = $('#invOpening').val().replace(/,/g, '').trim();
+                    payload.opening = opening === '' ? 0 : parseFloat(opening);
+                }
+                if (current.can_edit_forecast && Object.keys(forecast).length) {
+                    payload.forecast = forecast;
+                }
 
                 saving = true;
                 setSaveStatus('儲存中...');
@@ -360,6 +364,7 @@
                     alert('請選擇單一工廠，不能對大工廠彙總資料執行計算。');
                     return;
                 }
+                if (!current.can_edit_forecast) { alert('沒有修改預計產值／產量的權限。'); return; }
                 if (saving) { alert('資料正在儲存，請稍候再計算。'); return; }
                 var months = current.months || [];
                 var checks = months.map(function (m) {
