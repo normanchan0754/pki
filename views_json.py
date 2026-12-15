@@ -3427,7 +3427,8 @@ def json_inventory_calculate(request):
             raise ValueError('請選擇有效的更新月份')
         source = _inv_load(months, factories)[mode]['actual']
         field = 'fcst_amt' if mode == 'amt' else 'fcst_qty'
-        scale = Decimal('0.01') if mode == 'amt' else Decimal('1')
+        # 計算結果一律取整數（四捨五入）
+        scale = Decimal('1')
         with transaction.atomic():
             for month in months:
                 value = Decimal(str(source.get(month) or 0)).quantize(scale)
