@@ -113,13 +113,8 @@
                         <button class="btn btn-primary" type="button" id="invRun"><i class="bi bi-search me-1"></i>查詢</button>
                     </div>
                     <div class="col-auto">
-                        <button class="btn btn-success" type="button" id="invSave" disabled>
-                            <i class="bi bi-save me-1"></i>儲存並重新計算
-                        </button>
-                    </div>
-                    <div class="col-auto">
                         <button class="btn btn-outline-primary" type="button" id="invDoneCalc">
-                            <i class="bi bi-calculator me-1"></i>計算完成金額／數量
+                            <i class="bi bi-calculator me-1"></i>計算預計產值／產量
                         </button>
                     </div>
                     <div class="col-auto small text-secondary" id="invDirtyHint"></div>
@@ -182,15 +177,15 @@
             var charts = [];
             function destroyCharts() { charts.forEach(function (c) { c.destroy(); }); charts = []; }
 
-            function setDirty(on) {
-                $('#invSave').prop('disabled', !on || !current || !current.editable);
-                $('#invDirtyHint').text(on ? '有尚未儲存的修改' : '');
+            function setSaveStatus(message, isError) {
+                $('#invDirtyHint').text(message || '').toggleClass('text-danger', !!isError)
+                    .toggleClass('text-success', !isError);
             }
 
             function load() {
                 var mySeq = ++seq;
                 destroyCharts();
-                setDirty(false);
+                setSaveStatus('');
                 $('#invResult').html('<div class="text-secondary p-3">LOADING...</div>');
                 $.getJSON(URLS.data, {halfyear: $('#invHY').val(), mode: $('#invMode').val(), factory: $('#invFactory').val()}).done(function (res) {
                     if (mySeq !== seq) return;
@@ -252,7 +247,10 @@
                         var v = r.values[c.key];
                         // 預計產值：月份欄可輸入
                         if (r.key === 'output' && c.type === 'month') {
-                            return numCell(v, 'c-month');
+                            if (!res.editable) return numCell(v, 'c-month');
+                            var inputValue = (v === null || v === undefined) ? '' : v;
+                            return '<td class="c-month"><input class="inv-in forecast-in" type="number" step="any" ' +
+                                'data-month="' + esc(c.key) + '" value="' + esc(inputValue) + '" placeholder="-"></td>';
                         }
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
@@ -278,51 +276,71 @@
                 $('#invResult').html(html);
                 drawChart(res);
                 $('#invShowChart').on('change', function () { $('#invBody').toggleClass('inv-hide-chart', !this.checked); });
-                $('#invResult').find('.inv-in').on('input', function () {
-                    $(this).addClass('dirty');
-                    setDirty(true);
+                $('#invResult').find('.inv-in').on('change', function () {
+                    if (!current || !current.editable) return;
+                    save();
                 });
             }
 
-            // ---------- 儲存 ----------
+            // ---------- 修改後自動儲存 ----------
+            var saving = false;
+            var saveAgain = false;
             function save() {
-                if (!current) return;
+                if (!current || !current.editable) return;
+                if (saving) { saveAgain = true; return; }
+
+                var context = {
+                    halfyear: current.halfyear,
+                    mode: current.mode,
+                    factory: current.factory.substring(2)
+                };
                 var forecast = {};
-                $('#invResult input.inv-in[data-month]').each(function () {
+                $('#invResult input.forecast-in[data-month]').each(function () {
                     var v = $(this).val();
                     forecast[$(this).data('month')] = v === '' ? null : parseFloat(v);
                 });
                 var opening = $('#invOpening').val();
-                $('#invSave').prop('disabled', true);
+                var payload = {
+                    halfyear: context.halfyear,
+                    mode: context.mode,
+                    factory: context.factory,
+                    opening: opening === '' ? 0 : parseFloat(opening),
+                    forecast: forecast
+                };
+
+                saving = true;
+                setSaveStatus('儲存中...');
                 $.ajax({
                     url: URLS.save, type: 'POST', contentType: 'application/json',
                     headers: {'X-CSRFToken': getCookie('csrftoken')},
-                    data: JSON.stringify({
-                        halfyear: current.halfyear, mode: current.mode,
-                        factory: current.factory.substring(2),
-                        opening: opening === '' ? 0 : parseFloat(opening), forecast: forecast
-                    })
+                    data: JSON.stringify(payload)
                 }).done(function () {
-                    load();
+                    setSaveStatus('已自動儲存');
+                    if (current && current.halfyear === context.halfyear &&
+                        current.mode === context.mode && current.factory === 'F:' + context.factory) {
+                        load();
+                    }
                 }).fail(function (xhr) {
                     var msg = (xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status);
-                    alert('儲存失敗：' + msg);
-                    $('#invSave').prop('disabled', false);
+                    setSaveStatus('自動儲存失敗：' + msg, true);
+                }).always(function () {
+                    saving = false;
+                    if (saveAgain) {
+                        saveAgain = false;
+                        save();
+                    }
                 });
             }
 
-            function confirmDiscard() {
-                return !$('#invSave').prop('disabled') ? window.confirm('有尚未儲存的修改，確定要放棄嗎？') : true;
-            }
-
-            $('#invRun').on('click', function () { if (confirmDiscard()) load(); });
-            $('#invFactory, #invHY, #invMode').on('change', function () { if (confirmDiscard()) load(); });
+            $('#invRun, #invFactory, #invHY, #invMode').on('click change', function () {
+                if (!saving) load();
+            });
             $('#invDoneCalc').on('click', function () {
                 if (!current || !current.editable) {
                     alert('請選擇單一工廠，不能對大工廠彙總資料執行計算。');
                     return;
                 }
-                if (!confirmDiscard()) return;
+                if (saving) { alert('資料正在儲存，請稍候再計算。'); return; }
                 var months = current.months || [];
                 var checks = months.map(function (m) {
                     return '<label class="form-check form-check-inline me-3 mb-2">' +
