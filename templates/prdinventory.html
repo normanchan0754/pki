@@ -316,7 +316,7 @@
                     data: JSON.stringify(payload)
                 }).done(function () {
                     setSaveStatus('已自動儲存');
-                    if (current && current.halfyear === context.halfyear &&
+                    if (!saveAgain && current && current.halfyear === context.halfyear &&
                         current.mode === context.mode && current.factory === 'F:' + context.factory) {
                         load();
                     }
