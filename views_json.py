@@ -3361,11 +3361,13 @@ def json_inventory(request):
             effective_forecast, open_val
         )
         # 完成列只統計有手動預計產值工廠的實際完成量。
-        rows['done'] = calc_inventory(
-            months1, months2, src['erp'], src['fcs'], src['actual'],
-            {month: (0 if done_actual[month] is None else done_actual[month]) for month in months},
-            0
-        )['done']
+        done_values = dict(done_actual)
+        for half_key, half_months in (('h1', months1), ('h2', months2)):
+            present = [done_values[month] for month in half_months if done_values[month] is not None]
+            done_values[half_key] = sum(present) if present else None
+        half_totals = [done_values[key] for key in ('h1', 'h2') if done_values[key] is not None]
+        done_values['total'] = sum(half_totals) if half_totals else None
+        rows['done'] = done_values
     except Exception as exc:
         logger.exception('json_inventory failed: %s %s %s', halfyear, mode, factory_key)
         return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=400 if isinstance(exc, ValueError) else 500,
