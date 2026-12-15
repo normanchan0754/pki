@@ -3342,14 +3342,15 @@ def json_inventory(request):
             for factory in factories:
                 manual_value = saved_forecasts.get((factory, month))
                 actual_value = (src['actual_by_factory'].get(factory, {}).get(month) or 0)
+                # 完成金額／數量直接取 DAILYFOB 實際值，不依賴是否已輸入預計值。
+                completed_total += actual_value
                 if manual_value is not None:
                     has_manual_forecast = True
                     predicted_total += manual_value
-                    completed_total += actual_value
                 else:
                     predicted_total += actual_value
             forecast[month] = predicted_total if has_manual_forecast else None
-            done_actual[month] = completed_total if has_manual_forecast else None
+            done_actual[month] = completed_total
 
         # 大工廠的預計值 = 各工廠手動預計值 + 未設定工廠的實際產值。
         effective_forecast = {
@@ -3360,7 +3361,7 @@ def json_inventory(request):
             months1, months2, src['erp'], src['fcs'], src['actual'],
             effective_forecast, open_val
         )
-        # 完成列只統計有手動預計產值工廠的實際完成量。
+        # 完成列統計所選工廠的 DAILYFOB 實際完成量。
         done_values = dict(done_actual)
         for half_key, half_months in (('h1', months1), ('h2', months2)):
             present = [done_values[month] for month in half_months if done_values[month] is not None]
