@@ -132,7 +132,7 @@
             <ul>
                 <li>從所選的起始半年度起，連續兩個半年（12 個月）。每月庫存 = 上月庫存（第一個月用「期初」）＋ 本月產值 － 本月貨期訂單。</li>
                 <li>訂單依<b>貨期月份</b>統計，分開顯示 <b>實際單</b>（PO_ERP）與 <b>FCS</b>（POLIST 中 bulk_text = FCS）；排除 MPO 尾碼為 S、Q，以及 BUY 開頭為 S、P 的訂單。金額單位為<b>港幣</b>（PO_ERP 金額 × 7.8，與 POLIST 一致）。</li>
-                <li><b>預計產值／預計產量</b>：按「計算完成金額／數量」選擇月份後，按 DAILYFOB 的生產月份統計並寫入預計欄；未計算的月份不自動帶入。<b>完成金額／完成數量</b>：取 PO_prog_cal，限定 section_text = E1M，分別加總 qcamt_float／qc_int，按 crdmon_text 貨期月份顯示。</li>
+                <li><b>預計產值／預計產量</b>：按「計算預計產值／產量」選擇月份後，按 DAILYFOB 的生產月份統計並寫入預計欄；未計算的月份不自動帶入。<b>完成金額／完成數量</b>：取 PO_prog_cal，限定 section_text = E1M，分別加總 qcamt_float／qc_int，按 crdmon_text 貨期月份顯示。</li>
                 <li>單一工廠的「期初」可在<b>累計庫存</b>列的「期初」欄輸入，金額與數量分開保存；選擇大工廠時，期初及預計產值均為旗下工廠合計，只供查看，不會另存累計資料。</li>
                 <li>半年合計：累計訂單、累計庫存取該半年最後一個月；其餘為各月相加。年合計的累計庫存為兩個半年期末庫存相加，累計訂單不顯示。</li>
                 <li>負數以紅字顯示；0 顯示為「-」。</li>
@@ -332,7 +332,7 @@
                 var modalHtml = '<div class="modal fade" id="invCalcModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered">' +
                     '<div class="modal-content"><div class="modal-header py-2"><h6 class="modal-title">選擇要更新的月份</h6>' +
                     '<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>' +
-                    '<div class="modal-body"><div class="mb-2 small text-secondary">按所選月份的 DAILYFOB 生產月份統計，更新預計產值／預計產量。</div>' +
+                    '<div class="modal-body"><div class="mb-2 small text-secondary">按所選月份的 DAILYFOB 生產月份統計，更新預計產值／預計產量。完成金額／數量則另由 PO_prog_cal 貨期月份計算。</div>' +
                     '<div class="mb-2"><button type="button" class="btn btn-sm btn-outline-secondary" id="invCalcAll">全選</button> ' +
                     '<button type="button" class="btn btn-sm btn-outline-secondary" id="invCalcNone">全不選</button></div>' +
                     '<div>' + checks + '</div></div><div class="modal-footer py-2">' +
