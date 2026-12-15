@@ -1,0 +1,313 @@
+{% extends 'basePRD.html' %}
+{% load static %}
+{% block content %}
+
+    <style>
+        body {
+            background-color: #F8F9FA;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        .inv-filter .form-label { font-size: 11px; margin-bottom: 2px !important; }
+        .inv-filter .form-select, .inv-filter .btn {
+            font-size: 12px; padding-top: .2rem; padding-bottom: .2rem; min-height: 28px; line-height: 1.4;
+        }
+
+        /* 標題列 / 備註 */
+        .inv-head {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+            background: linear-gradient(135deg, #0d6efd 0%, #4c8dff 100%);
+            color: #fff; border-radius: 10px; padding: 12px 20px; margin-bottom: 14px;
+            box-shadow: 0 4px 14px rgba(13, 110, 253, .25);
+        }
+        .inv-head h5 { margin: 0; font-weight: 700; letter-spacing: .5px; }
+        .inv-head .badge-item { background: rgba(255,255,255,.2); border-radius: 20px; padding: 3px 14px; font-size: 13px; }
+        .inv-head .form-check { margin: 0 0 0 auto; }
+        .inv-head .form-check-input, .inv-head .form-check-label { cursor: pointer; }
+        .inv-head .form-check-label { font-size: 14px; }
+
+        .inv-note {
+            background: #fff8e6; border: 1px solid #ffe3a3; border-left: 4px solid #ffc107;
+            border-radius: 8px; padding: 8px 14px; font-size: 12px; color: #6b5200; margin-bottom: 14px;
+        }
+        .inv-note b { color: #8a6500; }
+        .inv-note ul { margin: 4px 0 0 0; padding-left: 18px; }
+
+        /* 卡片 / 圖表 */
+        .inv-card {
+            background: #fff; border: 1px solid #eceff3; border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.05); overflow: hidden; margin-bottom: 16px;
+        }
+        .inv-card-body { padding: 10px 12px 12px; }
+        .inv-chart-box { position: relative; height: 240px; margin-bottom: 10px; }
+        .inv-hide-chart .inv-chart-box { display: none; }
+
+        /* 表格 */
+        .inv-scroll { overflow-x: auto; scrollbar-width: thin; }
+        .inv-scroll::-webkit-scrollbar { height: 6px; }
+        .inv-scroll::-webkit-scrollbar-thumb { background: #ced4da; border-radius: 3px; }
+        .inv-table { border-collapse: separate; border-spacing: 0; font-size: 11.5px; line-height: 1.3; min-width: 100%; }
+        .inv-table th, .inv-table td { padding: .22rem .5rem; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+        .inv-table thead th {
+            background: #f1f5fb; color: #495057; font-weight: 700; text-align: right;
+            border-bottom: 2px solid #dbe4f3; position: sticky; top: 0; z-index: 2;
+        }
+        .inv-table td { text-align: right; font-variant-numeric: tabular-nums; }
+        .inv-table th.lbl, .inv-table td.lbl {
+            text-align: left; position: sticky; left: 0; z-index: 3; background: #fafbfc;
+            font-weight: 600; color: #343a40; border-right: 1px solid #e3e7ee;
+        }
+        .inv-table thead th.lbl { z-index: 4; background: #f1f5fb; }
+        .inv-table tr.lv1 td.lbl { padding-left: 1.6rem; font-weight: 400; color: #6c757d; }
+        .inv-table tr.lv1 td { color: #6c757d; }
+        .inv-table tr.key td { font-weight: 700; }
+        .inv-table th.c-open, .inv-table td.c-open { background: #f7f8fa; }
+        .inv-table th.c-sub, .inv-table td.c-sub { background: #eaf2ff; font-weight: 700; border-left: 1px solid #d3e1fa; border-right: 1px solid #d3e1fa; }
+        .inv-table th.c-total, .inv-table td.c-total { background: #dbe8ff; font-weight: 700; }
+        .inv-table tr:hover td:not(.lbl) { filter: brightness(.97); }
+        .inv-table td.neg { color: #dc3545; }
+
+        /* 可編輯欄位 */
+        .inv-in {
+            width: 104px; text-align: right; font-size: 11.5px; padding: 1px 4px;
+            border: 1px solid #ced4da; border-radius: 4px; background: #fff; font-variant-numeric: tabular-nums;
+        }
+        .inv-in::placeholder { color: #8a949e; }
+        .inv-in.has-val { border-color: #0d6efd; background: #f3f8ff; font-weight: 700; color: #0b5ed7; }
+        .inv-in.dirty { border-color: #fd7e14; background: #fff5ea; }
+    </style>
+
+    <div class="container-fluid pt-3 pb-4">
+        {% csrf_token %}
+
+        <div class="d-flex align-items-center mb-2">
+            <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-boxes me-2"></i>庫存預計</h5>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-2 inv-filter">
+                <div class="row g-2 align-items-end">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">起始半年度</label>
+                        <select class="form-select" id="invHY">
+                            {% for k,v in halfyear %}
+                                <option value="{{ v }}">{{ k }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">顯示</label>
+                        <select class="form-select" id="invMode">
+                            <option value="amt">金額</option>
+                            <option value="qty">數量</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-primary" type="button" id="invRun"><i class="bi bi-search me-1"></i>查詢</button>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-success" type="button" id="invSave" disabled>
+                            <i class="bi bi-save me-1"></i>儲存並重新計算
+                        </button>
+                    </div>
+                    <div class="col-auto small text-secondary" id="invDirtyHint"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="inv-note">
+            <b><i class="bi bi-info-circle me-1"></i>備註</b>
+            <ul>
+                <li>從所選的起始半年度起，連續兩個半年（12 個月）。每月庫存 = 上月庫存（第一個月用「期初」）＋ 本月產值 － 本月貨期訂單。</li>
+                <li>訂單依<b>貨期月份</b>統計，分開顯示 <b>實際單</b>（PO_ERP）與 <b>FCS</b>（POLIST 中 bulk_text = FCS）；排除 MPO 尾碼為 S、Q，以及 BUY 開頭為 S、P 的訂單。金額單位為<b>港幣</b>（PO_ERP 金額 × 7.8，與 POLIST 一致）。</li>
+                <li>產值取自 DAILYFOB 每月的 FOB / 數量（排除 MPO 尾碼 S、Q）。<b>預計產值</b>可在表格中直接輸入（藍框 = 已輸入）；沒有輸入的月份使用 DAILYFOB 的實際值。輸入過預計產值的月份，「完成」列會顯示 DAILYFOB 的實際完成。</li>
+                <li>「期初」為起始半年度的期初庫存，可在<b>累計庫存</b>列的「期初」欄輸入；金額與數量各自保存。</li>
+                <li>半年合計：累計訂單、累計庫存取該半年最後一個月；其餘為各月相加。年合計的累計庫存為兩個半年期末庫存相加，累計訂單不顯示。</li>
+                <li>負數以紅字顯示；0 顯示為「-」。</li>
+            </ul>
+        </div>
+
+        <div id="invResult"><div class="text-secondary p-3">請選擇起始半年度後按「查詢」</div></div>
+    </div>
+
+    <script src="{% static 'js/chart/dist/chart.min.js' %}"></script>
+    <script>
+        (function () {
+            var URLS = {
+                data: "{% url 'pkiapp:json_inventory' %}",
+                save: "{% url 'pkiapp:json_inventory_save' %}"
+            };
+
+            function esc(t) { return $('<div>').text(t).html(); }
+            function getCookie(name) {
+                var m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+                return m ? decodeURIComponent(m[2]) : '';
+            }
+
+            // 數字：0 顯示「-」，空值留白，負數紅字
+            function fmt(v) {
+                if (v === null || v === undefined || isNaN(v)) return '';
+                var r = Math.round(v);
+                if (r === 0) return '-';
+                return r.toLocaleString('en-US');
+            }
+            function numCell(v, cls) {
+                var neg = v !== null && v !== undefined && !isNaN(v) && Math.round(v) < 0;
+                return '<td class="' + cls + (neg ? ' neg' : '') + '">' + fmt(v) + '</td>';
+            }
+
+            // 預設選目前所在的半年度：4–9 月 = YYYY-1st；10–12 月 = YYYY-2nd；1–3 月 = 前一年-2nd
+            (function pickDefault() {
+                var d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1;
+                var tag = m >= 10 ? y + '-2nd' : (m >= 4 ? y + '-1st' : (y - 1) + '-2nd');
+                var sel = document.getElementById('invHY');
+                if ([].some.call(sel.options, function (o) { return o.value === tag; })) sel.value = tag;
+            })();
+
+            var current = null;          // 最近一次載入的資料
+            var seq = 0;
+            var charts = [];
+            function destroyCharts() { charts.forEach(function (c) { c.destroy(); }); charts = []; }
+
+            function setDirty(on) {
+                $('#invSave').prop('disabled', !on);
+                $('#invDirtyHint').text(on ? '有尚未儲存的修改' : '');
+            }
+
+            function load() {
+                var mySeq = ++seq;
+                destroyCharts();
+                setDirty(false);
+                $('#invResult').html('<div class="text-secondary p-3">LOADING...</div>');
+                $.getJSON(URLS.data, {halfyear: $('#invHY').val(), mode: $('#invMode').val()}).done(function (res) {
+                    if (mySeq !== seq) return;
+                    current = res;
+                    render(res);
+                }).fail(function (xhr) {
+                    if (mySeq !== seq) return;
+                    var msg = (xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status);
+                    $('#invResult').html('<div class="text-danger p-3">載入失敗：' + esc(msg) + '</div>');
+                });
+            }
+
+            // ---------- 圖表 ----------
+            function drawChart(res) {
+                if (!window.Chart) return;
+                var cols = res.columns.filter(function (c) { return c.type === 'month'; });
+                var row = function (k) {
+                    var r = res.rows.filter(function (x) { return x.key === k; })[0];
+                    return cols.map(function (c) { return r.values[c.key]; });
+                };
+                var short = function (v) { return Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : v); };
+                charts.push(new Chart(document.getElementById('invChart'), {
+                    data: {
+                        labels: cols.map(function (c) { return c.label; }),
+                        datasets: [
+                            {type: 'bar', label: res.rows[0].label, data: row('orders'), backgroundColor: '#f0a3a3', borderRadius: 3, maxBarThickness: 22, order: 3},
+                            {type: 'bar', label: res.rows.filter(function (x) { return x.key === 'output'; })[0].label,
+                             data: row('output'), backgroundColor: '#0d6efd', borderRadius: 3, maxBarThickness: 22, order: 2},
+                            {type: 'line', label: '累計庫存', data: row('inventory'), borderColor: '#fd7e14', backgroundColor: '#fd7e14',
+                             borderWidth: 2, tension: .25, pointRadius: 3, order: 1}
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, font: {size: 10},
+                        interaction: {mode: 'index', intersect: false},
+                        plugins: {
+                            legend: {position: 'top', labels: {usePointStyle: true, boxWidth: 6, boxHeight: 6, padding: 8, font: {size: 10}}},
+                            tooltip: {titleFont: {size: 11}, bodyFont: {size: 11}, padding: 6,
+                                callbacks: {label: function (c) { return c.dataset.label + ': ' + Math.round(c.parsed.y).toLocaleString('en-US'); }}}
+                        },
+                        scales: {
+                            x: {grid: {display: false}, ticks: {font: {size: 10}}},
+                            y: {grid: {color: '#eef0f3'}, ticks: {font: {size: 10}, maxTicksLimit: 7, callback: short}}
+                        }
+                    }
+                }));
+            }
+
+            // ---------- 表格 ----------
+            function render(res) {
+                var cols = res.columns;
+                var head = '<tr><th class="lbl"></th>' + cols.map(function (c) {
+                    return '<th class="c-' + c.type + '">' + esc(c.label) + '</th>';
+                }).join('') + '</tr>';
+
+                var body = res.rows.map(function (r) {
+                    var cls = (r.level ? 'lv1' : '') + (['orders', 'inventory'].indexOf(r.key) >= 0 ? ' key' : '');
+                    var cells = cols.map(function (c) {
+                        var v = r.values[c.key];
+                        // 預計產值：月份欄可輸入
+                        if (r.key === 'output' && c.type === 'month') {
+                            var fc = res.forecast[c.key];
+                            var act = res.actual[c.key] || 0;
+                            return '<td class="c-month"><input class="inv-in' + (fc !== null && fc !== undefined ? ' has-val' : '') +
+                                '" type="number" step="any" data-month="' + c.key + '" value="' +
+                                (fc !== null && fc !== undefined ? fc : '') + '" placeholder="' + fmt(act) + '"></td>';
+                        }
+                        // 累計庫存的「期初」：可輸入
+                        if (r.key === 'inventory' && c.type === 'open') {
+                            return '<td class="c-open"><input class="inv-in has-val" type="number" step="any" id="invOpening" value="' +
+                                (res.opening || 0) + '"></td>';
+                        }
+                        return numCell(v, 'c-' + c.type);
+                    }).join('');
+                    return '<tr class="' + cls + '"><td class="lbl">' + esc(r.label) + '</td>' + cells + '</tr>';
+                }).join('');
+
+                var html = '<div id="invBody">' +
+                    '<div class="inv-head"><i class="bi bi-boxes fs-4"></i><h5>' + esc(res.title) + '</h5>' +
+                    '<span class="badge-item">' + esc(res.unit) + '</span>' +
+                    '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="invShowChart" checked>' +
+                    '<label class="form-check-label" for="invShowChart">顯示圖表</label></div></div>' +
+                    '<div class="inv-card"><div class="inv-card-body">' +
+                    '<div class="inv-chart-box"><canvas id="invChart"></canvas></div>' +
+                    '<div class="inv-scroll"><table class="inv-table"><thead>' + head + '</thead><tbody>' + body +
+                    '</tbody></table></div></div></div></div>';
+
+                $('#invResult').html(html);
+                drawChart(res);
+                $('#invShowChart').on('change', function () { $('#invBody').toggleClass('inv-hide-chart', !this.checked); });
+                $('#invResult').find('.inv-in').on('input', function () {
+                    $(this).addClass('dirty');
+                    setDirty(true);
+                });
+            }
+
+            // ---------- 儲存 ----------
+            function save() {
+                if (!current) return;
+                var forecast = {};
+                $('#invResult input.inv-in[data-month]').each(function () {
+                    var v = $(this).val();
+                    forecast[$(this).data('month')] = v === '' ? null : parseFloat(v);
+                });
+                var opening = $('#invOpening').val();
+                $('#invSave').prop('disabled', true);
+                $.ajax({
+                    url: URLS.save, type: 'POST', contentType: 'application/json',
+                    headers: {'X-CSRFToken': getCookie('csrftoken')},
+                    data: JSON.stringify({
+                        halfyear: current.halfyear, mode: current.mode,
+                        opening: opening === '' ? 0 : parseFloat(opening), forecast: forecast
+                    })
+                }).done(function () {
+                    load();
+                }).fail(function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status);
+                    alert('儲存失敗：' + msg);
+                    $('#invSave').prop('disabled', false);
+                });
+            }
+
+            function confirmDiscard() {
+                return !$('#invSave').prop('disabled') ? window.confirm('有尚未儲存的修改，確定要放棄嗎？') : true;
+            }
+
+            $('#invRun').on('click', function () { if (confirmDiscard()) load(); });
+            $('#invHY, #invMode').on('change', function () { if (confirmDiscard()) load(); });
+            $('#invSave').on('click', save);
+            load();
+        })();
+    </script>
+
+{% endblock %}

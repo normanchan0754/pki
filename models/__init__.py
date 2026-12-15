@@ -12,6 +12,8 @@ from .models_mtqq import *
 from .models_daily_production import *
 from .models_weekplan import *
 from .models_pmp import *
+from .models_inventory import *
+
 
 
 

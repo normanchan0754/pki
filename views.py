@@ -1047,6 +1047,17 @@ class analysisView(TemplateView):
         return self.render_to_response(context)
 
 
+class inventoryForecastView(TemplateView):
+    """庫存預計頁面（資料由 views_json.json_inventory 提供）"""
+    template_name = "prdinventory.html"
+
+    def get(self, request, *args, **kwargs):
+        halfyear = Basedata.objects.filter(
+            myname='HALFYEAR', used_bool=True
+        ).order_by('-mydesc').values_list('mydesc', 'mydesc')
+        return self.render_to_response({'halfyear': halfyear})
+
+
 class orderAnalysisView(TemplateView):
     """訂單分析頁面（資料由 views_json.json_orderanalysis 提供）"""
     template_name = "prdorderanalysis.html"

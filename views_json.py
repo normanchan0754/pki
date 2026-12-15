@@ -3140,6 +3140,231 @@ def json_orderanalysis_options(request):
 
 
 
+# ======================================================================
+# 庫存預計（prd/inventory/）
+# 從所選半年度起，連續兩個半年（12 個月）：
+#   每月庫存 = 上月庫存（第一個月用半年期初）+ 本月產值 − 本月貨期訂單金額
+# 資料來源：
+#   訂單（貨期月份 crdmon_text）：PO_erp（實際單）+ Polist 中 bulk_text='FCS' 的預測單，分開顯示
+#   產出：DialyFob 每月 FOB / 數量；有手動輸入「預計產值」的月份以輸入值為準
+# 金額單位：港幣（PO_erp 的金額 × 7.8，與 Polist 一致；見 OA_ERP_TO_POLIST_RATE）
+# 訂單排除規則與「訂單分析」相同（MPO 尾碼不是 S、Q；BUY 開頭不是 S、P），產出只排除 MPO 尾碼 S、Q。
+# ======================================================================
+import math
+from decimal import Decimal
+
+from django.db import transaction
+
+from .models.models_inventory import InvOpening, InvForecast
+
+INV_MODES = {'amt': '金額', 'qty': '數量'}
+_INV_HALFYEAR_RE = re.compile(r'^\d{4}-(1st|2nd)$')
+
+
+def _inv_next_halfyear(halfyear):
+    """2026-1st → 2026-2nd；2026-2nd → 2027-1st"""
+    year, half = halfyear.split('-')
+    return f'{year}-2nd' if half == '1st' else f'{int(year) + 1}-1st'
+
+
+def _inv_half_label(halfyear):
+    """2026-2nd → 2026下半年；2027-1st → 2027上半年（依月份所屬的起始年份）"""
+    year, half = halfyear.split('-')
+    return f'{year}{"上" if half == "1st" else "下"}半年'
+
+
+def calc_inventory(months1, months2, erp, fcs, actual, forecast, opening):
+    """
+    months1 / months2：兩個半年的月份列表（各 6 個，'YYYYMM'）
+    erp / fcs / actual / forecast：{月份: 數值}；forecast 值為 None 表示沒有手動輸入
+    回傳 {列代碼: {欄位代碼: 數值或 None}}，欄位代碼 = 'open' / 月份 / 'h1' / 'h2' / 'total'
+    """
+    months = months1 + months2
+    groups = {'h1': months1, 'h2': months2}
+
+    orders = {m: (erp.get(m) or 0) + (fcs.get(m) or 0) for m in months}
+    cum, run = {}, 0
+    for m in months:
+        run += orders[m]
+        cum[m] = run
+
+    # 產值：有手動輸入就用輸入值，否則用 DialyFob 實際
+    output = {m: (forecast[m] if forecast.get(m) is not None else (actual.get(m) or 0)) for m in months}
+    inventory, bal = {}, opening or 0
+    for m in months:
+        bal = bal + output[m] - orders[m]
+        inventory[m] = bal
+
+    # 完成金額：有手動預計產值的月份，顯示 DialyFob 的實際完成（沒有輸入的月份產值本身就是實際，不重複顯示）
+    done = {m: ((actual.get(m) or 0) if forecast.get(m) is not None else None) for m in months}
+
+    def with_totals(per_month, kind):
+        """kind='sum'：各月相加；'last'：取半年最後一個月；'none'：不顯示合計"""
+        out = dict(per_month)
+        subs = {}
+        for key, ms in groups.items():
+            vals = [per_month[m] for m in ms]
+            if kind == 'sum':
+                present = [v for v in vals if v is not None]
+                subs[key] = sum(present) if present else None
+            elif kind == 'last':
+                subs[key] = vals[-1]
+            else:
+                subs[key] = None
+            out[key] = subs[key]
+        if kind == 'sum':
+            present = [v for v in subs.values() if v is not None]
+            out['total'] = sum(present) if present else None
+        elif kind == 'last':
+            # 依照範例：年合計 = 兩個半年期末庫存相加
+            out['total'] = sum(v for v in subs.values() if v is not None)
+        else:
+            out['total'] = None
+        return out
+
+    rows = {
+        'orders': with_totals(orders, 'sum'),
+        'erp': with_totals({m: erp.get(m) or 0 for m in months}, 'sum'),
+        'fcs': with_totals({m: fcs.get(m) or 0 for m in months}, 'sum'),
+        'cum_orders': with_totals(cum, 'last'),
+        'output': with_totals(output, 'sum'),
+        'inventory': with_totals(inventory, 'last'),
+        'done': with_totals(done, 'sum'),
+    }
+    rows['cum_orders']['total'] = None                 # 範例：累計訂單的年合計留白
+    rows['inventory']['open'] = opening or 0           # 期初欄只有庫存列有值
+    return rows
+
+
+def _inv_float(v):
+    if v is None:
+        return None
+    v = float(v)
+    return v if math.isfinite(v) else None
+
+
+def _inv_load(months):
+    """從資料庫取出 12 個月的訂單、產出，回傳 {'amt': {...}, 'qty': {...}} 的各來源月份字典"""
+    erp = (_oa_apply_rules(PO_erp.objects.filter(crdmon_text__in=months))
+           .order_by().values('crdmon_text').annotate(amt=Sum('amt_dec'), qty=Sum('poqty_int')))
+    fcs = (_oa_apply_rules(Polist.objects.filter(bulk_text=OA_BULK_TYPE, crdmon_text__in=months))
+           .order_by().values('crdmon_text').annotate(amt=Sum('amt_dec'), qty=Sum('poqty_int')))
+    act = DialyFob.objects.filter(pmon_str__in=months, fty_text__in=_pki_factories())
+    for ch in OA_MPO_EXCLUDE_ENDS:
+        act = act.exclude(mpo_text__endswith=ch)
+    act = act.order_by().values('pmon_str').annotate(amt=Sum('fob_float'), qty=Sum('qty_int'))
+
+    data = {'amt': {'erp': {}, 'fcs': {}, 'actual': {}}, 'qty': {'erp': {}, 'fcs': {}, 'actual': {}}}
+    for rows, key, mon_field, rate in ((erp, 'erp', 'crdmon_text', OA_ERP_TO_POLIST_RATE),
+                                       (fcs, 'fcs', 'crdmon_text', 1),
+                                       (act, 'actual', 'pmon_str', 1)):
+        for r in rows:
+            m = r[mon_field]
+            data['amt'][key][m] = (_inv_float(r['amt']) or 0) * rate
+            data['qty'][key][m] = _inv_float(r['qty']) or 0
+    return data
+
+
+def json_inventory(request):
+    """GET ?halfyear=2026-2nd&mode=amt|qty"""
+    halfyear = request.GET.get('halfyear', '')
+    mode = request.GET.get('mode', 'amt')
+    if not _INV_HALFYEAR_RE.match(halfyear):
+        return JsonResponse({'error': f'半年度格式錯誤：{halfyear}'}, status=400,
+                            json_dumps_params={'ensure_ascii': False})
+    if mode not in INV_MODES:
+        return JsonResponse({'error': f'未知的顯示方式：{mode}'}, status=400,
+                            json_dumps_params={'ensure_ascii': False})
+
+    half2 = _inv_next_halfyear(halfyear)
+    try:
+        months1 = get_month_list_from_halfyear_tag(halfyear)
+        months2 = get_month_list_from_halfyear_tag(half2)
+        months = months1 + months2
+
+        src = _inv_load(months)[mode]
+        opening = InvOpening.objects.filter(halfyear=halfyear).first()
+        fcst = {f.month: f for f in InvForecast.objects.filter(month__in=months)}
+        fcst_field = 'fcst_amt' if mode == 'amt' else 'fcst_qty'
+        forecast = {m: _inv_float(getattr(fcst[m], fcst_field)) if m in fcst else None for m in months}
+        open_val = _inv_float(getattr(opening, 'open_amt' if mode == 'amt' else 'open_qty')) if opening else 0
+
+        rows = calc_inventory(months1, months2, src['erp'], src['fcs'], src['actual'], forecast, open_val or 0)
+    except Exception as exc:
+        logger.exception('json_inventory failed: %s %s', halfyear, mode)
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=500,
+                            json_dumps_params={'ensure_ascii': False})
+
+    unit = INV_MODES[mode]
+    columns = ([{'key': 'open', 'label': '期初', 'type': 'open'}]
+               + [{'key': m, 'label': m, 'type': 'month'} for m in months1]
+               + [{'key': 'h1', 'label': f'{_inv_half_label(halfyear)}合計', 'type': 'sub'}]
+               + [{'key': m, 'label': m, 'type': 'month'} for m in months2]
+               + [{'key': 'h2', 'label': f'{_inv_half_label(half2)}合計', 'type': 'sub'},
+                  {'key': 'total', 'label': '年合計', 'type': 'total'}])
+    labels = [
+        ('orders', f'訂單{unit}', 0), ('erp', '實際單', 1), ('fcs', 'FCS', 1),
+        ('cum_orders', f'累計訂單{unit}', 0),
+        ('output', '預計產值' if mode == 'amt' else '預計產量', 0),
+        ('inventory', '累計庫存', 0),
+        ('done', f'完成{unit}', 0),
+    ]
+    return JsonResponse({
+        'halfyear': halfyear, 'next_halfyear': half2, 'mode': mode, 'unit': unit,
+        'title': f'{halfyear} ～ {half2}',
+        'columns': columns,
+        'rows': [{'key': k, 'label': lb, 'level': lv, 'values': rows[k]} for k, lb, lv in labels],
+        'months': months,
+        'actual': {m: src['actual'].get(m, 0) for m in months},     # 沒有手動輸入時，預計產值預設值
+        'forecast': forecast,                                         # 手動輸入的預計產值（None = 沒輸入）
+        'opening': open_val or 0,
+    }, json_dumps_params={'ensure_ascii': False})
+
+
+def json_inventory_save(request):
+    """POST JSON {halfyear, mode, opening: 數字, forecast: {月份: 數字或 null}}"""
+    import json as _json
+    if request.method != 'POST':
+        return JsonResponse({'error': '只接受 POST'}, status=405, json_dumps_params={'ensure_ascii': False})
+    try:
+        payload = _json.loads(request.body or b'{}')
+        halfyear, mode = payload.get('halfyear', ''), payload.get('mode', '')
+        if not _INV_HALFYEAR_RE.match(halfyear) or mode not in INV_MODES:
+            raise ValueError('參數錯誤')
+        months = get_month_list_from_halfyear_tag(halfyear) + \
+            get_month_list_from_halfyear_tag(_inv_next_halfyear(halfyear))
+
+        def number(v, allow_none):
+            if v is None or v == '':
+                if allow_none:
+                    return None
+                return Decimal(0)
+            d = Decimal(str(v).replace(',', ''))
+            if not d.is_finite():
+                raise ValueError('數值無效')
+            return d
+
+        opening = number(payload.get('opening'), False)
+        forecast = {m: number(v, True) for m, v in (payload.get('forecast') or {}).items()}
+        bad = [m for m in forecast if m not in months]
+        if bad:
+            raise ValueError(f'月份不在範圍內：{",".join(bad)}')
+    except Exception as exc:
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=400,
+                            json_dumps_params={'ensure_ascii': False})
+
+    open_field, fcst_field = ('open_amt', 'fcst_amt') if mode == 'amt' else ('open_qty', 'fcst_qty')
+    scale = Decimal('0.01') if mode == 'amt' else Decimal('1')
+    with transaction.atomic():
+        InvOpening.objects.update_or_create(halfyear=halfyear,
+                                            defaults={open_field: opening.quantize(scale)})
+        for m, v in forecast.items():
+            InvForecast.objects.update_or_create(
+                month=m, defaults={fcst_field: v.quantize(scale) if v is not None else None})
+    return JsonResponse({'success': True})
+
+
+
 def json_pooa_balance(request, crdlt=1, MPO='ALL'):  # 派工数多于加裁数
     data = PO_erp.objects.get_po_erp(crdlt=crdlt, MPO=MPO, )
 
