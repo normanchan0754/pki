@@ -222,14 +222,14 @@
                                 <div class="ms" id="msSty"></div>
                             </div>
                             <div class="col-xl col-lg-3 col-md-4 col-sm-6">
-                                <label class="form-label small text-secondary mb-1">項目</label>
-                                <select class="form-select" id="dashItem">
-                                    <option value="bulk">大貨款數</option>
-                                    <option value="sms">銷樣款數</option>
-                                    <option value="output">產出分析</option>
+                                <label class="form-label small text-secondary mb-1">訂單屬性</label>
+                                <select class="form-select" id="dashAttr">
+                                    <option value="all">全部</option>
+                                    <option value="bulk">大貨</option>
+                                    <option value="sms">銷樣</option>
                                 </select>
                             </div>
-                            <div class="col-xl col-lg-3 col-md-4 col-sm-6 d-none" id="dashMeasureBox">
+                            <div class="col-xl col-lg-3 col-md-4 col-sm-6" id="dashMeasureBox">
                                 <label class="form-label small text-secondary mb-1">產生分析</label>
                                 <div class="ms" id="msMea"></div>
                             </div>
@@ -625,7 +625,7 @@
                 var mySeq = ++seq;
                 var params = {
                     halfyear: $('#dashHY').val(),
-                    item: $('#dashItem').val(),
+                    attr: $('#dashAttr').val(),
                     fty: msFty.values().join(','),
                     cst: msCst.values().join(','),
                     style: msSty.values().join(','),
@@ -748,9 +748,6 @@
             }
 
             // ---------- 事件 ----------
-            $('#dashItem').on('change', function () {
-                $('#dashMeasureBox').toggleClass('d-none', $(this).val() !== 'output');
-            });
             $('#dashHY').on('change', function () { loadOptions(); });
             $('#dashRun').on('click', run);
 

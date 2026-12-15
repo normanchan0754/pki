@@ -2668,8 +2668,12 @@ def json_analysis(request, halfyear, jsonstr, vorh='h', fieldlist='客戶'):
 # ======================================================================
 import re
 
-DASH_ITEMS = {'bulk': '大貨款數', 'sms': '銷樣款數', 'output': '產出分析'}
-DASH_MEASURES = ['HOURS', 'WK_HOURS', 'CMT', 'QTY', 'IE', 'IE%',
+DASH_ITEMS = {'bulk': '大貨款數', 'sms': '銷樣款數', 'output': '產出分析'}   # 內部項目 → 款數報表名稱
+# 訂單屬性：全部 = 大貨 + 銷樣；大貨 = MPO 不是以 S 結尾；銷樣 = MPO 以 S 結尾
+DASH_ATTRS = {'all': '全部', 'bulk': '大貨', 'sms': '銷樣'}
+# 「產生分析」清單的第一項：款數（依訂單屬性顯示 大貨款數 / 銷樣款數）
+DASH_COUNT = '款數'
+DASH_MEASURES = ['FOB', 'HOURS', 'WK_HOURS', 'CMT', 'QTY', 'IE', 'IE%',
                  'FOB/PCS', 'FOB/H', 'CMT/PCS', 'CMT/H']
 # 各項目的顯示格式：(小數位數, 後綴)
 DASH_FORMATS = {'IE%': (1, '%'), 'FOB/PCS': (2, ''), 'FOB/H': (2, ''),
@@ -2802,7 +2806,7 @@ def _filter_style_type(df, styletype, types):
     return df.drop(columns=['style_text', 'style_type_text'])
 
 
-def _dash_load(item, halfyear, ftys, csts, types=None, styletype=None):
+def _dash_load(item, halfyear, ftys, csts, types=None, styletype=None, attr='bulk'):
     """查詢某個半年的原始資料，並回傳 (月份列表, DataFrame)"""
     months, start, end = _month_range(halfyear)
     qs = _dash_queryset(start, end, ftys, csts)
@@ -2813,7 +2817,11 @@ def _dash_load(item, halfyear, ftys, csts, types=None, styletype=None):
         qs = qs.filter(mpo_text__endswith='S')
         fields = ['ftystyle_text', 'pmon_str']
     else:
-        qs = qs.exclude(mpo_text__endswith='S')
+        # 產出分析依「訂單屬性」篩選：大貨 = 非 S 結尾，銷樣 = S 結尾，全部 = 不篩
+        if attr == 'bulk':
+            qs = qs.exclude(mpo_text__endswith='S')
+        elif attr == 'sms':
+            qs = qs.filter(mpo_text__endswith='S')
         fields = ['ftystyle_text', 'qty_int', 'hour_int', 'fob_float', 'cmt_float',
                   'wkie_float', 'wkhour_float', 'pmon_str']
     df = pd.DataFrame.from_records(qs.values(*fields))
@@ -2821,38 +2829,58 @@ def _dash_load(item, halfyear, ftys, csts, types=None, styletype=None):
 
 
 def json_dashboard(request, halfyear=None):
-    """GET ?halfyear=2026-1st&item=output&fty=A,B&cst=X,Y&style=T1,T2&measures=HOURS,IE"""
+    """GET ?halfyear=2026-1st&attr=all|bulk|sms&fty=A,B&cst=X,Y&style=T1,T2&measures=款數,HOURS,IE"""
     halfyear = request.GET.get('halfyear', '')
-    item = request.GET.get('item', '')
+    attr = request.GET.get('attr', 'all')
     if not _HALFYEAR_RE.match(halfyear):
         return JsonResponse({'error': f'年份格式錯誤：{halfyear}'}, status=400)
-    if item not in DASH_ITEMS:
-        return JsonResponse({'error': f'未知的項目：{item}'}, status=400)
+    if attr not in DASH_ATTRS:
+        return JsonResponse({'error': f'未知的訂單屬性：{attr}'}, status=400)
 
     ftys = _split_csv(request.GET.get('fty'))
     csts = _split_csv(request.GET.get('cst'))
     types = _split_csv(request.GET.get('style'))
-    measures = [m for m in _split_csv(request.GET.get('measures')) if m in DASH_MEASURES] or DASH_MEASURES
-    measures = [m for m in DASH_MEASURES if m in measures]   # 固定順序
+
+    # 「產生分析」：沒選 = ALL（款數 + 全部項目）；固定顯示順序
+    valid = [DASH_COUNT] + DASH_MEASURES
+    requested = _split_csv(request.GET.get('measures'))
+    chosen = [m for m in valid if m in requested] or valid
+    measures = [m for m in DASH_MEASURES if m in chosen]
+    count_items = (['bulk', 'sms'] if attr == 'all' else [attr]) if DASH_COUNT in chosen else []
 
     prev = _prev_halfyear(halfyear)
     try:
         styletype = _load_style_master()
-        cur_months, cur_data = _dash_load(item, halfyear, ftys, csts, types, styletype)
-        prev_months, prev_data = _dash_load(item, prev, ftys, csts, types, styletype)
-        cur_series = calc_dash_series(item, cur_data, styletype, cur_months, measures)
-        prev_series = calc_dash_series(item, prev_data, styletype, prev_months, measures)
+        sections = []
+
+        # 款數：大貨款數、銷樣款數各自一張（沿用原本各自的算法）
+        for item in count_items:
+            cur_months, cur_data = _dash_load(item, halfyear, ftys, csts, types, styletype)
+            prev_months, prev_data = _dash_load(item, prev, ftys, csts, types, styletype)
+            cur_s = calc_dash_series(item, cur_data, styletype, cur_months, [])
+            prev_s = calc_dash_series(item, prev_data, styletype, prev_months, [])
+            sections += [dash_compare(n, cur_s[n], prev_s[n]) for n in cur_s]
+
+        # 產出分析：依訂單屬性篩選
+        if measures:
+            cur_months, cur_data = _dash_load('output', halfyear, ftys, csts, types, styletype, attr)
+            prev_months, prev_data = _dash_load('output', prev, ftys, csts, types, styletype, attr)
+            cur_s = calc_dash_series('output', cur_data, styletype, cur_months, measures)
+            prev_s = calc_dash_series('output', prev_data, styletype, prev_months, measures)
+            sections += [dash_compare(n, cur_s[n], prev_s[n]) for n in cur_s]
+
+        months = [m[-2:] for m in _month_range(halfyear)[0]]
     except Exception as exc:
-        logger.exception('json_dashboard failed: %s %s', halfyear, item)
+        logger.exception('json_dashboard failed: %s %s', halfyear, attr)
         return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=500,
                             json_dumps_params={'ensure_ascii': False})
 
     return JsonResponse({
         'title': f'{halfyear} vs {prev}',
         'cur_year': halfyear[:4], 'prev_year': prev[:4],
-        'months': [m[-2:] for m in cur_months],          # 前端顯示 #04 … #09
-        'item': DASH_ITEMS[item],
-        'sections': [dash_compare(n, cur_series[n], prev_series[n]) for n in cur_series],
+        'months': months,                                  # 前端顯示 #04 … #09
+        'item': f'訂單屬性：{DASH_ATTRS[attr]}',
+        'sections': sections,
     }, json_dumps_params={'ensure_ascii': False})
 
 
@@ -2871,7 +2899,7 @@ def json_dashboard_options(request):
     styles = sorted({t for t in _load_style_master()['style_type_text'].dropna() if str(t).strip()})
     return JsonResponse({'factories': sorted(ftys), 'customers': [c for c in csts if c],
                          'styles': styles + ['TBA'],    # TBA = 款式主檔找不到的款
-                         'measures': DASH_MEASURES},
+                         'measures': [DASH_COUNT] + DASH_MEASURES},
                         json_dumps_params={'ensure_ascii': False})
 
 
