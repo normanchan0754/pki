@@ -253,10 +253,9 @@
                         if (r.key === 'output' && c.type === 'month') {
                             if (!res.editable) return numCell(v, 'c-month');
                             var fc = res.forecast[c.key];
-                            var act = res.actual[c.key] || 0;
                             return '<td class="c-month"><input class="inv-in' + (fc !== null && fc !== undefined ? ' has-val' : '') +
                                 '" type="number" step="any" data-month="' + c.key + '" value="' +
-                                (fc !== null && fc !== undefined ? fc : '') + '" placeholder="' + fmt(act) + '"></td>';
+                                (fc !== null && fc !== undefined ? fc : '') + '"></td>';
                         }
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
