@@ -1056,7 +1056,7 @@ class inventoryForecastView(TemplateView):
             myname='HALFYEAR', used_bool=True
         ).order_by('-mydesc').values_list('mydesc', 'mydesc')
         factory_rows = list(
-            Factory.objects.filter(used_bool=True, belong_text='PKI').order_by('name')
+            Factory.objects.filter(used_bool=True, belong_text__icontains='PKI').order_by('name')
             .values_list('name', 'belong_text')
         )
         factory_choices = []
