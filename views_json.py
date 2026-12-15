@@ -3359,14 +3359,10 @@ def json_inventory(request):
             forecast[month] = predicted_total if has_forecast else None
         done_actual = {month: (src['done'].get(month) or 0) for month in months}
 
-        # 預計值只採用按鈕計算後保存的 InvForecast；尚未計算的月份不自動帶入實際產值。
-        effective_forecast = {
-            month: (forecast[month] if forecast[month] is not None else 0)
-            for month in months
-        }
+        # 已保存的手動預計值優先；尚未輸入的月份沿用 DAILYFOB 實際產值。
         rows = calc_inventory(
             months1, months2, src['erp'], src['fcs'], src['actual'],
-            effective_forecast, open_val
+            forecast, open_val
         )
         # 完成列統計 PO_prog_cal E1M 登數分配金額／數量。
         done_values = dict(done_actual)
