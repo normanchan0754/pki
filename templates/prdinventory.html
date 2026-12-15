@@ -206,7 +206,7 @@
                     var r = res.rows.filter(function (x) { return x.key === k; })[0];
                     return cols.map(function (c) { return r.values[c.key]; });
                 };
-                var short = function (v) { return Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : v); };
+                var short = function (v) { return Math.round(v).toLocaleString('en-US'); };
                 charts.push(new Chart(document.getElementById('invChart'), {
                     data: {
                         labels: cols.map(function (c) { return c.label; }),
