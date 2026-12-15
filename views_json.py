@@ -3414,8 +3414,10 @@ def json_inventory_save(request):
         factories, editable, _ = _inv_factory_scope('F:' + factory)
         if not editable or factories != [factory]:
             raise ValueError('只允許儲存單一有效工廠的資料')
-        months = get_month_list_from_halfyear_tag(halfyear) + \\
-            get_month_list_from_halfyear_tag(_inv_next_halfyear(halfyear))
+        months = (
+            get_month_list_from_halfyear_tag(halfyear)
+            + get_month_list_from_halfyear_tag(_inv_next_halfyear(halfyear))
+        )
 
         def number(v, allow_none):
             if v is None or v == '':
