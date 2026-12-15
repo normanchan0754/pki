@@ -87,6 +87,14 @@
             <div class="card-body py-2 inv-filter">
                 <div class="row g-2 align-items-end">
                     <div class="col-lg-2 col-md-4 col-sm-6">
+                        <label class="form-label small text-secondary">廠區</label>
+                        <select class="form-select" id="invFactory">
+                            {% for value,label in factory_choices %}
+                                <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-sm-6">
                         <label class="form-label small text-secondary">起始半年度</label>
                         <select class="form-select" id="invHY">
                             {% for k,v in halfyear %}
@@ -107,6 +115,11 @@
                     <div class="col-auto">
                         <button class="btn btn-success" type="button" id="invSave" disabled>
                             <i class="bi bi-save me-1"></i>儲存並重新計算
+                        </button>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-outline-primary" type="button" id="invDoneCalc" title="完成金額／數量計算功能尚未啟用">
+                            <i class="bi bi-calculator me-1"></i>計算完成金額／數量
                         </button>
                     </div>
                     <div class="col-auto small text-secondary" id="invDirtyHint"></div>
@@ -169,7 +182,7 @@
             function destroyCharts() { charts.forEach(function (c) { c.destroy(); }); charts = []; }
 
             function setDirty(on) {
-                $('#invSave').prop('disabled', !on);
+                $('#invSave').prop('disabled', !on || !current || !current.editable);
                 $('#invDirtyHint').text(on ? '有尚未儲存的修改' : '');
             }
 
@@ -178,7 +191,7 @@
                 destroyCharts();
                 setDirty(false);
                 $('#invResult').html('<div class="text-secondary p-3">LOADING...</div>');
-                $.getJSON(URLS.data, {halfyear: $('#invHY').val(), mode: $('#invMode').val()}).done(function (res) {
+                $.getJSON(URLS.data, {halfyear: $('#invHY').val(), mode: $('#invMode').val(), factory: $('#invFactory').val()}).done(function (res) {
                     if (mySeq !== seq) return;
                     current = res;
                     render(res);
@@ -238,6 +251,7 @@
                         var v = r.values[c.key];
                         // 預計產值：月份欄可輸入
                         if (r.key === 'output' && c.type === 'month') {
+                            if (!res.editable) return numCell(v, 'c-month');
                             var fc = res.forecast[c.key];
                             var act = res.actual[c.key] || 0;
                             return '<td class="c-month"><input class="inv-in' + (fc !== null && fc !== undefined ? ' has-val' : '') +
@@ -246,6 +260,7 @@
                         }
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
+                            if (!res.editable) return numCell(v, 'c-open');
                             return '<td class="c-open"><input class="inv-in has-val" type="number" step="any" id="invOpening" value="' +
                                 (res.opening || 0) + '"></td>';
                         }
@@ -288,6 +303,7 @@
                     headers: {'X-CSRFToken': getCookie('csrftoken')},
                     data: JSON.stringify({
                         halfyear: current.halfyear, mode: current.mode,
+                        factory: current.factory.substring(2),
                         opening: opening === '' ? 0 : parseFloat(opening), forecast: forecast
                     })
                 }).done(function () {
@@ -304,7 +320,13 @@
             }
 
             $('#invRun').on('click', function () { if (confirmDiscard()) load(); });
-            $('#invHY, #invMode').on('change', function () { if (confirmDiscard()) load(); });
+            $('#invFactory, #invHY, #invMode').on('change', function () { if (confirmDiscard()) load(); });
+            $('#invDoneCalc').on('click', function () { alert('完成金額／數量計算功能尚未啟用。'); });
+            (function pickDefaultFactory() {
+                var sel = document.getElementById('invFactory');
+                var firstFactory = [].find.call(sel.options, function (o) { return o.value.indexOf('F:') === 0; });
+                if (firstFactory) sel.value = firstFactory.value;
+            })();
             $('#invSave').on('click', save);
             load();
         })();
