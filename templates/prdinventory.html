@@ -278,6 +278,7 @@
                 $('#invShowChart').on('change', function () { $('#invBody').toggleClass('inv-hide-chart', !this.checked); });
                 $('#invResult').find('.inv-in').on('change', function () {
                     if (!current || !current.editable) return;
+                    $(this).addClass('dirty');
                     save();
                 });
             }
@@ -295,7 +296,7 @@
                     factory: current.factory.substring(2)
                 };
                 var forecast = {};
-                $('#invResult input.forecast-in[data-month]').each(function () {
+                $('#invResult input.forecast-in.dirty[data-month]').each(function () {
                     var v = $(this).val();
                     forecast[$(this).data('month')] = v === '' ? null : parseFloat(v);
                 });
