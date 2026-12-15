@@ -97,6 +97,7 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     path('prd/inventory/', views.inventoryForecastView.as_view(), name='inventory_forecast'),  # 庫存預計
     path('prd/inventory/data/', views_json.json_inventory, name='json_inventory'),  # 庫存預計資料
     path('prd/inventory/save/', views_json.json_inventory_save, name='json_inventory_save'),  # 庫存預計：儲存期初 / 預計產值
+    path('prd/inventory/calculate/', views_json.json_inventory_calculate, name='json_inventory_calculate'),  # 庫存預計：計算指定月份的預計產值／產量
     path('prd/jsonanalysis/<str:halfyear>/<str:jsonstr>/<str:vorh>/<str:fieldlist>/', views_json.json_analysis,
          name='json_analysis'), # 分析報表吊掛e
     path('prd/jsonanalysisFMS/<str:halfyear>/<str:fieldlist>/', views_json.json_analysisFMS, name='json_analysisFMS'),
