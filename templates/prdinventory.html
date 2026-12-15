@@ -249,8 +249,11 @@
                         if (r.key === 'output' && c.type === 'month') {
                             if (!res.editable) return numCell(v, 'c-month');
                             var inputValue = (v === null || v === undefined) ? '' : v;
-                            return '<td class="c-month"><input class="inv-in forecast-in" type="number" step="any" ' +
-                                'data-month="' + esc(c.key) + '" value="' + esc(inputValue) + '" placeholder="-"></td>';
+                            var displayValue = inputValue === '' ? '' : Number(inputValue).toLocaleString('en-US', {
+                                minimumFractionDigits: 0, maximumFractionDigits: 2
+                            });
+                            return '<td class="c-month"><input class="inv-in forecast-in text-end" type="text" inputmode="decimal" ' +
+                                'data-month="' + esc(c.key) + '" value="' + esc(displayValue) + '" placeholder="-"></td>';
                         }
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
@@ -276,8 +279,23 @@
                 $('#invResult').html(html);
                 drawChart(res);
                 $('#invShowChart').on('change', function () { $('#invBody').toggleClass('inv-hide-chart', !this.checked); });
-                $('#invResult').find('.inv-in').on('change', function () {
+                $('#invResult').find('.inv-in').on('focus', function () {
+                    this.value = this.value.replace(/,/g, '');
+                }).on('blur change', function () {
                     if (!current || !current.editable) return;
+                    var raw = this.value.replace(/,/g, '').trim();
+                    if (raw === '') {
+                        this.value = '';
+                    } else {
+                        var number = Number(raw);
+                        if (!Number.isFinite(number)) {
+                            setSaveStatus('請輸入有效數字', true);
+                            return;
+                        }
+                        this.value = number.toLocaleString('en-US', {
+                            minimumFractionDigits: 0, maximumFractionDigits: 2
+                        });
+                    }
                     $(this).addClass('dirty');
                     save();
                 });
@@ -297,7 +315,7 @@
                 };
                 var forecast = {};
                 $('#invResult input.forecast-in.dirty[data-month]').each(function () {
-                    var v = $(this).val();
+                    var v = $(this).val().replace(/,/g, '').trim();
                     forecast[$(this).data('month')] = v === '' ? null : parseFloat(v);
                 });
                 var opening = $('#invOpening').val();
