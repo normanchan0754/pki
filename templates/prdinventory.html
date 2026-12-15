@@ -118,7 +118,7 @@
                         </button>
                     </div>
                     <div class="col-auto">
-                        <button class="btn btn-outline-primary" type="button" id="invDoneCalc" title="完成金額／數量計算功能尚未啟用">
+                        <button class="btn btn-outline-primary" type="button" id="invDoneCalc">
                             <i class="bi bi-calculator me-1"></i>計算完成金額／數量
                         </button>
                     </div>
@@ -132,7 +132,7 @@
             <ul>
                 <li>從所選的起始半年度起，連續兩個半年（12 個月）。每月庫存 = 上月庫存（第一個月用「期初」）＋ 本月產值 － 本月貨期訂單。</li>
                 <li>訂單依<b>貨期月份</b>統計，分開顯示 <b>實際單</b>（PO_ERP）與 <b>FCS</b>（POLIST 中 bulk_text = FCS）；排除 MPO 尾碼為 S、Q，以及 BUY 開頭為 S、P 的訂單。金額單位為<b>港幣</b>（PO_ERP 金額 × 7.8，與 POLIST 一致）。</li>
-                <li>產值取自 DAILYFOB 每月的 FOB / 數量（排除 MPO 尾碼 S、Q）。<b>預計產值</b>可在表格中直接輸入（藍框 = 已輸入）；沒有輸入的月份使用 DAILYFOB 的實際值。輸入過預計產值的月份，「完成」列會顯示 DAILYFOB 的實際完成。</li>
+                <li><b>預計產值／預計產量</b>：按「計算完成金額／數量」選擇月份後，按 DAILYFOB 的生產月份統計並寫入預計欄；未計算的月份不自動帶入。<b>完成金額／完成數量</b>：取 PO_prog_cal，限定 section_text = E1M，分別加總 qcamt_float／qc_int，按 crdmon_text 貨期月份顯示。</li>
                 <li>單一工廠的「期初」可在<b>累計庫存</b>列的「期初」欄輸入，金額與數量分開保存；選擇大工廠時，期初及預計產值均為旗下工廠合計，只供查看，不會另存累計資料。</li>
                 <li>半年合計：累計訂單、累計庫存取該半年最後一個月；其餘為各月相加。年合計的累計庫存為兩個半年期末庫存相加，累計訂單不顯示。</li>
                 <li>負數以紅字顯示；0 顯示為「-」。</li>
@@ -147,7 +147,8 @@
         (function () {
             var URLS = {
                 data: "{% url 'pkiapp:json_inventory' %}",
-                save: "{% url 'pkiapp:json_inventory_save' %}"
+                save: "{% url 'pkiapp:json_inventory_save' %}",
+                calculate: "{% url 'pkiapp:json_inventory_calculate' %}"
             };
 
             function esc(t) { return $('<div>').text(t).html(); }
@@ -251,11 +252,7 @@
                         var v = r.values[c.key];
                         // 預計產值：月份欄可輸入
                         if (r.key === 'output' && c.type === 'month') {
-                            if (!res.editable) return numCell(v, 'c-month');
-                            var fc = res.forecast[c.key];
-                            return '<td class="c-month"><input class="inv-in' + (fc !== null && fc !== undefined ? ' has-val' : '') +
-                                '" type="number" step="any" data-month="' + c.key + '" value="' +
-                                (fc !== null && fc !== undefined ? fc : '') + '"></td>';
+                            return numCell(v, 'c-month');
                         }
                         // 累計庫存的「期初」：可輸入
                         if (r.key === 'inventory' && c.type === 'open') {
@@ -320,7 +317,56 @@
 
             $('#invRun').on('click', function () { if (confirmDiscard()) load(); });
             $('#invFactory, #invHY, #invMode').on('change', function () { if (confirmDiscard()) load(); });
-            $('#invDoneCalc').on('click', function () { alert('完成金額／數量計算功能尚未啟用。'); });
+            $('#invDoneCalc').on('click', function () {
+                if (!current || !current.editable) {
+                    alert('請選擇單一工廠，不能對大工廠彙總資料執行計算。');
+                    return;
+                }
+                if (!confirmDiscard()) return;
+                var months = current.months || [];
+                var checks = months.map(function (m) {
+                    return '<label class="form-check form-check-inline me-3 mb-2">' +
+                        '<input class="form-check-input inv-calc-month" type="checkbox" value="' + esc(m) + '" checked> ' +
+                        '<span class="form-check-label">' + esc(m) + '</span></label>';
+                }).join('');
+                var modalHtml = '<div class="modal fade" id="invCalcModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered">' +
+                    '<div class="modal-content"><div class="modal-header py-2"><h6 class="modal-title">選擇要更新的月份</h6>' +
+                    '<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>' +
+                    '<div class="modal-body"><div class="mb-2 small text-secondary">按所選月份的 DAILYFOB 生產月份統計，更新預計產值／預計產量。</div>' +
+                    '<div class="mb-2"><button type="button" class="btn btn-sm btn-outline-secondary" id="invCalcAll">全選</button> ' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" id="invCalcNone">全不選</button></div>' +
+                    '<div>' + checks + '</div></div><div class="modal-footer py-2">' +
+                    '<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>' +
+                    '<button type="button" class="btn btn-sm btn-primary" id="invCalcConfirm">開始計算並更新</button>' +
+                    '</div></div></div></div>';
+                $('#invCalcModal').remove();
+                $('body').append(modalHtml);
+                var modalEl = document.getElementById('invCalcModal');
+                var modal = new bootstrap.Modal(modalEl);
+                $('#invCalcAll').on('click', function () { $('.inv-calc-month').prop('checked', true); });
+                $('#invCalcNone').on('click', function () { $('.inv-calc-month').prop('checked', false); });
+                $('#invCalcConfirm').on('click', function () {
+                    var selected = $('.inv-calc-month:checked').map(function () { return this.value; }).get();
+                    if (!selected.length) { alert('請至少選擇一個月份。'); return; }
+                    var btn = $(this).prop('disabled', true).text('計算中...');
+                    $.ajax({
+                        url: URLS.calculate, type: 'POST', contentType: 'application/json',
+                        headers: {'X-CSRFToken': getCookie('csrftoken')},
+                        data: JSON.stringify({
+                            factory: current.factory.substring(2), halfyear: current.halfyear,
+                            mode: current.mode, months: selected
+                        })
+                    }).done(function () {
+                        modal.hide();
+                        load();
+                    }).fail(function (xhr) {
+                        var msg = (xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status);
+                        alert('計算更新失敗：' + msg);
+                        btn.prop('disabled', false).text('開始計算並更新');
+                    });
+                });
+                modal.show();
+            });
             (function pickDefaultFactory() {
                 var sel = document.getElementById('invFactory');
                 var firstFactory = [].find.call(sel.options, function (o) { return o.value.indexOf('F:') === 0; });
