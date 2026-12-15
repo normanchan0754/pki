@@ -364,7 +364,7 @@
                 var months = current.months || [];
                 var checks = months.map(function (m) {
                     return '<label class="form-check form-check-inline me-3 mb-2">' +
-                        '<input class="form-check-input inv-calc-month" type="checkbox" value="' + esc(m) + '" checked> ' +
+                        '<input class="form-check-input inv-calc-month" type="checkbox" value="' + esc(m) + '"> ' +
                         '<span class="form-check-label">' + esc(m) + '</span></label>';
                 }).join('');
                 var modalHtml = '<div class="modal fade" id="invCalcModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered">' +
