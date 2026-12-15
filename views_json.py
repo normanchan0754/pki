@@ -3411,8 +3411,8 @@ def json_inventory_save(request):
         factory = payload.get('factory', '')
         if not _INV_HALFYEAR_RE.match(halfyear) or mode not in INV_MODES:
             raise ValueError('參數錯誤')
-        valid_factories = set(_pki_factories())
-        if factory not in valid_factories:
+        factories, editable, _ = _inv_factory_scope('F:' + factory)
+        if not editable or factories != [factory]:
             raise ValueError('只允許儲存單一有效工廠的資料')
         months = get_month_list_from_halfyear_tag(halfyear) + \\
             get_month_list_from_halfyear_tag(_inv_next_halfyear(halfyear))
