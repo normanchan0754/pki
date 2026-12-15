@@ -3252,7 +3252,7 @@ def _inv_float(v):
 def _inv_factory_scope(factory_key):
     """解析庫存預計的工廠篩選：F:單一工廠；G:大工廠（belong_text）。"""
     factory_rows = list(
-        Factory.objects.filter(used_bool=True, belong_text='PKI')
+        Factory.objects.filter(used_bool=True, belong_text__icontains='PKI')
         .order_by('name').values_list('name', 'belong_text')
     )
     if factory_key.startswith('F:'):
