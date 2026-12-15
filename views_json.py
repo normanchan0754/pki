@@ -3280,10 +3280,23 @@ def _inv_load(months, factories):
     act = act.order_by().values('fty_text', 'pmon_str').annotate(
         amt=Sum('fob_float'), qty=Sum('qty_int'))
 
+    # 完成金額／數量：PO_prog_cal 登數分配，按 E1M、調控分廠及貨期月份統計。
+    done_rows = (PO_prog_cal.objects.filter(
+        section_text='E1M', crdmon_text__in=months, ftyname_text__in=factories
+    ).order_by().values('ftyname_text', 'crdmon_text').annotate(
+        amt=Sum('qcamt_float'), qty=Sum('qc_int')
+    ))
+
     data = {
-        'amt': {'erp': {}, 'fcs': {}, 'actual': {}, 'actual_by_factory': {}},
-        'qty': {'erp': {}, 'fcs': {}, 'actual': {}, 'actual_by_factory': {}},
+        'amt': {'erp': {}, 'fcs': {}, 'actual': {}, 'actual_by_factory': {}, 'done': {}},
+        'qty': {'erp': {}, 'fcs': {}, 'actual': {}, 'actual_by_factory': {}, 'done': {}},
     }
+    for row in done_rows:
+        factory, month = row['ftyname_text'], row['crdmon_text']
+        for mode, value in (('amt', row['amt']), ('qty', row['qty'])):
+            bucket = data[mode]['done']
+            bucket[month] = (bucket.get(month) or 0) + (_inv_float(value) or 0)
+
     for rows, key, factory_field, mon_field, rate in (
         (erp, 'erp', 'ftyname_text', 'crdmon_text', OA_ERP_TO_POLIST_RATE),
         (fcs, 'fcs', 'planfty_text', 'crdmon_text', 1),
@@ -3334,34 +3347,28 @@ def json_inventory(request):
             (row.factory, row.month): _inv_float(getattr(row, fcst_field))
             for row in InvForecast.objects.filter(factory__in=factories, month__in=months)
         }
-        forecast, done_actual = {}, {}
+        forecast = {}
         for month in months:
             predicted_total = 0
-            completed_total = 0
-            has_manual_forecast = False
+            has_forecast = False
             for factory in factories:
                 manual_value = saved_forecasts.get((factory, month))
-                actual_value = (src['actual_by_factory'].get(factory, {}).get(month) or 0)
-                # 完成金額／數量直接取 DAILYFOB 實際值，不依賴是否已輸入預計值。
-                completed_total += actual_value
                 if manual_value is not None:
-                    has_manual_forecast = True
+                    has_forecast = True
                     predicted_total += manual_value
-                else:
-                    predicted_total += actual_value
-            forecast[month] = predicted_total if has_manual_forecast else None
-            done_actual[month] = completed_total
+            forecast[month] = predicted_total if has_forecast else None
+        done_actual = {month: (src['done'].get(month) or 0) for month in months}
 
-        # 大工廠的預計值 = 各工廠手動預計值 + 未設定工廠的實際產值。
+        # 預計值只採用按鈕計算後保存的 InvForecast；尚未計算的月份不自動帶入實際產值。
         effective_forecast = {
-            month: (forecast[month] if forecast[month] is not None else (src['actual'].get(month) or 0))
+            month: (forecast[month] if forecast[month] is not None else 0)
             for month in months
         }
         rows = calc_inventory(
             months1, months2, src['erp'], src['fcs'], src['actual'],
             effective_forecast, open_val
         )
-        # 完成列統計所選工廠的 DAILYFOB 實際完成量。
+        # 完成列統計 PO_prog_cal E1M 登數分配金額／數量。
         done_values = dict(done_actual)
         for half_key, half_months in (('h1', months1), ('h2', months2)):
             present = [done_values[month] for month in half_months if done_values[month] is not None]
@@ -3400,6 +3407,41 @@ def json_inventory(request):
         'opening': open_val,
     }, json_dumps_params={'ensure_ascii': False})
 
+
+
+def json_inventory_calculate(request):
+    """按鈕計算：將選定月份的 DAILYFOB 生產月實際產值／產量寫入預計欄。"""
+    import json as _json
+    if request.method != 'POST':
+        return JsonResponse({'error': '只接受 POST'}, status=405,
+                            json_dumps_params={'ensure_ascii': False})
+    try:
+        payload = _json.loads(request.body or b'{}')
+        factory = str(payload.get('factory') or '')
+        mode = payload.get('mode')
+        months = payload.get('months') or []
+        if mode not in INV_MODES:
+            raise ValueError('顯示方式錯誤')
+        factories, editable, _ = _inv_factory_scope('F:' + factory)
+        if not editable or factories != [factory]:
+            raise ValueError('只允許單一工廠執行計算')
+        allowed = set(get_month_list_from_halfyear_tag(payload.get('halfyear', '')))
+        allowed.update(get_month_list_from_halfyear_tag(_inv_next_halfyear(payload.get('halfyear', ''))))
+        if not months or any(m not in allowed for m in months):
+            raise ValueError('請選擇有效的更新月份')
+        source = _inv_load(months, factories)[mode]['actual']
+        field = 'fcst_amt' if mode == 'amt' else 'fcst_qty'
+        scale = Decimal('0.01') if mode == 'amt' else Decimal('1')
+        with transaction.atomic():
+            for month in months:
+                value = Decimal(str(source.get(month) or 0)).quantize(scale)
+                InvForecast.objects.update_or_create(
+                    factory=factory, month=month, defaults={field: value}
+                )
+        return JsonResponse({'success': True, 'updated': len(months)})
+    except Exception as exc:
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=400,
+                            json_dumps_params={'ensure_ascii': False})
 
 def json_inventory_save(request):
     """POST JSON {halfyear, mode, factory: 工廠名稱, opening, forecast: {月份: 數字或 null}}"""
