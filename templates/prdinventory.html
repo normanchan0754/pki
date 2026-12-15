@@ -274,11 +274,10 @@
                     '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="invShowChart" checked>' +
                     '<label class="form-check-label" for="invShowChart">顯示圖表</label></div></div>' +
                     '<div class="inv-card"><div class="inv-card-body">' +
-                    '<div class="inv-chart-box"><canvas id="invChart"></canvas></div>' +
                     '<div class="inv-scroll"><table class="inv-table"><thead>' + head + '</thead><tbody>' + body +
-                    '</tbody></table></div>
-                    <div class="inv-chart-box"><canvas id="invChart"></canvas></div>
-                    </div></div></div>';
+                    '</tbody></table></div>' +
+                    '<div class="inv-chart-box"><canvas id="invChart"></canvas></div>' +
+                    '</div></div></div>';
 
                 $('#invResult').html(html);
                 drawChart(res);
