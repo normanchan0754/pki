@@ -190,6 +190,7 @@
                 $.getJSON(URLS.data, {halfyear: $('#invHY').val(), mode: $('#invMode').val(), factory: $('#invFactory').val()}).done(function (res) {
                     if (mySeq !== seq) return;
                     current = res;
+                    $('#invDoneCalc').toggle(!!res.can_edit_forecast);
                     render(res);
                 }).fail(function (xhr) {
                     if (mySeq !== seq) return;
