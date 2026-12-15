@@ -3158,6 +3158,12 @@ from django.db import transaction
 from .models.models_inventory import InvOpening, InvForecast
 
 INV_MODES = {'amt': '金額', 'qty': '數量'}
+
+def _inv_has_model_change_permission(request, model):
+    """使用 Django 自動建立的模型 change permission。"""
+    codename = f'{model._meta.app_label}.change_{model._meta.model_name}'
+    return request.user.is_authenticated and request.user.has_perm(codename)
+
 _INV_HALFYEAR_RE = re.compile(r'^\d{4}-(1st|2nd)$')
 
 
@@ -3394,6 +3400,8 @@ def json_inventory(request):
     return JsonResponse({
         'halfyear': halfyear, 'next_halfyear': half2, 'mode': mode, 'unit': unit,
         'factory': factory_key, 'factory_label': factory_label, 'editable': editable,
+        'can_edit_opening': _inv_has_model_change_permission(request, InvOpening),
+        'can_edit_forecast': _inv_has_model_change_permission(request, InvForecast),
         'title': f'{factory_label}｜{halfyear} ～ {half2}',
         'columns': columns,
         'rows': [{'key': k, 'label': lb, 'level': lv, 'values': rows[k]} for k, lb, lv in labels],
@@ -3410,6 +3418,9 @@ def json_inventory_calculate(request):
     import json as _json
     if request.method != 'POST':
         return JsonResponse({'error': '只接受 POST'}, status=405,
+                            json_dumps_params={'ensure_ascii': False})
+    if not _inv_has_model_change_permission(request, InvForecast):
+        return JsonResponse({'error': '沒有修改預計產值／產量的權限'}, status=403,
                             json_dumps_params={'ensure_ascii': False})
     try:
         payload = _json.loads(request.body or b'{}')
@@ -3449,6 +3460,14 @@ def json_inventory_save(request):
         payload = _json.loads(request.body or b'{}')
         halfyear, mode = payload.get('halfyear', ''), payload.get('mode', '')
         factory = payload.get('factory', '')
+        can_edit_opening = _inv_has_model_change_permission(request, InvOpening)
+        can_edit_forecast = _inv_has_model_change_permission(request, InvForecast)
+        if 'opening' in payload and not can_edit_opening:
+            return JsonResponse({'error': '沒有修改期初庫存的權限'}, status=403,
+                                json_dumps_params={'ensure_ascii': False})
+        if payload.get('forecast') and not can_edit_forecast:
+            return JsonResponse({'error': '沒有修改預計產值／產量的權限'}, status=403,
+                                json_dumps_params={'ensure_ascii': False})
         if not _INV_HALFYEAR_RE.match(halfyear) or mode not in INV_MODES:
             raise ValueError('參數錯誤')
         factories, editable, _ = _inv_factory_scope('F:' + factory)
@@ -3481,15 +3500,17 @@ def json_inventory_save(request):
     open_field, fcst_field = ('open_amt', 'fcst_amt') if mode == 'amt' else ('open_qty', 'fcst_qty')
     scale = Decimal('0.01') if mode == 'amt' else Decimal('1')
     with transaction.atomic():
-        InvOpening.objects.update_or_create(
-            factory=factory, halfyear=halfyear,
-            defaults={open_field: opening.quantize(scale)}
-        )
-        for month, value in forecast.items():
-            InvForecast.objects.update_or_create(
-                factory=factory, month=month,
-                defaults={fcst_field: value.quantize(scale) if value is not None else None}
+        if 'opening' in payload:
+            InvOpening.objects.update_or_create(
+                factory=factory, halfyear=halfyear,
+                defaults={open_field: opening.quantize(scale)}
             )
+        if 'forecast' in payload:
+            for month, value in forecast.items():
+                InvForecast.objects.update_or_create(
+                    factory=factory, month=month,
+                    defaults={fcst_field: value.quantize(scale) if value is not None else None}
+                )
     return JsonResponse({'success': True})
 
 
