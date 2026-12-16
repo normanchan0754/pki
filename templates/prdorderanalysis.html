@@ -37,6 +37,12 @@
         }
         .ms-menu label:hover { background: #f1f3f5; }
         .ms-menu hr { margin: 4px 0; }
+        /* 分廠欄位顏色 */
+        .oa-table .fty-a { color: #0d6efd; font-weight: 600; }
+        .oa-table .fty-b { color: #198754; font-weight: 600; }
+        .oa-table .fty-c { color: #d63384; font-weight: 600; }
+        .oa-table .fty-ttl { color: #212529; font-weight: 700; }
+
         @media (min-width: 1200px) {
             .oa-filter .row { flex-wrap: nowrap; }
             .oa-filter .row > [class*="col"] { min-width: 0; }
@@ -156,9 +162,9 @@
         </div>
         <div class="tab-pane fade" id="oaCatalogTab">
           <div class="card shadow-sm mb-3"><div class="card-body oa-filter"><div class="row g-2 align-items-end">
-            <div class="col-md-4"><label class="form-label">SEASON</label><select id="oaCatSeason" class="form-select form-select-sm" multiple size="4"></select></div>
-            <div class="col-md-3"><label class="form-label">FACTORY</label><select id="oaCatFactory" class="form-select form-select-sm" multiple size="3"><option>A</option><option>B</option><option>C</option></select></div>
-            <div class="col-md-3"><label class="form-label">CATALOG</label><select id="oaCatType" class="form-select form-select-sm" multiple size="3"><option selected>SEASON</option><option selected>CST</option><option selected>TYPE</option></select></div>
+            <div class="col-md-4"><label class="form-label">SEASON</label><div class="ms" id="oaCatSeason"></div></div>
+            <div class="col-md-3"><label class="form-label">FACTORY</label><div class="ms" id="oaCatFactory"></div></div>
+            <div class="col-md-3"><label class="form-label">CATALOG</label><div class="ms" id="oaCatType"></div></div>
             <div class="col-md-2"><button class="btn btn-primary btn-sm w-100" id="oaCatRun">查詢</button></div>
           </div></div></div>
           <div id="oaCatalogResult"><div class="text-secondary p-3">請選擇條件後按「查詢」</div></div>
@@ -417,24 +423,39 @@
     <script>
     (function(){
       var api="{% url 'pkiapp:json_orderanalysis_catalog' %}";
-      function vals(id){return Array.from(document.getElementById(id).selectedOptions).map(function(o){return o.value;});}
       function esc(v){return $('<div>').text(v==null?'':String(v)).html();}
+      function Multi(root, noAll){
+        this.root=root;this.items=[];this.selected={};this.noAll=!!noAll;
+        root.innerHTML='<button type="button" class="ms-btn"></button><div class="ms-menu"></div>';
+        this.btn=root.querySelector('.ms-btn');this.menu=root.querySelector('.ms-menu');var self=this;
+        this.btn.addEventListener('click',function(e){e.stopPropagation();var open=!root.classList.contains('open');document.querySelectorAll('.ms.open').forEach(function(m){m.classList.remove('open');});if(open)root.classList.add('open');});
+        this.menu.addEventListener('click',function(e){e.stopPropagation();});
+        this.menu.addEventListener('change',function(e){if(e.target.dataset.all){self.selected={};}else if(e.target.checked){self.selected[e.target.value]=true;}else{delete self.selected[e.target.value];}self.render();});
+        this.render();
+      }
+      Multi.prototype.setItems=function(items,defaults){this.items=items||[];this.selected={};(defaults||[]).forEach(v=>{if(this.items.indexOf(v)>=0)this.selected[v]=true;});this.render();};
+      Multi.prototype.values=function(){var self=this;return this.items.filter(function(v){return !!self.selected[v];});};
+      Multi.prototype.render=function(){var self=this,vals=this.values(),html='';if(!this.noAll){html+='<label><input type="checkbox" data-all="1"'+(!vals.length?' checked':'')+'> 全部</label><hr>';}this.items.forEach(function(v){html+='<label><input type="checkbox" value="'+esc(v)+'"'+(self.selected[v]?' checked':'')+'> '+esc(v)+'</label>';});this.menu.innerHTML=html;this.btn.textContent=vals.length?(vals.length<=2?vals.join(', '):vals.slice(0,2).join(', ')+' +'+(vals.length-2)):(this.noAll?'請選擇':'全部');};
       function fmt(v,d){return v==null||isNaN(v)?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
       function render(res){
         var ms=[['styles','款數',0],['qty','件數',0],['amt','AMT',0],['amt_pcs','AMT/PCS',2],['pcs_count','PCS/COUNT',1]], html='';
         res.sections.forEach(function(s){
           html+='<div class="oa-card"><div class="oa-card-title">'+esc(s.name)+'</div><div class="oa-scroll"><table class="oa-table"><thead><tr><th rowspan="2">'+esc(s.name)+'</th>';
           ms.forEach(function(m){html+='<th colspan="4" class="num">'+m[1]+'</th>';});html+='</tr><tr>';
-          ms.forEach(function(){['A','B','C','TTL'].forEach(function(f){html+='<th class="num">'+f+'</th>';});});html+='</tr></thead><tbody>';
-          function row(label,v,total){html+='<tr'+(total?' class="is-total"':'')+'><td class="grp">'+esc(label)+'</td>';ms.forEach(function(m){['A','B','C','TTL'].forEach(function(f){html+='<td class="num">'+fmt(v[f][m[0]],m[2])+'</td>';});});html+='</tr>';}
+          ms.forEach(function(){['A','B','C','TTL'].forEach(function(f){html+='<th class="num fty-'+f.toLowerCase()+'">'+f+'</th>';});});html+='</tr></thead><tbody>';
+          function row(label,v,total){html+='<tr'+(total?' class="is-total"':'')+'><td class="grp">'+esc(label)+'</td>';ms.forEach(function(m){['A','B','C','TTL'].forEach(function(f){html+='<td class="num fty-'+f.toLowerCase()+'">'+fmt(v[f][m[0]],m[2])+'</td>';});});html+='</tr>';}
           s.groups.forEach(function(g){row(g.label,g.factories,false);});row('TTL',s.total,true);html+='</tbody></table></div></div>';
         });$('#oaCatalogResult').html(html||'<div class="text-secondary p-3">沒有符合條件的資料</div>');
       }
-      function run(){var seasons=vals('oaCatSeason');if(!seasons.length){$('#oaCatalogResult').html('<div class="text-danger p-3">請選擇 SEASON</div>');return;}
+      function run(){var seasons=catSeason.values();if(!seasons.length){$('#oaCatalogResult').html('<div class="text-danger p-3">請選擇 SEASON</div>');return;}
         $('#oaCatalogResult').html('<div class="text-secondary p-3">LOADING...</div>');
-        $.getJSON(api,{season:seasons.join(','),fty:vals('oaCatFactory').join(','),catalog:vals('oaCatType').join(',')}).done(render).fail(function(x){$('#oaCatalogResult').text((x.responseJSON&&x.responseJSON.error)||('HTTP '+x.status));});
+        $.getJSON(api,{season:seasons.join(','),fty:catFactory.values().join(','),catalog:catType.values().join(',')}).done(render).fail(function(x){$('#oaCatalogResult').text((x.responseJSON&&x.responseJSON.error)||('HTTP '+x.status));});
       }
-      $.getJSON("{% url 'pkiapp:json_orderanalysis_options' %}").done(function(r){(r.seasons||[]).forEach(function(s){$('#oaCatSeason').append($('<option>').val(s).text(s));});if(r.seasons&&r.seasons.length)$('#oaCatSeason option:first').prop('selected',true);});
+      var catSeason=new Multi(document.getElementById('oaCatSeason'),true);
+      var catFactory=new Multi(document.getElementById('oaCatFactory'),false);
+      var catType=new Multi(document.getElementById('oaCatType'),false);
+      $.getJSON("{% url 'pkiapp:json_orderanalysis_options' %}").done(function(r){catSeason.setItems(r.seasons||[],(r.seasons||[]).length?[r.seasons[0]]:[]);});
+      catFactory.setItems(['A','B','C']);catType.setItems(['SEASON','CST','TYPE'],['SEASON','CST','TYPE']);
       $('#oaCatRun').on('click',run);$('button[data-bs-target="#oaCatalogTab"]').on('shown.bs.tab',function(){if(!$('#oaCatalogResult').data('loaded')){$('#oaCatalogResult').data('loaded',true);run();}});
     })();
     </script>
