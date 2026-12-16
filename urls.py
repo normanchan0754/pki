@@ -94,6 +94,7 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     path('prd/orderanalysis/', views.orderAnalysisView.as_view(), name='orderanalysis'),  # 訂單分析
     path('prd/orderanalysis/data/', views_json.json_orderanalysis, name='json_orderanalysis'),  # 訂單分析資料
     path('prd/orderanalysis/options/', views_json.json_orderanalysis_options, name='json_orderanalysis_options'),  # 訂單分析篩選選項
+    path('prd/orderanalysis/catalog-data/', views_json.json_orderanalysis_catalog, name='json_orderanalysis_catalog'),  # 分類統計
     path('prd/inventory/', views.inventoryForecastView.as_view(), name='inventory_forecast'),  # 庫存預計
     path('prd/inventory/data/', views_json.json_inventory, name='json_inventory'),  # 庫存預計資料
     path('prd/inventory/save/', views_json.json_inventory_save, name='json_inventory_save'),  # 庫存預計：儲存期初 / 預計產值
