@@ -2968,6 +2968,70 @@ def oa_convert_erp(erp_df):
     return erp_df
 
 
+
+
+def _oa_load_catalog(seasons, ftys):
+    """新報表專用：保留 SEASON 欄位，FTY 僅使用資料庫實際 A/B/C。"""
+    erp = _oa_apply_rules(PO_erp.objects.filter(season_text__in=seasons, ftyname_text__in=['A', 'B', 'C']))
+    fcs = _oa_apply_rules(Polist.objects.filter(bulk_text=OA_BULK_TYPE, sea_text__in=seasons, planfty_text__in=['A', 'B', 'C']))
+    if ftys:
+        erp = erp.filter(ftyname_text__in=ftys)
+        fcs = fcs.filter(planfty_text__in=ftys)
+    erp_df = pd.DataFrame.from_records(erp.values('season_text', 'customer_text', 'ftyname_text', 'prodtype_text', 'ftystyle_text', 'style_text').annotate(qty=Sum('poqty_int'), amt=Sum('amt_dec')))
+    fcs_df = pd.DataFrame.from_records(fcs.values('sea_text', 'customer_text', 'planfty_text', 'prodtype_text', 'series_text', 'ftystyle_text', 'style_text').annotate(qty=Sum('poqty_int'), amt=Sum('amt_dec')))
+    erp_df = erp_df.rename(columns={'season_text': 'season', 'customer_text': 'customer', 'ftyname_text': 'factory', 'prodtype_text': 'prodtype'})
+    fcs_df = fcs_df.rename(columns={'sea_text': 'season', 'customer_text': 'customer', 'planfty_text': 'factory', 'prodtype_text': 'prodtype', 'series_text': 'series'})
+    return oa_convert_erp(erp_df), fcs_df
+
+
+def _oa_prepare_catalog(erp_df, fcs_df, master):
+    frames = [df for df in (erp_df, fcs_df) if df is not None and not df.empty]
+    if not frames:
+        return pd.DataFrame(columns=['season', 'customer', 'factory', 'prodtype', 'style', 'similar', 'qty', 'amt'])
+    data = pd.concat(frames, ignore_index=True)
+    data['style'] = data['ftystyle_text'].where(data['ftystyle_text'].fillna('') != '', data['style_text']).fillna('')
+    data = data.merge(master[['style_text', 'Similar_text']], left_on='style', right_on='style_text', how='left')
+    data['similar'] = data['Similar_text'].where(data['Similar_text'].fillna('') != '', data['style'])
+    for col in ('season', 'customer', 'factory', 'prodtype'):
+        data[col] = data[col].fillna('').replace('', 'TBA')
+    data['qty'] = pd.to_numeric(data['qty'], errors='coerce').fillna(0).astype(float)
+    data['amt'] = pd.to_numeric(data['amt'], errors='coerce').fillna(0).astype(float)
+    return data[['season', 'customer', 'factory', 'prodtype', 'style', 'similar', 'qty', 'amt']]
+
+
+def _oa_catalog_metrics(df):
+    qty, amt = float(df['qty'].sum()), float(df['amt'].sum())
+    styles = int(df['similar'].nunique())
+    return {'styles': styles, 'qty': qty, 'amt': amt, 'amt_pcs': amt / qty if qty else None, 'pcs_count': qty / styles if styles else None}
+
+
+def json_orderanalysis_catalog(request):
+    """新分頁分類統計：按 SEASON / CST / TYPE 分段，工廠欄固定 A、B、C、TTL。"""
+    seasons = _split_csv(request.GET.get('season'))
+    ftys = [f for f in _split_csv(request.GET.get('fty')) if f in ('A', 'B', 'C')]
+    catalogs = [c for c in _split_csv(request.GET.get('catalog')) if c in ('SEASON', 'CST', 'TYPE')]
+    if not seasons:
+        return JsonResponse({'error': '請至少選擇一個 SEASON'}, status=400, json_dumps_params={'ensure_ascii': False})
+    try:
+        data = _oa_prepare_catalog(*_oa_load_catalog(seasons, ftys), _oa_style_master())
+        dimensions = {'SEASON': 'season', 'CST': 'customer', 'TYPE': 'prodtype'}
+        sections = []
+        for catalog in catalogs:
+            col = dimensions[catalog]
+            groups = []
+            for label, group in data.groupby(col, dropna=False):
+                values = {factory: _oa_catalog_metrics(group[group['factory'] == factory]) for factory in ('A', 'B', 'C')}
+                values['TTL'] = _oa_catalog_metrics(group)
+                groups.append({'label': str(label), 'factories': values})
+            groups.sort(key=lambda x: -(x['factories']['TTL']['amt'] or 0))
+            total = {factory: _oa_catalog_metrics(data if factory == 'TTL' else data[data['factory'] == factory]) for factory in ('A', 'B', 'C', 'TTL')}
+            sections.append({'name': catalog, 'groups': groups, 'total': total})
+    except Exception as exc:
+        logger.exception('json_orderanalysis_catalog failed: %s', request.GET.dict())
+        return JsonResponse({'error': f'{type(exc).__name__}: {exc}'}, status=500, json_dumps_params={'ensure_ascii': False})
+    return JsonResponse({'sections': sections}, json_dumps_params={'ensure_ascii': False})
+
+
 def _oa_load(seasons, ftys, csts):
     """
     讀取兩個來源並統一欄位：
