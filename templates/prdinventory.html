@@ -42,6 +42,7 @@
         .inv-hide-chart .inv-chart-box { display: none; }
 
         /* 表格 */
+        .inv-grid-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
         .inv-scroll { overflow-x: auto; scrollbar-width: thin; }
         .inv-scroll::-webkit-scrollbar { height: 6px; }
         .inv-scroll::-webkit-scrollbar-thumb { background: #ced4da; border-radius: 3px; }
@@ -138,6 +139,7 @@
     </div>
 
     <script src="{% static 'js/chart/dist/chart.min.js' %}"></script>
+    <script src="{% static 'js/xlsx.full.min.js' %}"></script>
     <script>
         (function () {
             var URLS = {
@@ -232,6 +234,45 @@
                 }));
             }
 
+            // ---------- 導出目前 DATA GRID 為 XLSX ----------
+            function exportInventoryExcel(res) {
+                if (!window.XLSX) {
+                    alert('Excel 導出元件尚未載入，請刷新頁面後再試。');
+                    return;
+                }
+                var aoa = [];
+                aoa.push([res.title || '庫存預計']);
+                aoa.push(['單位', res.unit || '', '顯示方式', res.mode === 'qty' ? '數量' : '金額']);
+                aoa.push([]);
+                aoa.push(['項目'].concat(res.columns.map(function (c) { return c.label; })));
+
+                res.rows.forEach(function (row) {
+                    var values = res.columns.map(function (col) {
+                        var value = row.values ? row.values[col.key] : null;
+                        if (row.key === 'output' && col.type === 'month') {
+                            var input = document.querySelector('#invResult input.forecast-in[data-month="' + col.key + '"]');
+                            if (input) value = input.value.replace(/,/g, '').trim();
+                        } else if (row.key === 'inventory' && col.type === 'open') {
+                            var openingInput = document.getElementById('invOpening');
+                            if (openingInput) value = openingInput.value.replace(/,/g, '').trim();
+                        }
+                        if (value === '' || value === null || value === undefined) return null;
+                        var number = (typeof value === 'number') ? value : Number(String(value).replace(/,/g, '').trim());
+                        return Number.isFinite(number) ? number : String(value);
+                    });
+                    aoa.push([row.label].concat(values));
+                });
+
+                var ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws['!cols'] = [{ wch: 20 }].concat(res.columns.map(function () { return { wch: 15 }; }));
+                ws['!freeze'] = { xSplit: 1, ySplit: 4 };
+                var wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, '庫存預計');
+                var safeName = (res.factory_label || '庫存預計').replace(/[\\/:*?"<>|]/g, '_');
+                var fileName = safeName + '_' + (res.halfyear || '') + '_' + (res.mode || 'amt') + '.xlsx';
+                XLSX.writeFile(wb, fileName);
+            }
+
             // ---------- 表格 ----------
             function render(res) {
                 var cols = res.columns;
@@ -274,6 +315,8 @@
                     '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="invShowChart" checked>' +
                     '<label class="form-check-label" for="invShowChart">顯示圖表</label></div></div>' +
                     '<div class="inv-card"><div class="inv-card-body">' +
+                    '<div class="inv-grid-toolbar"><button type="button" class="btn btn-sm btn-outline-success" id="invExportExcel">' +
+                    '<i class="bi bi-file-earmark-excel me-1"></i>導出 Excel</button></div>' +
                     '<div class="inv-scroll"><table class="inv-table"><thead>' + head + '</thead><tbody>' + body +
                     '</tbody></table></div>' +
                     '<div class="inv-chart-box"><canvas id="invChart"></canvas></div>' +
@@ -281,6 +324,7 @@
 
                 $('#invResult').html(html);
                 drawChart(res);
+                $('#invExportExcel').on('click', function () { exportInventoryExcel(res); });
                 $('#invShowChart').on('change', function () { $('#invBody').toggleClass('inv-hide-chart', !this.checked); });
                 $('#invResult').find('.inv-in').on('focus', function () {
                     this.value = this.value.replace(/,/g, '');
