@@ -111,6 +111,7 @@
             <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-graph-up-arrow me-2"></i>訂單分析</h5>
         </div>
 
+        <ul class="nav nav-tabs mb-3"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#oaCompareTab">訂單比較</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#oaCatalogTab">分類統計</button></li></ul><div class="tab-content"><div class="tab-pane fade show active" id="oaCompareTab">
         <div class="card shadow-sm mb-3">
             <div class="card-body py-2 oa-filter">
                 <div class="row g-2 align-items-end">
@@ -152,6 +153,16 @@
         </div>
 
         <div id="oaResult"><div class="text-secondary p-3">請選擇條件後按「查詢」</div></div>
+        </div>
+        <div class="tab-pane fade" id="oaCatalogTab">
+          <div class="card shadow-sm mb-3"><div class="card-body oa-filter"><div class="row g-2 align-items-end">
+            <div class="col-md-4"><label class="form-label">SEASON</label><select id="oaCatSeason" class="form-select form-select-sm" multiple size="4"></select></div>
+            <div class="col-md-3"><label class="form-label">FACTORY</label><select id="oaCatFactory" class="form-select form-select-sm" multiple size="3"><option>A</option><option>B</option><option>C</option></select></div>
+            <div class="col-md-3"><label class="form-label">CATALOG</label><select id="oaCatType" class="form-select form-select-sm" multiple size="3"><option selected>SEASON</option><option selected>CST</option><option selected>TYPE</option></select></div>
+            <div class="col-md-2"><button class="btn btn-primary btn-sm w-100" id="oaCatRun">查詢</button></div>
+          </div></div></div>
+          <div id="oaCatalogResult"><div class="text-secondary p-3">請選擇條件後按「查詢」</div></div>
+        </div></div>
     </div>
 
     <script src="{% static 'js/chart/dist/chart.min.js' %}"></script>
@@ -402,6 +413,30 @@
             $('#oaRun').on('click', run);
             init();
         })();
+    </script>
+    <script>
+    (function(){
+      var api="{% url 'pkiapp:json_orderanalysis_catalog' %}";
+      function vals(id){return Array.from(document.getElementById(id).selectedOptions).map(function(o){return o.value;});}
+      function esc(v){return $('<div>').text(v==null?'':String(v)).html();}
+      function fmt(v,d){return v==null||isNaN(v)?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+      function render(res){
+        var ms=[['styles','款數',0],['qty','件數',0],['amt','AMT',0],['amt_pcs','AMT/PCS',2],['pcs_count','PCS/COUNT',1]], html='';
+        res.sections.forEach(function(s){
+          html+='<div class="oa-card"><div class="oa-card-title">'+esc(s.name)+'</div><div class="oa-scroll"><table class="oa-table"><thead><tr><th rowspan="2">'+esc(s.name)+'</th>';
+          ms.forEach(function(m){html+='<th colspan="4" class="num">'+m[1]+'</th>';});html+='</tr><tr>';
+          ms.forEach(function(){['A','B','C','TTL'].forEach(function(f){html+='<th class="num">'+f+'</th>';});});html+='</tr></thead><tbody>';
+          function row(label,v,total){html+='<tr'+(total?' class="is-total"':'')+'><td class="grp">'+esc(label)+'</td>';ms.forEach(function(m){['A','B','C','TTL'].forEach(function(f){html+='<td class="num">'+fmt(v[f][m[0]],m[2])+'</td>';});});html+='</tr>';}
+          s.groups.forEach(function(g){row(g.label,g.factories,false);});row('TTL',s.total,true);html+='</tbody></table></div></div>';
+        });$('#oaCatalogResult').html(html||'<div class="text-secondary p-3">沒有符合條件的資料</div>');
+      }
+      function run(){var seasons=vals('oaCatSeason');if(!seasons.length){$('#oaCatalogResult').html('<div class="text-danger p-3">請選擇 SEASON</div>');return;}
+        $('#oaCatalogResult').html('<div class="text-secondary p-3">LOADING...</div>');
+        $.getJSON(api,{season:seasons.join(','),fty:vals('oaCatFactory').join(','),catalog:vals('oaCatType').join(',')}).done(render).fail(function(x){$('#oaCatalogResult').text((x.responseJSON&&x.responseJSON.error)||('HTTP '+x.status));});
+      }
+      $.getJSON("{% url 'pkiapp:json_orderanalysis_options' %}").done(function(r){(r.seasons||[]).forEach(function(s){$('#oaCatSeason').append($('<option>').val(s).text(s));});if(r.seasons&&r.seasons.length)$('#oaCatSeason option:first').prop('selected',true);});
+      $('#oaCatRun').on('click',run);$('#oaCatalogTab').on('shown.bs.tab',function(){if(!$('#oaCatalogResult').data('loaded')){$('#oaCatalogResult').data('loaded',true);run();}});
+    })();
     </script>
 
 {% endblock %}
