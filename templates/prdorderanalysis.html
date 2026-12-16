@@ -435,7 +435,7 @@
         $.getJSON(api,{season:seasons.join(','),fty:vals('oaCatFactory').join(','),catalog:vals('oaCatType').join(',')}).done(render).fail(function(x){$('#oaCatalogResult').text((x.responseJSON&&x.responseJSON.error)||('HTTP '+x.status));});
       }
       $.getJSON("{% url 'pkiapp:json_orderanalysis_options' %}").done(function(r){(r.seasons||[]).forEach(function(s){$('#oaCatSeason').append($('<option>').val(s).text(s));});if(r.seasons&&r.seasons.length)$('#oaCatSeason option:first').prop('selected',true);});
-      $('#oaCatRun').on('click',run);$('#oaCatalogTab').on('shown.bs.tab',function(){if(!$('#oaCatalogResult').data('loaded')){$('#oaCatalogResult').data('loaded',true);run();}});
+      $('#oaCatRun').on('click',run);$('button[data-bs-target="#oaCatalogTab"]').on('shown.bs.tab',function(){if(!$('#oaCatalogResult').data('loaded')){$('#oaCatalogResult').data('loaded',true);run();}});
     })();
     </script>
 
