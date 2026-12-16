@@ -139,7 +139,7 @@
     </div>
 
     <script src="{% static 'js/chart/dist/chart.min.js' %}"></script>
-    <script src="{% static 'js/xlsx.full.min.js' %}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
     <script>
         (function () {
             var URLS = {
@@ -264,6 +264,38 @@
                 });
 
                 var ws = XLSX.utils.aoa_to_sheet(aoa);
+
+                // Excel 格式：整數、千分位、負數紅字，所有儲存格加細框線。
+                var border = {
+                    top: { style: 'thin', color: { rgb: 'B7B7B7' } },
+                    bottom: { style: 'thin', color: { rgb: 'B7B7B7' } },
+                    left: { style: 'thin', color: { rgb: 'B7B7B7' } },
+                    right: { style: 'thin', color: { rgb: 'B7B7B7' } }
+                };
+                var range = XLSX.utils.decode_range(ws['!ref']);
+                for (var R = range.s.r; R <= range.e.r; R++) {
+                    for (var C = range.s.c; C <= range.e.c; C++) {
+                        var address = XLSX.utils.encode_cell({ r: R, c: C });
+                        var cell = ws[address];
+                        if (!cell) continue;
+                        cell.s = cell.s || {};
+                        cell.s.border = border;
+                        cell.s.alignment = { vertical: 'center' };
+
+                        if (R === 3) {
+                            cell.s.font = { bold: true };
+                            cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'EAF2F8' } };
+                            cell.s.alignment = { horizontal: 'center', vertical: 'center' };
+                        } else if (cell.t === 'n') {
+                            cell.z = '#,##0;[Red]-#,##0';
+                            cell.s.numFmt = '#,##0;[Red]-#,##0';
+                            if (cell.v < 0) {
+                                cell.s.font = { color: { rgb: 'FF0000' } };
+                            }
+                        }
+                    }
+                }
+
                 ws['!cols'] = [{ wch: 20 }].concat(res.columns.map(function () { return { wch: 15 }; }));
                 ws['!freeze'] = { xSplit: 1, ySplit: 4 };
                 var wb = XLSX.utils.book_new();
