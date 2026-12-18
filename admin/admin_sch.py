@@ -760,6 +760,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         qc_map = {(row['buy_text'], row['ftystyle_text'],): row['total_qc'] or 0 for row in qc_data}
 
         factory_styles_by_season_style = {}
+
         if season_style_keys:
             style_mappings = (
                 Style_fty_ERP.objects.filter(style_lookup_q)
@@ -768,8 +769,11 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
                 .values_list('season_text', 'style_text', 'ftystyle_text')
                 .distinct()
             )
+            print(f'style_mappings: {style_mappings}')
+            print(f'style_lookup_q: {style_lookup_q}')
             for season, style, factory_style in style_mappings:
                 factory_styles_by_season_style.setdefault((season, style), set()).add(factory_style)
+
 
         material_pairs = set()
         for obj in queryset:
