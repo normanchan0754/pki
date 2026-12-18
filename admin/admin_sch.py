@@ -325,6 +325,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         for group, factory_style, season, style in current_source_styles:
             style_lookup_q |= Q(season_text=season or '', style_text=style or '')
             source_styles_by_group_factory.setdefault((group, factory_style), set()).add((season, style))
+
         factory_styles_by_season_style = {}
         if current_source_styles:
             style_mappings = (
@@ -678,7 +679,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         for buy, style in keys:
             qc_q |= Q(buy_text=buy, ftystyle_text=style, )
         for season, style in season_style_keys:
-            style_lookup_q |= Q(season_text=season, style_text=style)
+            style_lookup_q |= Q(season_text=season, ftystyle_text=style)
 
         # =========================================================
         # 3. PO_erp
@@ -762,17 +763,13 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
         factory_styles_by_season_style = {}
 
         if season_style_keys:
-            style_mappings = (
-                Style_fty_ERP.objects.filter(style_lookup_q)
-                .exclude(ftystyle_text__isnull=True)
-                .exclude(ftystyle_text='')
-                .values_list('season_text', 'style_text', 'ftystyle_text')
-                .distinct()
-            )
-            print(f'style_mappings: {style_mappings}')
-            print(f'style_lookup_q: {style_lookup_q}')
-            for season, style, factory_style in style_mappings:
-                factory_styles_by_season_style.setdefault((season, style), set()).add(factory_style)
+            style_mappings = (Style_fty_ERP.objects.filter(
+                style_lookup_q)  # Q(season_text=season, ftystyle_text=style)
+            .exclude(ftystyle_text__isnull=True).exclude(ftystyle_text='').values_list(
+                'season_text', 'ftystyle_text', 'style_text').distinct())
+            for season, ftystyle, material_style in style_mappings:
+                factory_styles_by_season_style.setdefault((season, ftystyle), set()).add(
+                    material_style)
 
 
         material_pairs = set()
@@ -785,6 +782,7 @@ class buyprojectdetailAdmin(ImportExportModelAdmin, admin.ModelAdmin):
             material_q |= Q(buy_text=buy, style_text=factory_style)
 
         material_map = {}
+
         if material_pairs:
             material_data = (
                 Material_set.objects.filter(material_q)
