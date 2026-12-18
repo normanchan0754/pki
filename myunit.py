@@ -1035,7 +1035,6 @@ def dict_diangoChange(df, mydict, iskey):
             '目標數量': 'planqty_int',
             '最新交期': 'plancrd_date',
             '月份': 'planmon_text',
-            '分廠': 'ftytext_text',
             'FOB/件(HKD)': 'fob_dec',
             'CMT/件(HKD)': 'cmt_dec',
             'FOB金額(HKD)': 'amt_dec',
@@ -1045,6 +1044,7 @@ def dict_diangoChange(df, mydict, iskey):
             'FOB金額HKD': 'amt_dec',
             'CMT金額HKD': 'cmtamt_dec',
             '工廠款號': 'ftystyle_text',
+            '分廠': 'ftytext_text',
             '調控分廠': 'ftyname_text',
             '廠區': 'ftyarea_text',
             '同款': 'Similar_text',
@@ -1649,35 +1649,19 @@ def PO_erp_format(df):
 
 def Plan_erp_format(df):
     print('Plan_erp_format.....')
-    # pop() 最後一個， pop(0) 第一個
-    # split('.',1) 第一個split, "this is string example....wow!!!"=> 'th', 's is string example....wow!!!'
-    # split('w')   'this is string example....', 'o', '!!!'
-    # dtypes = {'STYLE': str, 'PO ITEM': str, '色組': str}
-    # df = pd.read_excel(upfilename, sheet_name=0, header=0, dtype=dtypes, index_col=None,
-    #                    skipfooter=1, )  # keep_default_na=False
-    # df['STYLE'] = df['STYLE'].apply(lambda s: style2cstyle(s))
-
     df['計劃號'] = df['計劃號'].fillna('')
     df['異動貨期'] = df['異動貨期'].fillna(df['最新交期'])
     df['調控分廠'] = df['調控分廠'].fillna('TBA')
     df['調控分廠'] = df['調控分廠'].apply(lambda s: fty2fty(s))
     df['計劃號'] = df['計劃號'].apply(lambda s: s[:12])
     # 12/31 可以直接取了
-
-    # df['工廠款號'] = df['STYLE'].apply(lambda s: style2cstyle(s))
-    # df['分廠']=df['分廠'].apply(lambda s: 'OM5' if s=='LA' else s)
-    df['前置編號'] = df['前置編號'].fillna('T4')
     df['前置編號'] = 'T4'
     style_qs = Style_fty.objects.filter(season_text__used_bool=True).values('style_text',
                                                                             'Similar_text')
-
     similar_map = {x['style_text']: x['Similar_text'] for x in style_qs}
     # print(similar_map)
     df['同款'] = df['工廠款號'].map(similar_map).fillna(df['工廠款號'])
     df = df.fillna(0)
-    # df['planmon_text'] = df['目標日期'].apply(lambda s: s.strftime('%Y%m'))
-    # df['ftytext_text'] = df['組別'].apply(lambda s: s[:1])
-    # df['ftytext_text'] = df['組別'].apply(lambda s: ftytext_cal(s))
     df = dict_diangoChange(df, 'Plan_erp', True)
     return df
 

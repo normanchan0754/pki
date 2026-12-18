@@ -2924,8 +2924,8 @@ class Plan_erpManager(models.Manager):
         print(mon, fac, "####################################3")
         df = dict_diangoChange(df, 'Plan_erp', False)
         df.rename(columns={"月份": "生產月",
-                           # "分廠": "工廠",
-                           "調控分廠": "工廠",
+                           "分廠": "工廠",
+                           # "調控分廠": "工廠",
                            "組別": "班組",
                            "目標數量": "數量",
                            "FOB金額(HKD)": "FOB",
