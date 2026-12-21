@@ -10,6 +10,7 @@ from pki.search.analysis.efficiency_risk import execute as efficiency_risk_execu
 from pki.search.analysis.delivery_risk import execute as delivery_risk_execute
 from pki.search.analysis.unplan_risk import execute as unplan_risk_execute
 from pki.search.analysis.backto_ogac import execute as backto_ogac_execute
+from .exception_board import execute as exception_board_execute
 from .data_clean import execute as data_clean_execute
 from pki.models import TaskProgress
 from datetime import timedelta
@@ -162,5 +163,6 @@ TaskService.register("EFFICIENCY_RISK", efficiency_risk_execute, )
 TaskService.register("DELIVERY_RISK", delivery_risk_execute, )
 TaskService.register("UNPLAN_RISK", unplan_risk_execute, )
 TaskService.register("DATA_CLEAN", data_clean_execute, )
+TaskService.register("EXCEPTION_BOARD", exception_board_execute)
 # TaskService.register("BACKTO_OGAC", backto_ogac_execute, )
 
