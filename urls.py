@@ -7,9 +7,13 @@ from django.contrib import admin
 from django.conf.urls.static import static
 from django.conf import settings
 from pki.search.views import global_search, global_search_api
+from . import views_exception
 app_name = 'pkiapp'
 
 urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, name="index26"),
+
+    # 在 urlpatterns 裡加
+    path('prd/exception/', views_exception.exception_board, name='exception_board'),
     path('common/commongetlogs/', view_logs.common_get_logs, name='common_get_logs'),  # 開始任務
     # path('prd/start_task/', views.start_task, name='start_task'),  # 開始任務
     # path('prd/get_progress/', views.get_progress, name='get_progress'),  # 獲取進度
