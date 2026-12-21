@@ -3,23 +3,28 @@ import json
 from datetime import date, timedelta
 
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import Max, Sum
 from django.http import QueryDict
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
 from . import views, views_lean
-from .models import DialyFob, Layout, Plan_erp
+from .models import DialyFob, Layout, Plan_erp, TaskProgress
+from .services.task.service import TaskService
 
+CMD = 'EXCEPTION_BOARD'
 FACS = ['A', 'B', 'C']
-PLAN_FACS = ['A', 'B', 'C', 'LNN_A']
+PLAN_CMD = 'EXCEPTION_BOARD'
+FACS = ['A', 'B', 'C', 'LNN_A']
 
 
 def _call(view, request, params):
     """在伺服器內呼叫現有的 JSON 介面"""
     inner = RequestFactory().get('/', params)
-    inner.user = request.user
+    inner.user = request.user if request else AnonymousUser()
     return json.loads(view(inner).content)
 
 
@@ -108,29 +113,56 @@ def no_chuyen_ie(request):
             for r in data if not r['IE']]
 
 
-def _section(request, title, func, headers, url):
+def _section(title, func, headers, url):
     try:
-        return {'title': title, 'headers': headers, 'rows': func(request), 'url': url, 'error': ''}
+        rows = [[c if isinstance(c, (int, float)) else str(c) for c in r] for r in func(None)]
+        return {'title': title, 'headers': headers, 'rows': rows, 'url': url, 'error': ''}
     except Exception as e:  # 單一來源失敗不影響其他項目
         return {'title': title, 'headers': headers, 'rows': [], 'url': url, 'error': f'{type(e).__name__}: {e}'}
 
 
-@staff_member_required
-def exception_board(request):
-    sections = [
-        _section(request, '欠 BAL%（無 Released Layout）', missing_bal,
+def build_sections(progress=None):
+    """逐項計算（由 worker 執行）"""
+    specs = [
+        ('欠 BAL%（無 Released Layout）', missing_bal,
                  ['廠', '生產線', '款號', '生產日'], reverse('pkiapp:cmt', args=['A', 10])),
-        _section(request, 'D4–D6 < 30%、D7–D9 < 40%', low_efficiency,
+        ('D4–D6 < 30%、D7–D9 < 40%', low_efficiency,
                  ['廠', '生產線', '款號', '第幾天', '效率', '標準'],
                  reverse('ai_production:production_analysis')),
-        _section(request, '工單 END 超過今天 + 7 天且未結案', late_work_orders,
+        ('工單 END 超過今天 + 7 天且未結案', late_work_orders,
                  ['廠', '生產線', '工單', '款號', 'END'], reverse('pkiapp:work_order_list')),
-        _section(request, '小排程 DELAY / MT > 3', plan_delay,
+        ('小排程 DELAY / MT > 3', plan_delay,
                  ['廠', '生產線', '款號', '落後數量', 'MT', '倍數'],
                  reverse('pkiapp:check_planprog', args=['A', 'A'])),
-        _section(request, 'BT OGAC：QC QTY > 0 且未結案', ogac_open,
+        ('BT OGAC：QC QTY > 0 且未結案', ogac_open,
                  ['廠', 'PO', 'Item', '款號', 'CRD', 'QC QTY'], reverse('pkiapp:backto_ogac_view')),
-        _section(request, '當月款號沒有 Chuyen IE', no_chuyen_ie,
+        ('當月款號沒有 Chuyen IE', no_chuyen_ie,
                  ['廠', '生產線', '季節', '款號', 'QTY'], reverse('pkiapp:planie_list')),
     ]
-    return render(request, 'exception_board.html', {'sections': sections, 'today': date.today()})
+    sections = []
+    for i, spec in enumerate(specs, 1):
+        if progress:
+            progress.set_message(f'{i}/{len(specs)} {spec[0]}')
+        sections.append(_section(*spec))
+    return sections
+
+
+@staff_member_required
+def exception_board(request):
+    tasks = TaskProgress.objects.filter(cmd=CMD)
+    recent = timezone.now() - timedelta(hours=1)
+    running = tasks.filter(status__in=['PENDING', 'RUNNING'], started_at__gte=recent).first()
+
+    if request.method == 'POST':
+        if not running:  # 避免重複派任務
+            TaskService.create(cmd=CMD, task='每日異常總表', module='EXCEPTION', user=request.user)
+        return redirect(request.path)
+
+    latest = tasks.filter(status='SUCCESS').order_by('-finished_at').first()
+    failed = tasks.filter(status='FAILED').order_by('-finished_at').first()
+    if failed and latest and failed.finished_at < latest.finished_at:
+        failed = None
+    return render(request, 'exception_board.html', {
+        'sections': latest.data.get('sections', []) if latest else [],
+        'latest': latest, 'running': running, 'failed': failed,
+    })
