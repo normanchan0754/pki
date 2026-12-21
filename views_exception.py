@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Max, Sum
+from django.http import QueryDict
 from django.shortcuts import render
 from django.test import RequestFactory
 from django.urls import reverse
@@ -37,6 +38,24 @@ def missing_bal(request):
             style_no=str(r['style']).strip())
         if not any(views_lean.calc_layout_list_summary(x)['balance_rate'] for x in layouts):
             rows.append([r['fty_text'], r['group_text'], r['style'], last])
+    return rows
+
+
+def low_efficiency(request):
+    """最新生產日正在 D4–D9 且效率未達標的款號"""
+    from ai_production.production_analysis import build_active_learning_matrix
+    last = str(DialyFob.objects.get_lastday())[:10]
+    params = QueryDict(mutable=True)
+    params.update({'start_date': last, 'end_date': last})
+    rows = []
+    for r in build_active_learning_matrix(params)['rows']:
+        day = r['LEARNING_DAY']
+        if not 4 <= day <= 9:
+            continue
+        target = 30 if day <= 6 else 40
+        eff = r['DAYS'].get(f'D{day:02d}', {}).get('EFFICIENCY')
+        if eff is not None and eff < target:
+            rows.append([r['FACTORY'], r['GROUP'], r['FACTORY_STYLE'], f'D{day}', f'{eff}%', f'{target}%'])
     return rows
 
 
@@ -101,9 +120,9 @@ def exception_board(request):
     sections = [
         _section(request, '欠 BAL%（無 Released Layout）', missing_bal,
                  ['廠', '生產線', '款號', '生產日'], reverse('pkiapp:cmt', args=['A', 10])),
-        {'title': 'D4–D6 < 30%、D7–D9 < 40%', 'headers': [], 'rows': [],
-         'url': reverse('ai_production:production_analysis'),
-         'error': '尚未接入：需要 ai_production 的程式碼'},
+        _section(request, 'D4–D6 < 30%、D7–D9 < 40%', low_efficiency,
+                 ['廠', '生產線', '款號', '第幾天', '效率', '標準'],
+                 reverse('ai_production:production_analysis')),
         _section(request, '工單 END 超過今天 + 7 天且未結案', late_work_orders,
                  ['廠', '生產線', '工單', '款號', 'END'], reverse('pkiapp:work_order_list')),
         _section(request, '小排程 DELAY / MT > 3', plan_delay,
