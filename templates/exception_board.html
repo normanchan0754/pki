@@ -2,41 +2,119 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-{% if running %}<meta http-equiv="refresh" content="30">{% endif %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{% if running %}<meta http-equiv="refresh" content="30">{% endif %}
 <title>每日異常總表</title>
 <style>
- body{font-family:system-ui,"Noto Sans TC",sans-serif;margin:0 auto;max-width:1000px;padding:16px;background:#fff;color:#182230}
- h1{font-size:1.4rem}
- details{border-top:1px solid #ccd3dd}
- summary{display:flex;gap:12px;padding:14px 0;cursor:pointer;align-items:baseline}
- summary b{min-width:3.5em;font-size:1.6rem;text-align:right;color:#b42318;font-variant-numeric:tabular-nums}
- summary b.ok{color:#067647} summary b.na{color:#667085;font-size:1rem}
- .scroll{overflow-x:auto;margin-bottom:12px}
- table{border-collapse:collapse;width:100%;font-size:.9rem}
- th,td{padding:6px 8px;border-bottom:1px solid #e4e7ec;text-align:left;white-space:nowrap}
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17231f;--muted:#5d6b66;--line:#dce3e0;--accent:#0b6e63;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101614;--card:#19211f;--ink:#e7efec;--muted:#98a8a2;--line:#2c3835;--accent:#4fc3b2;--bad:#ff8a7e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans TC",sans-serif}
+main{max-width:1200px;margin:auto;padding:20px}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:1.5rem} h2{font-size:.95rem;color:var(--muted);margin:22px 0 8px}
+p{margin:4px 0;color:var(--muted)}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 14px}
+button{cursor:pointer} button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.card{text-align:left;padding:12px 16px;display:flex;flex-direction:column}
+.card b{font-size:2rem;color:var(--bad);font-variant-numeric:tabular-nums}
+.card.ok b{color:var(--accent)} .card.na b{color:var(--muted);font-size:1.2rem;line-height:3rem}
+.card[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:22px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.tools a{color:var(--accent)}
+.scroll{overflow:auto;max-height:65vh}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);cursor:pointer;color:var(--muted)}
 </style>
 </head>
 <body>
-<h1>每日異常總表</h1>
-<p>{% if latest %}資料時間：{{ latest.finished_at|date:"Y-m-d H:i" }}{% else %}還沒有資料，請按「立即更新」。{% endif %}</p>
-{% if running %}<p>背景計算中 {{ running.message }}（目前顯示的是上一次結果）</p>{% endif %}
+<main>
+<header>
+  <div>
+    <h1>每日異常總表</h1>
+    <p>{% if latest %}資料時間 {{ latest.finished_at|date:"Y-m-d H:i" }}{% else %}還沒有資料，請按「立即更新」。{% endif %}</p>
+  </div>
+  <form method="post">{% csrf_token %}<button {% if running %}disabled{% endif %}>{% if running %}計算中…{% else %}立即更新{% endif %}</button></form>
+</header>
+{% if running %}<p>背景計算中 {{ running.message }}（目前顯示上一次結果）</p>{% endif %}
 {% if failed %}<p>最近一次更新失敗：{{ failed.message }}</p>{% endif %}
-<form method="post">{% csrf_token %}<p><button {% if running %}disabled{% endif %}>立即更新</button></p></form>
-{% for s in sections %}
-<details>
-  <summary>
-    {% if s.error %}<b class="na">未讀取</b>{% elif s.rows %}<b>{{ s.rows|length }}</b>{% else %}<b class="ok">0</b>{% endif %}
-    <span>{{ s.title }}</span>
-  </summary>
-  <p><a href="{{ s.url }}" target="_blank">開啟原報表</a></p>
-  {% if s.error %}<p>{{ s.error }}</p>{% elif s.rows %}
-  <div class="scroll"><table>
-    <tr>{% for h in s.headers %}<th>{{ h }}</th>{% endfor %}</tr>
-    {% for r in s.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}
-  </table></div>
-  {% else %}<p>沒有異常。</p>{% endif %}
-</details>
-{% endfor %}
+<div id="board"></div>
+<section class="panel" id="panel" hidden>
+  <strong id="title"></strong>
+  <div class="tools">
+    <input id="search" type="search" placeholder="搜尋廠、生產線、款號" aria-label="搜尋">
+    <button type="button" id="csv">匯出 CSV</button>
+    <a id="source" target="_blank">開啟原報表</a>
+    <span id="count"></span>
+  </div>
+  <div class="scroll"><table id="table"></table></div>
+</section>
+</main>
+{{ sections|json_script:"data" }}
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const el = (tag, text, parent) => { const n = document.createElement(tag); n.textContent = text; parent.append(n); return n; };
+let current, shown = [], sortCol = -1, dir = 1;
+
+const groups = {};
+data.forEach(s => (groups[s.category || '其他'] ||= []).push(s));
+for (const [name, list] of Object.entries(groups)) {
+  el('h2', name, $('board'));
+  const grid = el('div', '', $('board'));
+  grid.className = 'grid';
+  for (const s of list) {
+    const card = el('button', '', grid);
+    card.type = 'button';
+    card.className = 'card' + (s.error ? ' na' : s.rows.length ? '' : ' ok');
+    el('b', s.error ? '讀取失敗' : s.rows.length, card);
+    el('span', s.title, card);
+    card.onclick = () => open_(s, card);
+    s.card = card;
+  }
+}
+
+function open_(s, card) {
+  current = s; sortCol = -1; $('search').value = '';
+  document.querySelectorAll('.card').forEach(c => c.setAttribute('aria-pressed', c === card));
+  $('panel').hidden = false;
+  $('title').textContent = s.title;
+  $('source').hidden = !s.url;
+  if (s.url) $('source').href = s.url;
+  draw();
+}
+
+function draw() {
+  const q = $('search').value.trim().toLowerCase();
+  shown = current.rows.filter(r => r.join(' ').toLowerCase().includes(q));
+  if (sortCol >= 0) shown.sort((a, b) => dir * String(a[sortCol]).localeCompare(String(b[sortCol]), undefined, {numeric: true}));
+  const t = $('table');
+  t.replaceChildren();
+  const head = el('tr', '', t);
+  current.headers.forEach((h, i) => {
+    el('th', h + (i === sortCol ? (dir > 0 ? ' ▲' : ' ▼') : ''), head).onclick = () => {
+      dir = sortCol === i ? -dir : 1; sortCol = i; draw();
+    };
+  });
+  shown.forEach(r => { const tr = el('tr', '', t); r.forEach(c => el('td', c, tr)); });
+  $('count').textContent = current.error || (shown.length ? shown.length + ' 筆' : '沒有符合的資料');
+}
+
+$('search').oninput = draw;
+$('csv').onclick = () => {
+  const cell = v => '"' + String(v).replace(/^[=+@]/, "'$&").replace(/"/g, '""') + '"';
+  const text = [current.headers, ...shown].map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/csv'}));
+  a.download = current.title.replace(/[\\/:*?"<>|]/g, '_') + '.csv';
+  a.click();
+};
+const first = data.find(s => s.rows.length) || data[0];
+if (first) open_(first, first.card);
+</script>
 </body>
 </html>
