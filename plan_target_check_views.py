@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Count, Max
+from django.db.models import Max, Sum
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
@@ -58,7 +58,7 @@ def plan_target_check_api(request):
     grouped = list(
         qs.values("ftyname_text", "ftystyle_text", "plandate_date")
         .annotate(
-            plan_qty=__import__("django.db.models", fromlist=["Sum"]).Sum("planqty_int"),
+            plan_qty=Sum("planqty_int"),
             group_text=Max("group_text"),
             style_text=Max("style_text"),
             customer_text=Max("customer_text"),
