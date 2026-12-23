@@ -431,6 +431,14 @@
                             <div class="col">
                                 <a href="javascript:void(0)"
                                    class="page-link-item"
+                                   onclick="window.open('{% url 'pkiapp:plan_target_check' %}','PLAN_TARGET_CHECK_window');">
+                                    <i class="bi bi-clipboard2-check text-danger"></i>
+                                    <span>檢查的目標數量</span>
+                                </a>
+                            </div>
+                            <div class="col">
+                                <a href="javascript:void(0)"
+                                   class="page-link-item"
                                    onclick="window.open('{% url 'pkiapp:historypic' %}','PLAN_HIS_window');">
                                     <i class="bi bi-journal-text text-success"></i>
                                     <span>PLAN HISTORY</span>
