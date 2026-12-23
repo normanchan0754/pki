@@ -8,9 +8,12 @@ from django.conf.urls.static import static
 from django.conf import settings
 from pki.search.views import global_search, global_search_api
 from . import views_exception
+from . import plan_target_check_views
 app_name = 'pkiapp'
 
 urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, name="index26"),
+    path('prd/plan-target-check/', plan_target_check_views.plan_target_check_page, name='plan_target_check'),
+    path('prd/plan-target-check/data/', plan_target_check_views.plan_target_check_api, name='plan_target_check_api'),
 
     # 在 urlpatterns 裡加
     path('prd/exception/', views_exception.exception_board, name='exception_board'),
