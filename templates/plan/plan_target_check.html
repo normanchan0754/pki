@@ -1,6 +1,13 @@
-{% extends "base26.html" %}
 {% load static %}
-{% block content %}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+<title>檢查的目標數量</title>
+</head>
+<body class="bg-light">
 <div class="container-fluid py-3">
   <h4 class="mb-3">檢查的目標數量</h4>
   <div class="row g-2 align-items-end mb-3">
@@ -11,7 +18,7 @@
     <div class="col-md-2"><label class="form-label">差異門檻 (%)</label><input id="t" type="number" min="0" step="0.5" value="10" class="form-control"></div>
     <div class="col-md-2"><button id="go" class="btn btn-primary w-100">查詢</button></div>
   </div>
-  <div class="table-responsive">
+  <div class="table-responsive bg-white">
     <table class="table table-sm table-bordered table-hover text-nowrap" id="result">
       <thead class="table-light"><tr><th>FAC</th><th>GROUP</th><th>人數</th><th>FTYSTYLE</th><th>STYLE</th><th>每小時產能</th><th>每日產能</th><th>加班日產能</th><th>IE</th><th>IE Rate (%)</th><th>效率小時產量</th><th>Layout小時產能</th><th>計劃日期</th><th>計劃工作小時</th><th>計劃目標數量</th><th>差異數量</th><th>差異比例</th></tr></thead>
       <tbody><tr><td colspan="17" class="text-center text-muted">請選擇條件後按查詢</td></tr></tbody>
@@ -27,4 +34,5 @@ document.getElementById('go').addEventListener('click', async function(){
  } catch(e){body.innerHTML='<tr><td colspan="17" class="text-danger text-center">讀取失敗：'+e.message+'</td></tr>';}
 });
 </script>
-{% endblock %}
+</body>
+</html>
