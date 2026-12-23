@@ -7,6 +7,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from .models import FactoryCalendar, Plan_erp, Layout
+from .models.models_base import Customer
 from .views_lean import calc_layout_list_summary
 
 
@@ -18,11 +19,11 @@ def plan_target_check_page(request):
     )
     months = list(
         Plan_erp.objects.exclude(planmon_text="")
-        .values_list("planmon_text", flat=True).distinct().order_by("-planmon_text")[:24]
+        .values_list("planmon_text", flat=True).distinct().order_by("-planmon_text")[:6]
     )
     customers = list(
-        Plan_erp.objects.exclude(customer_text="")
-        .values_list("customer_text", flat=True).distinct().order_by("customer_text")
+        Customer.objects.filter(used_bool=True)
+        .values_list("name", flat=True).order_by("name")
     )
     return render(request, "plan/plan_target_check.html", {
         "factories": factories, "months": months, "customers": customers,
@@ -151,6 +152,6 @@ def plan_target_check_api(request):
             "plan_date": day.isoformat(), "work_hours": hours,
             "plan_qty": qty, "diff_qty": int(round(diff)), "diff_ratio": int(round(ratio)),
         })
-    rows = [x for x in rows if x["diff_ratio"] > threshold]
+    rows = [x for x in rows if abs(x["diff_ratio"]) > threshold]
     rows.sort(key=lambda x: (x["fac"], x["plan_date"], x["group"], x["ftystyle"]))
     return JsonResponse({"rows": rows, "threshold": threshold}, json_dumps_params={"ensure_ascii": False})
