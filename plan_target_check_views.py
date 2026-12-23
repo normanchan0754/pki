@@ -1,5 +1,3 @@
-from datetime import date
-from decimal import Decimal
 
 from django.apps import apps
 from django.contrib.admin.views.decorators import staff_member_required
@@ -92,6 +90,15 @@ def plan_target_check_api(request):
     )
     lines = {
         (x["fty_text"], x["Similar_text"], x["line_name"]): x for x in line_rows
+    }
+
+    setting_model = apps.get_model("ai_production", "StyleSchedulingSetting")
+    ie_totals = {
+        (x["fty_text"], x["Similar_text"]): x["IE"]
+        for x in setting_model.objects.filter(
+            fty_text__in={r["ftyname_text"] for r in source},
+            Similar_text__in={r["Similar_text"] for r in source if r["Similar_text"]},
+        ).values("fty_text", "Similar_text", "IE")
     }
 
     layout_cache = {}
