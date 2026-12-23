@@ -112,17 +112,24 @@ def plan_target_check_api(request):
             layout = Layout.objects.filter(style_no=style).order_by("-update_date").first()
             if layout:
                 summary = calc_layout_list_summary(layout)
-                layout_cache[style] = summary["chinh_pcs_hour"]
+                layout_cache[style] = {
+                    "pcs_hour": summary["chinh_pcs_hour"],
+                    "ie_pcs_hour": (
+                        summary["ws_count"] / (summary["total_ie"] / 3600)
+                        if summary["total_ie"] > 0 else 0
+                    ),
+                }
             else:
-                layout_cache[style] = 0
+                layout_cache[style] = {"pcs_hour": 0, "ie_pcs_hour": 0}
         rows.append({
             "fac": fac, "group": group, "workers": line["workers"],
             "ftystyle": style, "style": r["style_text"],
             "capacity_per_hour": hourly, "capacity_per_day": line["capacity_per_day"],
             "capacity_per_day_ot": line["capacity_per_dayOT"],
-            "ie": float(line["ie_rate"] or 0), "ie_rate": float(line["ie_rate"] or 0),
+            "ie": round(layout_cache[style]["ie_pcs_hour"], 1),
+            "ie_rate": float(line["ie_rate"] or 0),
             "efficiency_hour_qty": hourly * float(line["ie_rate"] or 0) / 100,
-            "layout_hour_capacity": layout_cache[style],
+            "layout_hour_capacity": layout_cache[style]["pcs_hour"],
             "plan_date": day.isoformat(), "work_hours": hours,
             "plan_qty": qty, "diff_qty": round(diff, 1), "diff_ratio": round(ratio, 2),
         })
