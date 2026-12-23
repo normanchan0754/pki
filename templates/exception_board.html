@@ -100,7 +100,16 @@ function draw() {
       dir = sortCol === i ? -dir : 1; sortCol = i; draw();
     };
   });
-  shown.forEach(r => { const tr = el('tr', '', t); r.forEach(c => el('td', c, tr)); });
+  shown.forEach(r => {
+    const tr = el('tr', '', t);
+    r.forEach((c, i) => {
+      const isEfficiency = current.title === 'D4–D6 < 30%、D7–D9 < 40%';
+      const value = isEfficiency && i >= 7 && i <= 16 && c !== '' && c !== null
+        ? (String(c).endsWith('%') ? String(c) : String(c) + '%')
+        : c;
+      el('td', value, tr);
+    });
+  });
   $('count').textContent = current.error || (shown.length ? shown.length + ' 筆' : '沒有符合的資料');
 }
 
