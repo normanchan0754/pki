@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Count
+from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
@@ -53,23 +53,34 @@ def plan_target_check_api(request):
     if style_search:
         qs = qs.filter(ftystyle_text__icontains=style_search)
 
-    source = list(qs.values(
-        "ftyname_text", "group_text", "ftystyle_text", "style_text",
-        "customer_text", "planmon_text", "plandate_date", "planqty_int",
-        "Similar_text",
-    ))
-    # Determine repetition across the complete PLAN_ERP history, not only
-    # the currently selected month/customer/style filters.
-    repeated_targets = {
-        (x["ftyname_text"], x["ftystyle_text"], x["planqty_int"])
-        for x in Plan_erp.objects.filter(planqty_int__gt=0)
-        .values("ftyname_text", "ftystyle_text", "planqty_int")
-        .annotate(row_count=Count("id"))
-        .filter(row_count__gt=1)
-    }
-    source = [r for r in source if (
-        r["ftyname_text"], r["ftystyle_text"], r["planqty_int"]
-    ) in repeated_targets]
+    # 先按 FACTORY + FTYSTYLE + 目標日期匯總 PLAN_QTY，
+    # 再對每個 FTYSTYLE 只保留最大計劃日期，避免同款重複列出。
+    grouped = list(
+        qs.values("ftyname_text", "ftystyle_text", "plandate_date")
+        .annotate(
+            plan_qty=__import__("django.db.models", fromlist=["Sum"]).Sum("planqty_int"),
+            group_text=Max("group_text"),
+            style_text=Max("style_text"),
+            customer_text=Max("customer_text"),
+            planmon_text=Max("planmon_text"),
+            Similar_text=Max("Similar_text"),
+        )
+        .order_by("ftyname_text", "ftystyle_text", "plandate_date")
+    )
+    latest_dates = {}
+    for item in grouped:
+        key = (item["ftyname_text"], item["ftystyle_text"])
+        if item["plandate_date"] and (
+            key not in latest_dates or item["plandate_date"] > latest_dates[key]
+        ):
+            latest_dates[key] = item["plandate_date"]
+    source = [
+        item for item in grouped
+        if item["plandate_date"]
+        and item["plandate_date"] == latest_dates.get(
+            (item["ftyname_text"], item["ftystyle_text"])
+        )
+    ]
 
     line_model = apps.get_model("ai_production", "ProductionLineStyle")
     line_rows = line_model.objects.filter(
@@ -103,7 +114,7 @@ def plan_target_check_api(request):
         hours = calendar_cache[cal_key]
         hourly = float(line["capacity_per_hour"] or 0)
         expected = hourly * hours
-        qty = int(r["planqty_int"] or 0)
+        qty = int(r["plan_qty"] or 0)
         diff = qty - expected
         ratio = abs(diff) / expected * 100 if expected else (100.0 if qty else 0.0)
 
@@ -126,12 +137,12 @@ def plan_target_check_api(request):
             "ftystyle": style, "style": r["style_text"],
             "capacity_per_hour": hourly, "capacity_per_day": line["capacity_per_day"],
             "capacity_per_day_ot": line["capacity_per_dayOT"],
-            "ie": round(layout_cache[style]["ie_pcs_hour"], 1),
+            "ie": float(ie_totals.get((fac, similar)) or 0),
             "ie_rate": float(line["ie_rate"] or 0),
-            "efficiency_hour_qty": hourly * float(line["ie_rate"] or 0) / 100,
+            "efficiency_hour_qty": round(hourly * float(line["ie_rate"] or 0) / 100, 1),
             "layout_hour_capacity": layout_cache[style]["pcs_hour"],
             "plan_date": day.isoformat(), "work_hours": hours,
-            "plan_qty": qty, "diff_qty": round(diff, 1), "diff_ratio": round(ratio, 2),
+            "plan_qty": qty, "diff_qty": int(round(diff)), "diff_ratio": int(round(ratio)),
         })
     rows = [x for x in rows if x["diff_ratio"] > threshold]
     rows.sort(key=lambda x: (x["fac"], x["plan_date"], x["group"], x["ftystyle"]))
