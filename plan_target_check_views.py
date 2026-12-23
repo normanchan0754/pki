@@ -1,0 +1,128 @@
+from collections import Counter
+from datetime import date
+from decimal import Decimal
+
+from django.apps import apps
+from django.contrib.admin.views.decorators import staff_member_required
+from django.db.models import Count
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET
+
+from .models import FactoryCalendar, Plan_erp, Layout
+from .views_lean import calc_layout_list_summary
+
+
+@staff_member_required
+def plan_target_check_page(request):
+    factories = list(
+        Plan_erp.objects.exclude(ftyname_text="")
+        .values_list("ftyname_text", flat=True).distinct().order_by("ftyname_text")
+    )
+    months = list(
+        Plan_erp.objects.exclude(planmon_text="")
+        .values_list("planmon_text", flat=True).distinct().order_by("-planmon_text")[:24]
+    )
+    customers = list(
+        Plan_erp.objects.exclude(customer_text="")
+        .values_list("customer_text", flat=True).distinct().order_by("customer_text")
+    )
+    return render(request, "plan/plan_target_check.html", {
+        "factories": factories, "months": months, "customers": customers,
+    })
+
+
+@staff_member_required
+@require_GET
+def plan_target_check_api(request):
+    factory = request.GET.get("factory", "").strip()
+    month = request.GET.get("month", "").strip()
+    customer = request.GET.get("customer", "").strip()
+    style_search = request.GET.get("style", "").strip()
+    try:
+        threshold = max(0.0, min(1000.0, float(request.GET.get("threshold", "10"))))
+    except (TypeError, ValueError):
+        threshold = 10.0
+
+    qs = Plan_erp.objects.filter(planqty_int__gt=0)
+    if factory:
+        qs = qs.filter(ftyname_text=factory)
+    if month:
+        qs = qs.filter(planmon_text=month)
+    if customer:
+        qs = qs.filter(customer_text=customer)
+    if style_search:
+        qs = qs.filter(ftystyle_text__icontains=style_search)
+
+    source = list(qs.values(
+        "ftyname_text", "group_text", "ftystyle_text", "style_text",
+        "customer_text", "planmon_text", "plandate_date", "planqty_int",
+        "Similar_text",
+    ))
+    # Only target quantities repeated for the same factory/style are considered;
+    # every row belonging to a repeated quantity is retained.
+    counts = Counter(
+        (r["ftyname_text"], r["ftystyle_text"], r["planqty_int"]) for r in source
+    )
+    source = [r for r in source if counts[
+        (r["ftyname_text"], r["ftystyle_text"], r["planqty_int"])
+    ] > 1]
+
+    line_model = apps.get_model("ai_production", "ProductionLineStyle")
+    line_rows = line_model.objects.filter(
+        fty_text__in={r["ftyname_text"] for r in source},
+        Similar_text__in={r["Similar_text"] for r in source if r["Similar_text"]},
+    ).values(
+        "fty_text", "Similar_text", "line_name", "workers",
+        "capacity_per_hour", "capacity_per_day", "capacity_per_dayOT", "ie_rate",
+    )
+    lines = {
+        (x["fty_text"], x["Similar_text"], x["line_name"]): x for x in line_rows
+    }
+
+    layout_cache = {}
+    calendar_cache = {}
+    rows = []
+    for r in source:
+        fac, similar, group = r["ftyname_text"], r["Similar_text"], r["group_text"]
+        line = lines.get((fac, similar, group))
+        if not line or not r["plandate_date"]:
+            continue
+        day = r["plandate_date"]
+        cal_key = (fac, day)
+        if cal_key not in calendar_cache:
+            cal = FactoryCalendar.objects.filter(factory_text=fac, work_date=day).first()
+            if cal:
+                calendar_cache[cal_key] = float(cal.total_hours)
+            else:
+                defaults = FactoryCalendar.default_for_date(day)
+                calendar_cache[cal_key] = float(defaults["work_hours"] + defaults["ot_hours"]) if defaults["is_workday"] else 0.0
+        hours = calendar_cache[cal_key]
+        hourly = float(line["capacity_per_hour"] or 0)
+        expected = hourly * hours
+        qty = int(r["planqty_int"] or 0)
+        diff = qty - expected
+        ratio = abs(diff) / expected * 100 if expected else (100.0 if qty else 0.0)
+
+        style = r["ftystyle_text"] or ""
+        if style not in layout_cache:
+            layout = Layout.objects.filter(style_no=style).order_by("-update_date").first()
+            if layout:
+                summary = calc_layout_list_summary(layout)
+                layout_cache[style] = summary["chinh_pcs_hour"]
+            else:
+                layout_cache[style] = 0
+        rows.append({
+            "fac": fac, "group": group, "workers": line["workers"],
+            "ftystyle": style, "style": r["style_text"],
+            "capacity_per_hour": hourly, "capacity_per_day": line["capacity_per_day"],
+            "capacity_per_day_ot": line["capacity_per_dayOT"],
+            "ie": float(line["ie_rate"] or 0), "ie_rate": float(line["ie_rate"] or 0),
+            "efficiency_hour_qty": hourly * float(line["ie_rate"] or 0) / 100,
+            "layout_hour_capacity": layout_cache[style],
+            "plan_date": day.isoformat(), "work_hours": hours,
+            "plan_qty": qty, "diff_qty": round(diff, 1), "diff_ratio": round(ratio, 2),
+        })
+    rows = [x for x in rows if x["diff_ratio"] > threshold]
+    rows.sort(key=lambda x: (x["fac"], x["plan_date"], x["group"], x["ftystyle"]))
+    return JsonResponse({"rows": rows, "threshold": threshold}, json_dumps_params={"ensure_ascii": False})
