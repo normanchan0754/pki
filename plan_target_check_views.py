@@ -123,7 +123,7 @@ def plan_target_check_api(request):
         expected = hourly * hours
         qty = int(r["plan_qty"] or 0)
         diff = qty - expected
-        ratio = abs(diff) / expected * 100 if expected else (100.0 if qty else 0.0)
+        ratio = diff / expected * 100 if expected else (100.0 if qty > 0 else 0.0)
 
         style = r["ftystyle_text"] or ""
         if style not in layout_cache:
