@@ -1,4 +1,3 @@
-from collections import Counter
 from datetime import date
 from decimal import Decimal
 
@@ -59,14 +58,18 @@ def plan_target_check_api(request):
         "customer_text", "planmon_text", "plandate_date", "planqty_int",
         "Similar_text",
     ))
-    # Only target quantities repeated for the same factory/style are considered;
-    # every row belonging to a repeated quantity is retained.
-    counts = Counter(
-        (r["ftyname_text"], r["ftystyle_text"], r["planqty_int"]) for r in source
-    )
-    source = [r for r in source if counts[
-        (r["ftyname_text"], r["ftystyle_text"], r["planqty_int"])
-    ] > 1]
+    # Determine repetition across the complete PLAN_ERP history, not only
+    # the currently selected month/customer/style filters.
+    repeated_targets = {
+        (x["ftyname_text"], x["ftystyle_text"], x["planqty_int"])
+        for x in Plan_erp.objects.filter(planqty_int__gt=0)
+        .values("ftyname_text", "ftystyle_text", "planqty_int")
+        .annotate(row_count=Count("id"))
+        .filter(row_count__gt=1)
+    }
+    source = [r for r in source if (
+        r["ftyname_text"], r["ftystyle_text"], r["planqty_int"]
+    ) in repeated_targets]
 
     line_model = apps.get_model("ai_production", "ProductionLineStyle")
     line_rows = line_model.objects.filter(
