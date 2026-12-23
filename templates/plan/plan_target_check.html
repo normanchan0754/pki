@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
-<title>檢查的目標數量</title>
+<title>CHECK TARGET</title>
 </head>
 <body class="bg-light">
 <div class="container-fluid py-3">
-  <h4 class="mb-3">檢查的目標數量</h4>
+  <h4 class="mb-3">CHECK TARGET</h4>
   <div class="row g-2 align-items-end mb-3">
     <div class="col-md-2"><label class="form-label">FACTORY</label><select id="f" class="form-select"><option value="">全部</option>{% for x in factories %}<option>{{ x }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label">PLAN MONTH</label><select id="m" class="form-select"><option value="">全部</option>{% for x in months %}<option>{{ x }}</option>{% endfor %}</select></div>
@@ -20,7 +20,7 @@
   </div>
   <div class="table-responsive bg-white">
     <table class="table table-sm table-bordered table-hover text-nowrap" id="result">
-      <thead class="table-light"><tr><th>FAC</th><th>GROUP</th><th>人數</th><th>FTYSTYLE</th><th>STYLE</th><th>每小時產能</th><th>每日產能</th><th>加班日產能</th><th>IE</th><th>IE Rate (%)</th><th>效率小時產量</th><th>Layout小時產能</th><th>計劃日期</th><th>計劃工作小時</th><th>計劃目標數量</th><th>差異數量</th><th>差異比例</th></tr></thead>
+      <thead class="table-light"><tr><th>FAC</th><th>GROUP</th><th>人數</th><th>FTYSTYLE</th><th>STYLE</th><th>每小時產能</th><th>每日產能</th><th>加班日產能</th><th>IE TOTAL</th><th>IE Rate (%)</th><th>效率小時產量</th><th>Layout小時產能</th><th>計劃日期</th><th>計劃工作小時</th><th>計劃目標數量</th><th>差異數量</th><th>差異比例</th></tr></thead>
       <tbody><tr><td colspan="17" class="text-center text-muted">請選擇條件後按查詢</td></tr></tbody>
     </table>
   </div>
@@ -30,7 +30,8 @@ document.getElementById('go').addEventListener('click', async function(){
  const p=new URLSearchParams({factory:document.getElementById('f').value,month:document.getElementById('m').value,customer:document.getElementById('c').value,style:document.getElementById('s').value,threshold:document.getElementById('t').value});
  const body=document.querySelector('#result tbody'); body.innerHTML='<tr><td colspan="17" class="text-center">讀取中...</td></tr>';
  try { const r=await fetch('{% url "pkiapp:plan_target_check_api" %}?'+p); if(!r.ok) throw new Error('HTTP '+r.status); const d=await r.json();
- body.innerHTML=d.rows.length?d.rows.map(x=>'<tr>'+[x.fac,x.group,x.workers,x.ftystyle,x.style,x.capacity_per_hour,x.capacity_per_day,x.capacity_per_day_ot,x.ie,x.ie_rate,x.efficiency_hour_qty,x.layout_hour_capacity,x.plan_date,x.work_hours,x.plan_qty,x.diff_qty,x.diff_ratio.toFixed(2)+'%'].map(v=>'<td>'+String(v??'')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="17" class="text-center">沒有符合條件的資料</td></tr>';
+ const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ body.innerHTML=d.rows.length?d.rows.map(x=>'<tr>'+[x.fac,x.group,x.workers,x.ftystyle,x.style,x.capacity_per_hour,x.capacity_per_day,x.capacity_per_day_ot,x.ie,x.ie_rate+'%',Number(x.efficiency_hour_qty).toFixed(1),x.layout_hour_capacity,x.plan_date,x.work_hours,x.plan_qty,x.diff_qty,Math.round(x.diff_ratio)+'%'].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="17" class="text-center">沒有符合條件的資料</td></tr>';
  } catch(e){body.innerHTML='<tr><td colspan="17" class="text-danger text-center">讀取失敗：'+e.message+'</td></tr>';}
 });
 </script>
