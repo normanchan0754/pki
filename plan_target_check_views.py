@@ -1,4 +1,3 @@
-
 from django.apps import apps
 from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Max, Sum
@@ -50,41 +49,37 @@ def plan_target_check_api(request):
     if customer:
         qs = qs.filter(customer_text=customer)
     if style_search:
-        qs = qs.filter(ftystyle_text__icontains=style_search)
+        from django.db.models import Q
+        qs = qs.filter(Q(ftystyle_text__icontains=style_search) | Q(Similar_text__icontains=style_search))
 
-    # 先按 FACTORY + FTYSTYLE + 目標日期匯總 PLAN_QTY，
-    # 再對每個 FTYSTYLE 只保留最大計劃日期，避免同款重複列出。
+    # 同款同一天按 FACTORY + GROUP 分開加總，不因不同 FTYSTYLE 而拆行。
     grouped = list(
-        qs.values("ftyname_text", "ftystyle_text", "plandate_date")
+        qs.values("ftyname_text", "group_text", "Similar_text", "plandate_date")
         .annotate(
             plan_qty=Sum("planqty_int"),
-            group_text=Max("group_text"),
-            style_text=Max("style_text"),
             customer_text=Max("customer_text"),
             planmon_text=Max("planmon_text"),
-            Similar_text=Max("Similar_text"),
         )
-        .order_by("ftyname_text", "ftystyle_text", "plandate_date")
+        .order_by("ftyname_text", "group_text", "Similar_text", "plandate_date")
     )
-    latest_dates = {}
-    for item in grouped:
-        key = (item["ftyname_text"], item["ftystyle_text"])
-        if item["plandate_date"] and (
-            key not in latest_dates or item["plandate_date"] > latest_dates[key]
-        ):
-            latest_dates[key] = item["plandate_date"]
-    source = [
-        item for item in grouped
-        if item["plandate_date"]
-        and item["plandate_date"] == latest_dates.get(
-            (item["ftyname_text"], item["ftystyle_text"])
-        )
-    ]
+
+    # 每個 FACTORY + GROUP + 同款，取最新計劃日期所使用的 FTYSTYLE 作代表。
+    latest_style_rows = (
+        Plan_erp.objects.filter(planqty_int__gt=0)
+        .exclude(ftystyle_text="")
+        .order_by("ftyname_text", "group_text", "Similar_text", "-plandate_date", "-ftystyle_text")
+        .values("ftyname_text", "group_text", "Similar_text", "ftystyle_text", "plandate_date")
+    )
+    latest_ftystyle = {}
+    for item in latest_style_rows.iterator():
+        key = (item["ftyname_text"], item["group_text"], item["Similar_text"])
+        if key not in latest_ftystyle:
+            latest_ftystyle[key] = item["ftystyle_text"]
 
     line_model = apps.get_model("ai_production", "ProductionLineStyle")
     line_rows = line_model.objects.filter(
-        fty_text__in={r["ftyname_text"] for r in source},
-        Similar_text__in={r["Similar_text"] for r in source if r["Similar_text"]},
+        fty_text__in={r["ftyname_text"] for r in grouped},
+        Similar_text__in={r["Similar_text"] for r in grouped if r["Similar_text"]},
     ).values(
         "fty_text", "Similar_text", "line_name", "workers",
         "capacity_per_hour", "capacity_per_day", "capacity_per_dayOT", "ie_rate",
@@ -97,15 +92,15 @@ def plan_target_check_api(request):
     ie_totals = {
         (x["fty_text"], x["Similar_text"]): x["IE"]
         for x in setting_model.objects.filter(
-            fty_text__in={r["ftyname_text"] for r in source},
-            Similar_text__in={r["Similar_text"] for r in source if r["Similar_text"]},
+            fty_text__in={r["ftyname_text"] for r in grouped},
+            Similar_text__in={r["Similar_text"] for r in grouped if r["Similar_text"]},
         ).values("fty_text", "Similar_text", "IE")
     }
 
     layout_cache = {}
     calendar_cache = {}
     rows = []
-    for r in source:
+    for r in grouped:
         fac, similar, group = r["ftyname_text"], r["Similar_text"], r["group_text"]
         line = lines.get((fac, similar, group))
         if not line or not r["plandate_date"]:
@@ -126,9 +121,9 @@ def plan_target_check_api(request):
         diff = qty - expected
         ratio = diff / expected * 100 if expected else (100.0 if qty > 0 else 0.0)
 
-        style = r["ftystyle_text"] or ""
+        style = latest_ftystyle.get((fac, group, similar), "")
         if style not in layout_cache:
-            layout = Layout.objects.filter(style_no=style).order_by("-update_date").first()
+            layout = Layout.objects.filter(style_no=style).order_by("-update_date").first() if style else None
             if layout:
                 summary = calc_layout_list_summary(layout)
                 layout_cache[style] = {
@@ -142,7 +137,7 @@ def plan_target_check_api(request):
                 layout_cache[style] = {"pcs_hour": 0, "ie_pcs_hour": 0}
         rows.append({
             "fac": fac, "group": group, "workers": line["workers"],
-            "ftystyle": style, "style": r["style_text"],
+            "similar": similar, "ftystyle": style,
             "capacity_per_hour": hourly, "capacity_per_day": line["capacity_per_day"],
             "capacity_per_day_ot": line["capacity_per_dayOT"],
             "ie": float(ie_totals.get((fac, similar)) or 0),
@@ -153,5 +148,5 @@ def plan_target_check_api(request):
             "plan_qty": qty, "diff_qty": int(round(diff)), "diff_ratio": int(round(ratio)),
         })
     rows = [x for x in rows if abs(x["diff_ratio"]) > threshold]
-    rows.sort(key=lambda x: (x["fac"], x["plan_date"], x["group"], x["ftystyle"]))
+    rows.sort(key=lambda x: (x["fac"], x["plan_date"], x["group"], x["similar"]))
     return JsonResponse({"rows": rows, "threshold": threshold}, json_dumps_params={"ensure_ascii": False})
