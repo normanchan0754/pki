@@ -8,6 +8,7 @@
 <title>CHECK TARGET</title>
 <style>
 #result th.sortable{cursor:pointer;user-select:none}#result th.sortable:hover{background:#e2e6ea}.num{text-align:right!important;font-variant-numeric:tabular-nums}.negative{color:#dc3545!important;font-weight:600}
+.month-filter{position:relative}.month-menu{display:none;position:absolute;z-index:1050;top:100%;left:0;width:100%;min-width:180px;max-height:260px;overflow-y:auto;padding:8px 12px;background:#fff;border:1px solid #ced4da;border-radius:.375rem;box-shadow:0 .25rem .5rem rgba(0,0,0,.12)}.month-menu.show{display:block}.month-menu .form-check{margin:4px 0}.month-menu .form-check-label{cursor:pointer}.month-all{padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #dee2e6}
 </style>
 </head>
 <body class="bg-light">
@@ -15,7 +16,14 @@
   <h4 class="mb-3">CHECK TARGET</h4>
   <div class="row g-2 align-items-end mb-3">
     <div class="col-md-2"><label class="form-label">FACTORY</label><select id="f" class="form-select"><option value="">全部</option>{% for x in factories %}<option>{{ x }}</option>{% endfor %}</select></div>
-    <div class="col-md-2"><label class="form-label">PLAN MONTH</label><select id="m" class="form-select" multiple size="4">{% for x in months %}<option>{{ x }}</option>{% endfor %}</select></div>
+    <div class="col-md-2 month-filter">
+      <label class="form-label">PLAN MONTH</label>
+      <button type="button" id="monthToggle" class="form-select text-start">全部</button>
+      <div id="monthMenu" class="month-menu">
+        <div class="form-check month-all"><input class="form-check-input" type="checkbox" id="monthAll" checked><label class="form-check-label fw-semibold" for="monthAll">全部</label></div>
+        {% for x in months %}<div class="form-check"><input class="form-check-input month-option" type="checkbox" id="month{{ forloop.counter }}" value="{{ x }}"><label class="form-check-label" for="month{{ forloop.counter }}">{{ x }}</label></div>{% endfor %}
+      </div>
+    </div>
     <div class="col-md-2"><label class="form-label">客戶</label><select id="c" class="form-select"><option value="">全部</option>{% for x in customers %}<option>{{ x }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label">同款 / FTYSTYLE</label><input id="s" class="form-control" placeholder="輸入同款或 FTYSTYLE"></div>
     <div class="col-md-2"><label class="form-label">最少出現天數</label><input id="d" type="number" min="1" max="365" step="1" value="5" class="form-control"></div>
@@ -31,6 +39,21 @@
 </div>
 <script>
 const numericCols=new Set([2,5,6,7,8,9,10,11,13,14,15,16,17]);
+const monthToggle=document.getElementById('monthToggle');
+const monthMenu=document.getElementById('monthMenu');
+const monthAll=document.getElementById('monthAll');
+const monthOptions=Array.from(document.querySelectorAll('.month-option'));
+function updateMonthFilter(){
+ const selected=monthOptions.filter(x=>x.checked);
+ monthAll.checked=selected.length===monthOptions.length;
+ monthAll.indeterminate=selected.length>0&&selected.length<monthOptions.length;
+ monthToggle.textContent=selected.length===monthOptions.length?'全部':selected.length?selected.map(x=>x.value).join(', '):'未選擇';
+}
+monthToggle.addEventListener('click',()=>monthMenu.classList.toggle('show'));
+document.addEventListener('click',e=>{if(!e.target.closest('.month-filter'))monthMenu.classList.remove('show');});
+monthAll.addEventListener('change',()=>{monthOptions.forEach(x=>x.checked=monthAll.checked);updateMonthFilter();});
+monthOptions.forEach(x=>x.addEventListener('change',updateMonthFilter));
+updateMonthFilter();
 const decimals={5:1,9:2,10:1,13:2};
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=(v,col)=>{const n=Number(v);if(!Number.isFinite(n))return esc(v);return new Intl.NumberFormat('en-US',{minimumFractionDigits:decimals[col]??0,maximumFractionDigits:decimals[col]??0}).format(n)};
@@ -52,7 +75,7 @@ document.querySelectorAll('#result th.sortable').forEach(th=>{
   const dir=th.dataset.dir==='asc'?'desc':'asc';
   document.querySelectorAll('#result th.sortable').forEach(h=>{h.dataset.dir='';h.querySelector('.sort-mark').textContent='';});
   th.dataset.dir=dir;th.querySelector('.sort-mark').textContent=dir==='asc'?'▲':'▼';
-  const rows=Array.from(body.querySelectorAll('tr')).filter(tr=>tr.children.length===17);
+  const rows=Array.from(body.querySelectorAll('tr')).filter(tr=>tr.children.length===18);
   rows.sort((a,b)=>{
    const av=a.children[col].dataset.value??'',bv=b.children[col].dataset.value??'';
    let cmp;
@@ -65,7 +88,7 @@ document.querySelectorAll('#result th.sortable').forEach(th=>{
 });
 document.getElementById('go').addEventListener('click', async function(){
  const p=new URLSearchParams({factory:document.getElementById('f').value,customer:document.getElementById('c').value,style:document.getElementById('s').value,threshold:document.getElementById('t').value,min_days:document.getElementById('d').value});
- document.querySelectorAll('#m option:checked').forEach(option=>p.append('month',option.value));
+ monthOptions.filter(option=>option.checked).forEach(option=>p.append('month',option.value));
  const body=document.querySelector('#result tbody'); body.innerHTML='<tr><td colspan="18" class="text-center">讀取中...</td></tr>';
  try { const r=await fetch('{% url "pkiapp:plan_target_check_api" %}?'+p); if(!r.ok) throw new Error('HTTP '+r.status); const d=await r.json();renderRows(d.rows); }
  catch(e){body.innerHTML='<tr><td colspan="18" class="text-danger text-center">讀取失敗：'+esc(e.message)+'</td></tr>';}
