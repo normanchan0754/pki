@@ -15,8 +15,8 @@
 <div class="container-fluid py-3">
   <h4 class="mb-3">CHECK TARGET</h4>
   <div class="row g-2 align-items-end mb-3">
-    <div class="col-md-2"><label class="form-label">FACTORY</label><select id="f" class="form-select"><option value="">全部</option>{% for x in factories %}<option>{{ x }}</option>{% endfor %}</select></div>
-    <div class="col-md-2 month-filter">
+    <div class="col-6 col-xl-1"><label class="form-label">FACTORY</label><select id="f" class="form-select"><option value="">全部</option>{% for x in factories %}<option>{{ x }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-xl-2 month-filter">
       <label class="form-label">PLAN MONTH</label>
       <button type="button" id="monthToggle" class="form-select text-start">全部</button>
       <div id="monthMenu" class="month-menu">
@@ -24,11 +24,11 @@
         {% for x in months %}<div class="form-check"><input class="form-check-input month-option" type="checkbox" id="month{{ forloop.counter }}" value="{{ x }}"><label class="form-check-label" for="month{{ forloop.counter }}">{{ x }}</label></div>{% endfor %}
       </div>
     </div>
-    <div class="col-md-2"><label class="form-label">客戶</label><select id="c" class="form-select"><option value="">全部</option>{% for x in customers %}<option>{{ x }}</option>{% endfor %}</select></div>
-    <div class="col-md-2"><label class="form-label">同款 / FTYSTYLE</label><input id="s" class="form-control" placeholder="輸入同款或 FTYSTYLE"></div>
-    <div class="col-md-2"><label class="form-label">最少出現天數</label><input id="d" type="number" min="1" max="365" step="1" value="5" class="form-control"></div>
-    <div class="col-md-2"><label class="form-label">差異門檻 (%)</label><input id="t" type="number" min="0" step="0.5" value="10" class="form-control"></div>
-    <div class="col-md-2"><button id="go" class="btn btn-primary w-100">查詢</button></div>
+    <div class="col-6 col-xl-1"><label class="form-label">客戶</label><select id="c" class="form-select"><option value="">全部</option>{% for x in customers %}<option>{{ x }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-xl-2"><label class="form-label">同款 / FTYSTYLE</label><input id="s" class="form-control" placeholder="輸入同款或 FTYSTYLE"></div>
+    <div class="col-6 col-xl-2"><label class="form-label">出現天數大于</label><input id="d" type="number" min="1" max="365" step="1" value="5" class="form-control"></div>
+    <div class="col-6 col-xl-2"><label class="form-label">差異門檻 (%)</label><input id="t" type="number" min="0" step="0.5" value="10" class="form-control"></div>
+    <div class="col-6 col-xl-2"><button id="go" class="btn btn-primary w-100">查詢</button></div>
   </div>
   <div class="table-responsive bg-white">
     <table class="table table-sm table-bordered table-hover text-nowrap" id="result">
