@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from .models import FactoryCalendar, Plan_erp, Layout
+from .models.models_base import Factory
 from .models.models_base import Customer
 from .views_lean import calc_layout_list_summary
 
@@ -13,12 +14,12 @@ from .views_lean import calc_layout_list_summary
 @staff_member_required
 def plan_target_check_page(request):
     factories = list(
-        Plan_erp.objects.exclude(ftyname_text="")
-        .values_list("ftyname_text", flat=True).distinct().order_by("ftyname_text")
+        Factory.objects.filter(belong_text="PKI")
+        .values_list("name", flat=True).order_by("name")
     )
     months = list(
         Plan_erp.objects.exclude(planmon_text="")
-        .values_list("planmon_text", flat=True).distinct().order_by("-planmon_text")[:6]
+        .values_list("planmon_text", flat=True).distinct().order_by("-planmon_text")[:4]
     )
     customers = list(
         Customer.objects.filter(used_bool=True)
@@ -33,7 +34,7 @@ def plan_target_check_page(request):
 @require_GET
 def plan_target_check_api(request):
     factory = request.GET.get("factory", "").strip()
-    month = request.GET.get("month", "").strip()
+    months = [x.strip() for x in request.GET.getlist("month") if x.strip()]
     customer = request.GET.get("customer", "").strip()
     style_search = request.GET.get("style", "").strip()
     try:
@@ -41,11 +42,14 @@ def plan_target_check_api(request):
     except (TypeError, ValueError):
         threshold = 10.0
 
-    qs = Plan_erp.objects.filter(planqty_int__gt=0)
+    eligible_factories = list(
+        Factory.objects.filter(belong_text="PKI").values_list("name", flat=True)
+    )
+    qs = Plan_erp.objects.filter(planqty_int__gt=0, ftyname_text__in=eligible_factories)
     if factory:
         qs = qs.filter(ftyname_text=factory)
-    if month:
-        qs = qs.filter(planmon_text=month)
+    if months:
+        qs = qs.filter(planmon_text__in=months)
     if customer:
         qs = qs.filter(customer_text=customer)
     if style_search:
@@ -151,6 +155,16 @@ def plan_target_check_api(request):
             "plan_date": day.isoformat(), "work_hours": hours,
             "plan_qty": qty, "diff_qty": int(round(diff)), "diff_ratio": int(round(ratio)),
         })
+    # 先排除生產日期不足 5 天的同款（以 FACTORY + GROUP + 同款計算）。
+    style_day_counts = {}
+    for item in rows:
+        style_key = (item["fac"], item["group"], item["similar"])
+        style_day_counts.setdefault(style_key, set()).add(item["plan_date"])
+    rows = [
+        item for item in rows
+        if len(style_day_counts[(item["fac"], item["group"], item["similar"])]) >= 5
+    ]
+
     # 同一 FACTORY + GROUP + 同款 + 計劃工作小時，取計劃目標數量的眾數。
     # 若眾數有並列，採用最早出現的數量；日期顯示該數量首次出現日期。
     buckets = {}
@@ -169,6 +183,8 @@ def plan_target_check_api(request):
             (item for item in items if item["plan_qty"] in mode_qtys),
             key=lambda item: (item["plan_date"], item["plan_qty"]),
         )
+        selected = dict(selected)
+        selected["appearance_days"] = len(items)
         mode_rows.append(selected)
 
     rows = [x for x in mode_rows if abs(x["diff_ratio"]) > threshold]
