@@ -38,6 +38,10 @@ def plan_target_check_api(request):
     customer = request.GET.get("customer", "").strip()
     style_search = request.GET.get("style", "").strip()
     try:
+        min_days = max(1, min(365, int(request.GET.get("min_days", "5"))))
+    except (TypeError, ValueError):
+        min_days = 5
+    try:
         threshold = max(0.0, min(1000.0, float(request.GET.get("threshold", "10"))))
     except (TypeError, ValueError):
         threshold = 10.0
@@ -155,14 +159,14 @@ def plan_target_check_api(request):
             "plan_date": day.isoformat(), "work_hours": hours,
             "plan_qty": qty, "diff_qty": int(round(diff)), "diff_ratio": int(round(ratio)),
         })
-    # 先排除生產日期不足 5 天的同款（以 FACTORY + GROUP + 同款計算）。
+    # 依 FILTER 設定的最少生產日期數，排除出現天數不足的同款（FACTORY + GROUP + 同款）。
     style_day_counts = {}
     for item in rows:
         style_key = (item["fac"], item["group"], item["similar"])
         style_day_counts.setdefault(style_key, set()).add(item["plan_date"])
     rows = [
         item for item in rows
-        if len(style_day_counts[(item["fac"], item["group"], item["similar"])]) >= 5
+        if len(style_day_counts[(item["fac"], item["group"], item["similar"])]) >= min_days
     ]
 
     # 同一 FACTORY + GROUP + 同款 + 計劃工作小時，取計劃目標數量的眾數。
