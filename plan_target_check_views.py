@@ -1,6 +1,6 @@
 from django.apps import apps
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Max, Sum
+from django.db.models import Count, Max, Sum
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
@@ -57,6 +57,7 @@ def plan_target_check_api(request):
         qs.values("ftyname_text", "group_text", "Similar_text", "plandate_date")
         .annotate(
             plan_qty=Sum("planqty_int"),
+            similar_count=Count("Similar_text", distinct=True),
             customer_text=Max("customer_text"),
             planmon_text=Max("planmon_text"),
         )
@@ -101,6 +102,9 @@ def plan_target_check_api(request):
     calendar_cache = {}
     rows = []
     for r in grouped:
+        # 同一工廠、GROUP、日期若出現多個不同同款，整天排除。
+        if r["similar_count"] > 1:
+            continue
         fac, similar, group = r["ftyname_text"], r["Similar_text"], r["group_text"]
         line = lines.get((fac, similar, group))
         if not line or not r["plandate_date"]:
@@ -147,6 +151,26 @@ def plan_target_check_api(request):
             "plan_date": day.isoformat(), "work_hours": hours,
             "plan_qty": qty, "diff_qty": int(round(diff)), "diff_ratio": int(round(ratio)),
         })
-    rows = [x for x in rows if abs(x["diff_ratio"]) > threshold]
+    # 同一 FACTORY + GROUP + 同款 + 計劃工作小時，取計劃目標數量的眾數。
+    # 若眾數有並列，採用最早出現的數量；日期顯示該數量首次出現日期。
+    buckets = {}
+    for item in rows:
+        key = (item["fac"], item["group"], item["similar"], item["work_hours"])
+        buckets.setdefault(key, []).append(item)
+
+    mode_rows = []
+    for items in buckets.values():
+        qty_counts = {}
+        for item in items:
+            qty_counts[item["plan_qty"]] = qty_counts.get(item["plan_qty"], 0) + 1
+        max_count = max(qty_counts.values())
+        mode_qtys = {qty for qty, count in qty_counts.items() if count == max_count}
+        selected = min(
+            (item for item in items if item["plan_qty"] in mode_qtys),
+            key=lambda item: (item["plan_date"], item["plan_qty"]),
+        )
+        mode_rows.append(selected)
+
+    rows = [x for x in mode_rows if abs(x["diff_ratio"]) > threshold]
     rows.sort(key=lambda x: (x["fac"], x["plan_date"], x["group"], x["similar"]))
     return JsonResponse({"rows": rows, "threshold": threshold}, json_dumps_params={"ensure_ascii": False})
