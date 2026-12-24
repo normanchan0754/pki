@@ -53,6 +53,7 @@ monthToggle.addEventListener('click',()=>monthMenu.classList.toggle('show'));
 document.addEventListener('click',e=>{if(!e.target.closest('.month-filter'))monthMenu.classList.remove('show');});
 monthAll.addEventListener('change',()=>{monthOptions.forEach(x=>x.checked=monthAll.checked);updateMonthFilter();});
 monthOptions.forEach(x=>x.addEventListener('change',updateMonthFilter));
+if(monthAll.checked)monthOptions.forEach(x=>x.checked=true);
 updateMonthFilter();
 const decimals={5:1,9:2,10:1,13:2};
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
