@@ -15,7 +15,7 @@
   <h4 class="mb-3">CHECK TARGET</h4>
   <div class="row g-2 align-items-end mb-3">
     <div class="col-md-2"><label class="form-label">FACTORY</label><select id="f" class="form-select"><option value="">全部</option>{% for x in factories %}<option>{{ x }}</option>{% endfor %}</select></div>
-    <div class="col-md-2"><label class="form-label">PLAN MONTH</label><select id="m" class="form-select"><option value="">全部</option>{% for x in months %}<option>{{ x }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">PLAN MONTH</label><select id="m" class="form-select" multiple size="4">{% for x in months %}<option>{{ x }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label">客戶</label><select id="c" class="form-select"><option value="">全部</option>{% for x in customers %}<option>{{ x }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label">同款 / FTYSTYLE</label><input id="s" class="form-control" placeholder="輸入同款或 FTYSTYLE"></div>
     <div class="col-md-2"><label class="form-label">差異門檻 (%)</label><input id="t" type="number" min="0" step="0.5" value="10" class="form-control"></div>
@@ -23,27 +23,27 @@
   </div>
   <div class="table-responsive bg-white">
     <table class="table table-sm table-bordered table-hover text-nowrap" id="result">
-      <thead class="table-light"><tr><th class="sortable" data-col="0" title="點擊排序">FAC <span class="sort-mark"></span></th><th class="sortable" data-col="1" title="點擊排序">GROUP <span class="sort-mark"></span></th><th class="sortable" data-col="2" title="點擊排序">人數 <span class="sort-mark"></span></th><th class="sortable" data-col="3" title="點擊排序">同款 <span class="sort-mark"></span></th><th class="sortable" data-col="4" title="點擊排序">FTYSTYLE <span class="sort-mark"></span></th><th class="sortable" data-col="5" title="點擊排序">每小時產能 <span class="sort-mark"></span></th><th class="sortable" data-col="6" title="點擊排序">每日產能 <span class="sort-mark"></span></th><th class="sortable" data-col="7" title="點擊排序">加班日產能 <span class="sort-mark"></span></th><th class="sortable" data-col="8" title="點擊排序">IE TOTAL <span class="sort-mark"></span></th><th class="sortable" data-col="9" title="點擊排序">IE Rate (%) <span class="sort-mark"></span></th><th class="sortable" data-col="10" title="點擊排序">效率小時產量 <span class="sort-mark"></span></th><th class="sortable" data-col="11" title="點擊排序">Layout小時產能 <span class="sort-mark"></span></th><th class="sortable" data-col="12" title="點擊排序">計劃日期 <span class="sort-mark"></span></th><th class="sortable" data-col="13" title="點擊排序">計劃工作小時 <span class="sort-mark"></span></th><th class="sortable" data-col="14" title="點擊排序">計劃目標數量 <span class="sort-mark"></span></th><th class="sortable" data-col="15" title="點擊排序">差異數量 <span class="sort-mark"></span></th><th class="sortable" data-col="16" title="點擊排序">差異比例 <span class="sort-mark"></span></th></tr></thead>
-      <tbody><tr><td colspan="17" class="text-center text-muted">請選擇條件後按查詢</td></tr></tbody>
+      <thead class="table-light"><tr><th class="sortable" data-col="0" title="點擊排序">FAC <span class="sort-mark"></span></th><th class="sortable" data-col="1" title="點擊排序">GROUP <span class="sort-mark"></span></th><th class="sortable" data-col="2" title="點擊排序">人數 <span class="sort-mark"></span></th><th class="sortable" data-col="3" title="點擊排序">同款 <span class="sort-mark"></span></th><th class="sortable" data-col="4" title="點擊排序">FTYSTYLE <span class="sort-mark"></span></th><th class="sortable" data-col="5" title="點擊排序">每小時產能 <span class="sort-mark"></span></th><th class="sortable" data-col="6" title="點擊排序">每日產能 <span class="sort-mark"></span></th><th class="sortable" data-col="7" title="點擊排序">加班日產能 <span class="sort-mark"></span></th><th class="sortable" data-col="8" title="點擊排序">IE TOTAL <span class="sort-mark"></span></th><th class="sortable" data-col="9" title="點擊排序">IE Rate (%) <span class="sort-mark"></span></th><th class="sortable" data-col="10" title="點擊排序">效率小時產量 <span class="sort-mark"></span></th><th class="sortable" data-col="11" title="點擊排序">Layout小時產能 <span class="sort-mark"></span></th><th class="sortable" data-col="12" title="點擊排序">計劃日期 <span class="sort-mark"></span></th><th class="sortable" data-col="13" title="點擊排序">計劃工作小時 <span class="sort-mark"></span></th><th class="sortable" data-col="14" title="點擊排序">計劃目標數量 <span class="sort-mark"></span></th><th class="sortable" data-col="15" title="點擊排序">差異數量 <span class="sort-mark"></span></th><th class="sortable" data-col="16" title="點擊排序">差異比例 <span class="sort-mark"></span></th><th class="sortable" data-col="17" title="點擊排序">出現天數 <span class="sort-mark"></span></th></tr></thead>
+      <tbody><tr><td colspan="18" class="text-center text-muted">請選擇條件後按查詢</td></tr></tbody>
     </table>
   </div>
 </div>
 <script>
-const numericCols=new Set([2,5,6,7,8,9,10,11,13,14,15,16]);
+const numericCols=new Set([2,5,6,7,8,9,10,11,13,14,15,16,17]);
 const decimals={5:1,9:2,10:1,13:2};
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=(v,col)=>{const n=Number(v);if(!Number.isFinite(n))return esc(v);return new Intl.NumberFormat('en-US',{minimumFractionDigits:decimals[col]??0,maximumFractionDigits:decimals[col]??0}).format(n)};
 function renderRows(rows){
  const body=document.querySelector('#result tbody');
  body.innerHTML=rows.length?rows.map(x=>{
-  const vals=[x.fac,x.group,x.workers,x.similar,x.ftystyle,x.capacity_per_hour,x.capacity_per_day,x.capacity_per_day_ot,Math.round(Number(x.ie)||0),x.ie_rate,x.efficiency_hour_qty,x.layout_hour_capacity,x.plan_date,x.work_hours,x.plan_qty,x.diff_qty,x.diff_ratio];
+  const vals=[x.fac,x.group,x.workers,x.similar,x.ftystyle,x.capacity_per_hour,x.capacity_per_day,x.capacity_per_day_ot,Math.round(Number(x.ie)||0),x.ie_rate,x.efficiency_hour_qty,x.layout_hour_capacity,x.plan_date,x.work_hours,x.plan_qty,x.diff_qty,x.diff_ratio,x.appearance_days];
   return '<tr>'+vals.map((v,i)=>{
    const n=numericCols.has(i)?Number(v):NaN;
    const cls=(numericCols.has(i)?'num ':'')+(Number.isFinite(n)&&n<0?'negative':'');
    const shown=i===9?fmt(v,i)+'%':i===16?fmt(v,i)+'%':numericCols.has(i)?fmt(v,i):esc(v);
    return '<td class="'+cls+'" data-value="'+esc(v)+'">'+shown+'</td>';
   }).join('')+'</tr>';
- }).join(''):'<tr><td colspan="17" class="text-center">沒有符合條件的資料</td></tr>';
+ }).join(''):'<tr><td colspan="18" class="text-center">沒有符合條件的資料</td></tr>';
 }
 document.querySelectorAll('#result th.sortable').forEach(th=>{
  th.addEventListener('click',()=>{
@@ -63,10 +63,11 @@ document.querySelectorAll('#result th.sortable').forEach(th=>{
  });
 });
 document.getElementById('go').addEventListener('click', async function(){
- const p=new URLSearchParams({factory:document.getElementById('f').value,month:document.getElementById('m').value,customer:document.getElementById('c').value,style:document.getElementById('s').value,threshold:document.getElementById('t').value});
- const body=document.querySelector('#result tbody'); body.innerHTML='<tr><td colspan="17" class="text-center">讀取中...</td></tr>';
+ const p=new URLSearchParams({factory:document.getElementById('f').value,customer:document.getElementById('c').value,style:document.getElementById('s').value,threshold:document.getElementById('t').value});
+ document.querySelectorAll('#m option:checked').forEach(option=>p.append('month',option.value));
+ const body=document.querySelector('#result tbody'); body.innerHTML='<tr><td colspan="18" class="text-center">讀取中...</td></tr>';
  try { const r=await fetch('{% url "pkiapp:plan_target_check_api" %}?'+p); if(!r.ok) throw new Error('HTTP '+r.status); const d=await r.json();renderRows(d.rows); }
- catch(e){body.innerHTML='<tr><td colspan="17" class="text-danger text-center">讀取失敗：'+esc(e.message)+'</td></tr>';}
+ catch(e){body.innerHTML='<tr><td colspan="18" class="text-danger text-center">讀取失敗：'+esc(e.message)+'</td></tr>';}
 });
 </script>
 </body>
