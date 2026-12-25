@@ -2742,43 +2742,119 @@ def Learning_Curve(request):  # 學習曲線
 
 @staff_member_required
 def video_search(request):
-    base_qs = Video.objects.filter(used_bool=True).order_by('-create_time')
-    f = VideoFilter(request.GET, queryset=base_qs)
+    f = VideoFilter(request.GET, queryset=Video.objects.filter(used_bool=True).order_by('-create_time', '-pk'))
+    qs = f.qs
+    counts = {}
+    for pk, st in set(qs.values_list('pk', 'status')):
+        counts[st] = counts.get(st, 0) + 1
+    status = request.GET.get('status', '')
+    tabs = [('', '全部', sum(counts.values()))]
+    tabs += [(k, v, counts.get(k, 0)) for k, v in Video.STATUS_CHOICES]
+    if status:
+        qs = qs.filter(status=status)
+    page_obj = Paginator(qs, 28).get_page(request.GET.get('page'))
+    return render(request, 'video_search.html', {
+        'page_obj': page_obj, 'tabs': tabs, 'status': status,
+        'all_tags': Tag.objects.order_by('name'), 'tag': request.GET.get('tags', ''),
+    })
 
-    paginator = Paginator(f.qs, 30)
-    page = request.GET.get('page', 1)
+
+def video_stream(request, pk):
+    """支援 HTTP Range 的影片串流，進度條才能拖曳。"""
+    import mimetypes
+    import os
+    import re
+    from django.contrib.auth.views import redirect_to_login
+    from django.http import FileResponse, Http404, HttpResponse, StreamingHttpResponse
+    from django.shortcuts import get_object_or_404
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    video = get_object_or_404(Video, pk=pk, used_bool=True)
     try:
-        page_obj = paginator.page(page)
-    except PageNotAnInteger:
-        page_obj = paginator.page(1)
-    except EmptyPage:
-        page_obj = paginator.page(paginator.num_pages)
-
-    try:
-        page = int(page)
-    except Exception as e:
-        page = 1
-    # 当没有页数（页数小于1时，默认设置为1）
-    if page > paginator.num_pages:
-        page = 1
-
-    num_pages = paginator.num_pages
-    if num_pages < 10:
-        pages = range(1, num_pages + 1)
-    elif page <= 3:
-        pages = range(1, 6)
-    elif num_pages - page <= 2:
-        pages = range(num_pages - 4, num_pages + 1)
+        path = video.file.path
+        size = os.path.getsize(path)
+    except (ValueError, OSError):
+        raise Http404
+    ctype = mimetypes.guess_type(path)[0] or 'video/mp4'
+    m = re.fullmatch(r'bytes=(\d*)-(\d*)', request.headers.get('Range', ''))
+    if not m or not any(m.groups()):
+        response = FileResponse(open(path, 'rb'), content_type=ctype)
+        response['Accept-Ranges'] = 'bytes'
+        return response
+    first, last = m.groups()
+    if first:
+        start, end = int(first), min(int(last), size - 1) if last else size - 1
     else:
-        pages = range(page - 2, page + 2)
-    is_paginated = True if paginator.num_pages > 1 else False
+        start, end = max(size - int(last), 0), size - 1
+    if start > end:
+        response = HttpResponse(status=416)
+        response['Content-Range'] = 'bytes */{}'.format(size)
+        return response
 
-    context = {'page_obj': page_obj, 'paginator': paginator, 'is_paginated': is_paginated,
-               'pages': pages, 'filter': f, }
-    return render(request, 'video_search.html', context)
+    def chunks():
+        left = end - start + 1
+        with open(path, 'rb') as fh:
+            fh.seek(start)
+            while left > 0:
+                data = fh.read(min(left, 512 * 1024))
+                if not data:
+                    break
+                left -= len(data)
+                yield data
+
+    response = StreamingHttpResponse(chunks(), status=206, content_type=ctype)
+    response['Content-Length'] = str(end - start + 1)
+    response['Content-Range'] = 'bytes {}-{}/{}'.format(start, end, size)
+    response['Accept-Ranges'] = 'bytes'
+    return response
 
 
+@staff_member_required
+def video_set_cover(request, pk):
+    import uuid
+    from django.shortcuts import get_object_or_404
+    from django import forms
+    from django.core.files.storage import default_storage
+    from django.http import JsonResponse
 
+    class CoverForm(forms.Form):
+        cover = forms.ImageField()
+
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST only'}, status=405)
+    if not request.user.has_perm('pki.change_video'):
+        return JsonResponse({'error': '沒有修改影片的權限'}, status=403)
+    video = get_object_or_404(Video, pk=pk)
+    form = CoverForm(request.POST, request.FILES)
+    if not form.is_valid() or form.cleaned_data['cover'].size > 5 * 1024 * 1024:
+        return JsonResponse({'error': '請使用 5MB 以內的圖片'}, status=400)
+    img = form.cleaned_data['cover']
+    ext = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}.get(img.image.format)
+    if not ext:
+        return JsonResponse({'error': '只支援 JPG / PNG / WEBP'}, status=400)
+    img.seek(0)
+    if request.POST.get('source') == 'frame':  # 擷取影格才加文字，上傳的封面保持原樣
+        from io import BytesIO
+        from django.core.files.base import ContentFile
+        from PIL import Image
+        from .MYFUN import add_cover_text
+        try:
+            frame = Image.open(img).convert('RGB')
+            height = max(1, round(frame.height * 540 / frame.width))
+            frame = frame.resize((540, height))
+            if height < 780:  # 橫式畫面補黑邊，避免文字超出
+                canvas = Image.new('RGB', (540, 780))
+                canvas.paste(frame, (0, (780 - height) // 2))
+                frame = canvas
+            out = BytesIO()
+            add_cover_text(frame, video.title, video.desc).save(out, 'JPEG', quality=90)
+        except OSError as e:
+            return JsonResponse({'error': '封面加字失敗：{}'.format(e)}, status=500)
+        img, ext = ContentFile(out.getvalue()), 'jpg'
+    name = default_storage.save('cover/{}.{}'.format(uuid.uuid4().hex[:10], ext), img)
+    Video.objects.filter(pk=pk).update(cover=name)  # 不經過 save()
+    return JsonResponse({'url': default_storage.url(name)})
 
 
 def style_detail2(request, styleno, seano):  # 12/8 重新格式化 顯示款式的詳細資料
@@ -3444,6 +3520,25 @@ class video_detail(generic.DetailView):
         obj = super().get_object()
         # obj.increase_view_count()  # 调用自增函数
         return obj
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        # 播放順序與列表頁一致（同樣的搜尋、Tags、STATUS，新到舊）
+        qs = VideoFilter(self.request.GET, queryset=Video.objects.filter(used_bool=True)).qs
+        status = self.request.GET.get('status')
+        if status:
+            qs = qs.filter(status=status)
+        ids = list(dict.fromkeys(qs.order_by('-create_time', '-pk').values_list('pk', flat=True)))
+        if self.object.pk not in ids:
+            ids.insert(0, self.object.pk)
+        i = ids.index(self.object.pk)
+        start = max(0, i - 10)
+        window = ids[start:i + 21]  # 只載入目前影片前 10、後 20 支
+        videos = Video.objects.prefetch_related('tags').in_bulk(window)
+        ctx['slides'] = [videos[pk] for pk in window]
+        ctx['more_prev'] = start > 0
+        ctx['more_next'] = i + 21 < len(ids)
+        return ctx
 
 
 # def fcsmonplan(request):  # 中排程月產量，上線日

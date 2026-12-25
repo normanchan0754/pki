@@ -23,49 +23,34 @@ def NewJPG():
     image = Image.new("RGB",(500,500))
     #image.save('cover/' + getauuid() + '.jpg')
     return image
+def add_cover_text(img, title, desc):
+    """在 PIL RGB 圖片上疊加 PKI、標題、描述（自動封面與擷取影格共用）"""
+    for name in ('simsun.ttc', 'msyh.ttc', 'NotoSansCJK-Regular.ttc', 'wqy-zenhei.ttc'):
+        try:
+            font = ImageFont.truetype(name, 80, encoding="utf-8")
+            break
+        except OSError:
+            continue
+    else:
+        print('找不到中文字型，封面不加文字')
+        return img
+    draw = ImageDraw.Draw(img)
+    draw.text((400, 50), 'PKI', (255, 148, 0), font=font)
+    draw.text((48, 200), title or '', (255, 148, 0), font=font, stroke_width=5, stroke_fill='black')
+    draw.text((48, 300), desc or '', (255, 148, 0), font=font, stroke_width=5, stroke_fill='black')
+    return img
+
+
 def cap1stframe(video_path,cover_path,title,desc):  #return frame
     cap = cv2.VideoCapture(video_path)
-    # EAG=cv2.imread("upload\EAG.png")
-    shadow_offset = 2  # 阴影偏移量
-    shadow_color = (0, 0, 0)  # 黑色阴影
-    if not cap.isOpened():
-        print("無法打開視頻文件")
-        exit()
-    # 获取第一帧
-    # 空白圖片
-    # text_image=np.zeros((200,600,3),dtype=np.uint8)
-    # cv2.resize(text_image,'試試看'............)
-    # frame 疊加文字圖像
-    # frame[100:300,100:700]=text_image
-    ret, frame = cap.read()
-    # 保存第一帧为图片
-    #title=codecs.encode('好好啊','utf-8')
-    # desc=codecs.encode(desc,'utf-8')
-    # frame[0:261, 0:327] = EAG
-    # frame = cv2.addWeighted(frame, 0.8, EAG, 0.2, 0)
-    frame = cv2.resize(frame, (540,780),interpolation=cv2.INTER_LINEAR)
-
-
-    img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    img = Image.fromarray(img)
-    draw = ImageDraw.Draw(img)
-    # simhei.ttf 是字体，你如果没有字体，需要下载
-
-    font = ImageFont.truetype("simsun.ttc", 80, encoding="utf-8")
-    draw.text((400, 50), 'PKI', (255, 148, 0), font=font)
-    draw.text((48, 200), title, (255, 148, 0), font=font,stroke_width=5,stroke_fill='black')
-    draw.text((48, 300), desc, (255, 148, 0), font=font,stroke_width=5,stroke_fill='black')
-
-
-    img = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
-
-    # cv2.putText(frame, 'PKI', (350, 100), cv2.FONT_HERSHEY_COMPLEX, 3, (0, 166, 255), 8)
-    # cv2.putText(frame, title, (50, 300), cv2.FONT_HERSHEY_COMPLEX, 2, (0, 255, 0), 8)
-    # cv2.putText(frame, desc, (50, 500), cv2.FONT_HERSHEY_COMPLEX, 2, (0, 255, 0), 8)
-
-    cv2.imwrite(cover_path, img)
-    # 释放资源
+    ret, frame = cap.read() if cap.isOpened() else (False, None)
     cap.release()
+    if not ret or frame is None:
+        raise ValueError('無法讀取影片第一幀（格式或編碼可能不支援）')
+    frame = cv2.resize(frame, (540, 780), interpolation=cv2.INTER_LINEAR)
+    img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    add_cover_text(img, title, desc)
+    img.save(cover_path, 'JPEG', quality=90)  # 用 PIL 寫檔，中文路徑也可以
     return img
 
 

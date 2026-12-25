@@ -481,35 +481,22 @@ class Video(models.Model):
     used_bool = models.BooleanField(default=True, verbose_name='激活')
 
     def save(self, *args, **kwargs):
-        super(Video, self).save(*args, **kwargs)
-        ext = self.file.path.split('.').pop()
-        temp_img = cap1stframe(self.file.path, self.cover.path, self.title, self.desc)
-        super(Video, self).save(*args, **kwargs)
-
-        #coverfile = self.file.path.replace('video', 'cover').replace(ext, 'jpg')
-        #print(self.cover.path,'aaaaaaaaaaaaaaaaaaa')
-
-        # #temp_img.seek(0)
-        # self.cover.save('ddddddddd.jpg', ContentFile(temp_img), save=False)
-        #
-        # videofilename = os.path.join(settings.MEDIA_ROOT, self.myfile.name)
-        # coverfilename = os.path.join(settings.MEDIA_ROOT, self.myfile.name).replace('video/','cover/')
-        #
-        # self.cover.path =self.file.path+'.jpg'
-        # self.file.path=self.file.path.replace('.jpg',str(self.id)+'.jpg')
-        # #文件必須存在，可以先生產一個空白的
-        # image = NewJPG()
-        # filename=os.path.join(settings.MEDIA_ROOT, 'cover/'+ str(self.id) + '.jpg')
-        # image.save(filename)
-        # self.cover.path = filename
-        # cap1stframe(self.file.path,self.cover.path,self.title,self.desc)
-        #
-        # super(Video, self).save(*args, **kwargs)
-        # myimg = picAddText(self.cover.path)
-        # cv2.save(myimg)
-        #
-        # super(Video, self).save(*args, **kwargs)
-        # img.save(self.cover.path)
+        super().save(*args, **kwargs)
+        # 只有沒有封面時才自動抓第一幀，不覆蓋自選/上傳的封面
+        if not self.file or (self.cover and self.cover.name != 'cover/cover.jpg'):
+            return
+        name = 'cover/{}.jpg'.format(uuid.uuid4().hex[:10])
+        path = os.path.join(self.file.storage.location, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            cap1stframe(self.file.path, path, self.title or '', self.desc or '')
+        except (Exception, SystemExit) as e:  # cap1stframe 開檔失敗時會 exit()
+            print('cover capture failed:', e)
+            self.cover_error = str(e)  # 給後台顯示
+            return
+        if os.path.exists(path):
+            self.cover.name = name
+            type(self).objects.filter(pk=self.pk).update(cover=name)
 
     class Meta:
         verbose_name = u'1.8 視頻'

@@ -210,8 +210,31 @@ class SECTIONAdmin(ImportExportModelAdmin, admin.ModelAdmin):
 
 
 class VideoAdmin(admin.ModelAdmin):
-    list_display = ('title', 'desc', 'create_time', 'cover')
-    readonly_fields = ['cover']
+    list_display = ('title', 'desc', 'status', 'create_time', 'cover')
+    list_filter = ('status',)
+    search_fields = ('title', 'desc', 'memo_text', 'tags__name')
+    actions = ['recapture_cover']
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        error = getattr(obj, 'cover_error', None)
+        if error:
+            self.message_user(request, '自動抓封面失敗：{}'.format(error), level='ERROR')
+
+    def recapture_cover(self, request, queryset):
+        done = 0
+        for video in queryset:
+            video.cover_error = None
+            video.cover = ''
+            video.save()
+            if video.cover_error or not video.cover:
+                video.__class__.objects.filter(pk=video.pk).update(cover='cover/cover.jpg')
+                self.message_user(request, '{}：{}'.format(video, video.cover_error or '沒有產生封面'), level='ERROR')
+            else:
+                done += 1
+        self.message_user(request, '已重新抓取 {} 支影片的第一幀封面'.format(done))
+    recapture_cover.short_description = '重新抓取第一幀封面（會覆蓋現有封面）'
+    recapture_cover.allowed_permissions = ('change',)
     filter_horizontal = ('tags',)
     # list_display = [field.name for field in Video._meta.get_fields()]
     # actions = ['update_cover']

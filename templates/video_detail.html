@@ -1,50 +1,181 @@
 {% extends 'basePRD.html' %}
-{% load static %}
-{% load video_tag %}
-
 {% block content %}
-    <div class="container">
-        <div class="row row-cols-1 row-cols-md-12 mb-12 text-center">
-
-            <div class="col col-sm-8">
-                           <div class="card-body">
-                <video class="video" width="640" height="480" controls autoplay="autoplay" controls="controls"
-                       controlslist="nodownload"
-                       disablePictureInPicture>
-                    <source src="{{ video.file.url }}" type="video/mp4">
-                </video>
-
-            </div>
-            </div>
-            <div class="col col-sm-4">
-                <div>
-
-                </div>
-                <div class="video-info">
-                    <div class="text-start video-title">Title: {{ video.title }}</div>
-                    <div class="text-start video-view-operation">
-                        Desc: {{ video.desc }}
-                    </div>
-                    <div>
-                        OP
-                    </div>
-                    <div class="text-wrap text-start">
-                        {{ video.memo_text | safe|linebreaksbr}}
-                    </div>
-                </div>
-            </div>
-
-        </div>
+<style>
+#feed{height:80vh;overflow-y:auto;scroll-snap-type:y mandatory;background:#0f0f0f;overscroll-behavior:contain}
+.slide{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;justify-content:center;align-items:flex-end;gap:12px;padding:8px}
+.phone{position:relative;height:100%;aspect-ratio:9/16;max-width:calc(100% - 68px);background:#000;border-radius:14px;overflow:hidden}
+.phone video{width:100%;height:100%;object-fit:contain}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 8px;color:#fff;background:linear-gradient(transparent,#000c)}
+.cap a{color:#fff;margin-right:8px}.cap input{display:block;width:100%;height:32px;accent-color:#f00;cursor:pointer;touch-action:none}
+.acts{display:flex;flex-direction:column;gap:12px;width:56px}
+.acts button,.acts a{width:52px;height:52px;border-radius:50%;border:0;background:#272727;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.panel{position:fixed;z-index:1060;right:0;bottom:0;width:min(380px,100%);max-height:55vh;overflow:auto;background:#fff;color:#0f0f0f;border-radius:14px 14px 0 0;box-shadow:0 0 24px #0008;padding:14px}
+.top{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;padding:10px;z-index:2;background:linear-gradient(#000a,transparent);opacity:0;transition:opacity .2s}
+.phone:hover .top,.phone:focus-within .top,.phone.paused .top{opacity:1}
+@media(hover:none){.top{opacity:1}}
+.top button{width:40px;height:40px;border:0;border-radius:50%;background:#0009;color:#fff;font-size:18px}
+.menu{position:absolute;right:10px;top:54px;background:#282828;border-radius:12px;padding:6px 0;min-width:140px}
+.menu button{display:block;width:100%;height:auto;border-radius:0;background:none;font-size:14px;text-align:left;padding:8px 16px}
+.phone:fullscreen{aspect-ratio:auto;width:100%;max-width:none;border-radius:0}
+#cover{max-height:80vh}#preview{height:180px;display:block;margin:8px 0}
+</style>
+<div id="feed" data-more-prev="{{ more_prev|yesno:'1,' }}" data-more-next="{{ more_next|yesno:'1,' }}">
+{% for item in slides %}
+<section class="slide" {% if item.pk == video.pk %}data-current{% endif %} data-url="{% url 'pkiapp:video_detail' item.pk %}?{{ request.GET.urlencode }}" data-cover="{% url 'pkiapp:video_set_cover' item.pk %}">
+  <div class="phone">
+    <video loop muted playsinline preload="none" data-src="{% url 'pkiapp:video_stream' item.pk %}" poster="{% if item.cover %}{{ item.cover.url }}{% endif %}"></video>
+    <div class="top">
+      <button type="button" class="play" data-act="play" aria-label="播放或暫停">⏸</button>
+      <button type="button" class="snd" data-act="sound" aria-label="聲音開關">🔇</button>
+      <button type="button" class="ms-auto" data-act="more" aria-label="更多">⋯</button>
+      <div class="menu" hidden>
+        <button type="button" data-act="info">說明</button>
+        <button type="button" data-act="full">全螢幕</button>
+      </div>
     </div>
+    <div class="cap">
+      <strong>{{ item.title }}</strong>
+      <div class="small">{{ item.get_status_display|default:"未分類" }} · {{ item.create_time|date:"Y/m/d" }}</div>
+      <div class="small">{% for t in item.tags.all %}<a href="{% url 'pkiapp:video_search' %}?tags={{ t.pk }}">#{{ t.name }}</a>{% endfor %}</div>
+      <input type="range" class="bar" min="0" max="1000" value="0" aria-label="播放進度">
+    </div>
+  </div>
+  <div class="acts">
+    <a href="{% url 'pkiapp:video_search' %}?{{ request.GET.urlencode }}">列表</a>
+    <button type="button" data-act="info">說明</button>
+    {% if request.user.is_staff and perms.pki.change_video %}<button type="button" data-act="cover">封面</button>{% endif %}
+    <button type="button" data-act="prev" aria-label="上一支">▲</button>
+    <button type="button" data-act="next" aria-label="下一支">▼</button>
+  </div>
+  <div class="panel info" hidden>
+    <button type="button" class="btn-close float-end" data-act="close" aria-label="關閉"></button>
+    <h6>{{ item.title }}</h6><p>{{ item.desc|default:"" }}</p>
+    <h6>操作說明</h6><div>{{ item.memo_text|safe|linebreaksbr }}</div>
+  </div>
+</section>
+{% endfor %}
+</div>
+{% if request.user.is_staff and perms.pki.change_video %}
+<div class="panel" id="cover" hidden>
+  <button type="button" class="btn-close float-end" id="x" aria-label="關閉"></button>
+  <h6>更換封面 Cover</h6>
+  {% csrf_token %}
+  <p class="small">拖曳影片下方的進度條到想要的畫面，再按「用目前畫面」。儲存時會加上 PKI、標題與描述；上傳的圖片不加字。</p>
+  <button type="button" class="btn btn-dark btn-sm" id="grab">用目前畫面</button>
+  <label class="d-block mt-2">或上傳圖片 <input type="file" id="img" accept="image/jpeg,image/png,image/webp"></label>
+  <img id="preview" alt="封面預覽" hidden>
+  <button type="button" class="btn btn-danger btn-sm" id="save" disabled>儲存封面</button>
+  <span id="msg" role="status"></span>
+</div>
+{% endif %}
+<script>
+(function () {
+  const feed = document.getElementById('feed'), slides = [...feed.children], $ = id => document.getElementById(id);
+  let shown = null, cur = feed.querySelector('[data-current]') || slides[0], muted = true, source = 'upload', blob = null, target = null;
+  const vid = s => s.querySelector('video');
+  const fit = () => feed.style.height = Math.max(360, innerHeight - feed.getBoundingClientRect().top - scrollY) + 'px';
+  const closeAll = () => document.querySelectorAll('.panel, .menu').forEach(p => p.hidden = true);
+  function load(s) { if (s && !vid(s).src) { vid(s).preload = 'auto'; vid(s).src = vid(s).dataset.src; } }
+  function show(s) {
+    cur = s; closeAll();
+    slides.forEach(o => { if (o !== s) vid(o).pause(); });
+    load(s); load(slides[slides.indexOf(s) + 1]);
+    vid(s).muted = muted; vid(s).play().catch(() => {});
+    history.replaceState(null, '', s.dataset.url);
+    // 滑到已載入範圍的邊緣時，以目前影片為中心重新載入
+    if ((s === slides[0] && feed.dataset.morePrev) || (s === slides[slides.length - 1] && feed.dataset.moreNext)) location.reload();
+  }
+  const go = d => { const s = slides[slides.indexOf(cur) + d]; if (s) s.scrollIntoView({behavior: 'smooth', block: 'nearest'}); };
+  const stay = () => { fit(); feed.scrollTop = slides.indexOf(cur) * feed.clientHeight; };
+  stay(); addEventListener('resize', () => { if (!document.fullscreenElement) stay(); });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) stay();
+  });
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !document.fullscreenElement && e.target !== shown) { shown = e.target; show(e.target); } }), {root: feed, threshold: 0.6});
+  slides.forEach(s => {
+    io.observe(s);
+    const v = vid(s), bar = s.querySelector('.bar');
+    v.onclick = () => { s.querySelector('.menu').hidden = true; v.paused ? v.play() : v.pause(); };
+    const mark = () => {
+      s.querySelector('.phone').classList.toggle('paused', v.paused);
+      s.querySelector('.play').textContent = v.paused ? '▶' : '⏸';
+    };
+    v.onplay = v.onpause = mark;
+    let dragging = false, resume = false;
+    v.ontimeupdate = () => { if (!dragging) bar.value = v.currentTime / v.duration * 1000 || 0; };
+    bar.onpointerdown = () => { dragging = true; resume = !v.paused; v.pause(); };
+    const release = () => {
+      if (!dragging) return;
+      dragging = false;
+      if (resume && (!$('cover') || $('cover').hidden)) v.play().catch(() => {});
+    };
+    bar.onpointerup = bar.onpointercancel = bar.onchange = release;
+    bar.oninput = () => { if (Number.isFinite(v.duration)) v.currentTime = bar.value / 1000 * v.duration; };
+  });
+  feed.onclick = e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    if (act === 'prev') go(-1);
+    else if (act === 'next') go(1);
+    else if (act === 'play') { const v = vid(cur); v.paused ? v.play() : v.pause(); }
+    else if (act === 'sound') {
+      muted = !muted; vid(cur).muted = muted;
+      feed.querySelectorAll('.snd').forEach(b => b.textContent = muted ? '🔇' : '🔊');
+    }
+    else if (act === 'more') { const m = cur.querySelector('.menu'), h = m.hidden; closeAll(); m.hidden = !h; }
+    else if (act === 'full') {
+      closeAll();
+      const box = cur.querySelector('.phone');
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (box.requestFullscreen) box.requestFullscreen();
+      else if (vid(cur).webkitEnterFullscreen) vid(cur).webkitEnterFullscreen();  // iPhone Safari
+    }
+    else if (act === 'close') closeAll();
+    else if (act === 'info') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      const p = cur.querySelector('.info'), h = p.hidden; closeAll(); p.hidden = !h;
+    }
+    else if (act === 'cover') {
+      closeAll(); target = cur; blob = null; vid(cur).pause();
+      $('preview').hidden = true; $('save').disabled = true; $('msg').textContent = ''; $('img').value = '';
+      $('cover').hidden = false;
+    }
+  };
+  addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(e.key === 'ArrowDown' ? 1 : -1); }
+  });
+  if (!$('cover')) return;
+  function choose(b, from) {
+    if (!b) return;
+    source = from; blob = b; $('preview').src = URL.createObjectURL(b);
+    $('preview').hidden = false; $('save').disabled = false; $('msg').textContent = '';
+  }
+  $('x').onclick = closeAll;
+  $('grab').onclick = () => {
+    const v = vid(target);
+    if (!v.videoWidth) { $('msg').textContent = '影片尚未載入'; return; }
+    v.pause();
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    try { c.toBlob(b => choose(b, 'frame'), 'image/jpeg', 0.9); }
+    catch (e) { $('msg').textContent = '影片來自其他網域，請改用上傳圖片'; }
+  };
+  $('img').onchange = e => choose(e.target.files[0], 'upload');
+  $('save').onclick = async () => {
+    const data = new FormData(), s = target;
+    data.append('cover', blob, blob.name || 'frame.jpg');
+    data.append('source', source);
+    $('save').disabled = true; $('msg').textContent = '儲存中…';
+    try {
+      const r = await fetch(s.dataset.cover, {method: 'POST', body: data,
+        headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}});
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      vid(s).poster = j.url; $('preview').src = j.url; $('msg').textContent = '封面已更新';
+    } catch (e) { $('msg').textContent = '儲存失敗：' + e.message; $('save').disabled = false; }
+  };
+})();
+</script>
 {% endblock %}
-
-{% block javascript %}
-
-    <script>
-        var video_id =
-        {{ video.id }}
-    </script>
-
-{% endblock javascript %}
-
-

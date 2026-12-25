@@ -153,6 +153,8 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     path('prd/group-autocomplete/', views.GroupAutocompleteView.as_view(), name='group_autocomplete'), # POLIST 款式檔
     path('prd/videosearch/', views.video_search, name='video_search'),
     path('prd/videodetail/<int:pk>/', views.video_detail.as_view(), name='video_detail'),
+    path('prd/videocover/<int:pk>/', views.video_set_cover, name='video_set_cover'),
+    path('prd/videostream/<int:pk>/', views.video_stream, name='video_stream'),
     path('prd/cart/', views.CartView.as_view(), name='cart'),
     path('prd/addcart/<int:styleid>/', views.addcart.as_view(), name='addcart'),
     path('prd/addpagecart/<str:objlist>/', views.addpagecart, name='addpagecart'),  # (?P<list>[^/]+)/$

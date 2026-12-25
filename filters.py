@@ -234,9 +234,13 @@ class VideoFilter(django_filters.FilterSet):
 
     def my_custom_filter(self, queryset, q, value):
         # return queryset.filter(Q(title__contains=value) | Q(tags__name__icontains=value))
-        return queryset.filter(
-            Q(title__contains=value) | Q(tags__name__icontains=value)
-        )
+        # 全文搜尋：多個關鍵字須全部符合
+        for word in value.split():
+            queryset = queryset.filter(
+                Q(title__icontains=word) | Q(desc__icontains=word)
+                | Q(memo_text__icontains=word) | Q(tags__name__icontains=word)
+            ).distinct()
+        return queryset
 
     def __init__(self, *args, **kwargs):
         super(VideoFilter, self).__init__(*args, **kwargs)
