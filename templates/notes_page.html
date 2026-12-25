@@ -1,0 +1,81 @@
+{% extends 'basePRD26.html' %}
+{% block content %}
+<div class="container-fluid py-3">
+  <h3>提醒事項</h3>
+  <p>{% if show_overdue %}<a href="?">隱藏已逾期</a>{% elif overdue_count %}<a href="?overdue=1">顯示已逾期（{{ overdue_count }}）</a>{% endif %}</p>
+  {% for m in messages %}<div class="alert alert-info">{{ m }}</div>{% endfor %}
+  <form method="post" class="d-flex flex-wrap gap-2 mb-3">{% csrf_token %}
+    <input name="subject_text" class="form-control flex-grow-1 w-auto" maxlength="60" placeholder="要提醒什麼事？" required id="subject">
+    <select id="voice-lang" class="form-select w-auto" aria-label="語音語言">
+      <option value="zh-TW">國語（繁體）</option><option value="zh-CN">普通话（简体）</option>
+      <option value="yue-Hant-HK">廣東話</option><option value="vi-VN">Tiếng Việt</option>
+      <option value="en-US">English</option>
+    </select>
+    <button type="button" id="mic" class="btn btn-outline-secondary" aria-pressed="false">🎤 語音輸入</button>
+    <span id="voice-status" class="w-100 small text-muted" role="status"></span>
+    <input type="date" name="trace_date" class="form-control w-auto" title="不填則為 30 天後">
+    <select name="repeat_text" class="form-select w-auto">
+      {% for value, label in repeats %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% if manager %}<select name="incharge_user" class="form-select w-auto">
+      <option value="">指派給自己</option>
+      {% for u in users %}<option value="{{ u.pk }}">{{ u.get_username }}</option>{% endfor %}
+    </select>{% endif %}
+    <button class="btn btn-primary">新增</button>
+  </form>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>主題</th><th>到期日</th><th>負責人</th><th>登記人</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for n in notes %}
+      <tr class="{{ n.css }}">
+        <td>{{ n.subject_text|default:"" }}{% if n.repeat_text %} <span class="badge bg-secondary">{{ n.get_repeat_text_display }}</span>{% endif %}</td>
+        <td><form method="post" action="{% url 'pkiapp:notes_action' n.pk 'date' %}{% if show_overdue %}?overdue=1{% endif %}" class="d-flex gap-1">{% csrf_token %}
+          <input type="date" name="trace_date" value="{{ n.trace_date|date:'Y-m-d' }}" class="form-control form-control-sm w-auto" required>
+          <button class="btn btn-sm btn-outline-secondary">改期</button></form></td>
+        <td>{{ n.incharged_text|default:"" }}</td>
+        <td>{{ n.owner.get_username|default:"" }}</td>
+        <td><form method="post" class="d-flex gap-1 text-nowrap">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-primary" formaction="{% url 'pkiapp:notes_action' n.pk 'day' %}{% if show_overdue %}?overdue=1{% endif %}">+1 天</button>
+          <button class="btn btn-sm btn-outline-primary" formaction="{% url 'pkiapp:notes_action' n.pk 'week' %}{% if show_overdue %}?overdue=1{% endif %}">+1 週</button>
+          <button class="btn btn-sm btn-outline-success" formaction="{% url 'pkiapp:notes_action' n.pk 'close' %}{% if show_overdue %}?overdue=1{% endif %}">結案</button>
+        </form></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">{{ list_days }} 天內沒有待辦事項。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<script>
+(() => {
+  const input = document.getElementById('subject'), mic = document.getElementById('mic'),
+        lang = document.getElementById('voice-lang'), status = document.getElementById('voice-status');
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech) { mic.disabled = true; status.textContent = '此瀏覽器不支援語音輸入，請改用 Chrome。'; return; }
+  try { lang.value = localStorage.getItem('noteVoiceLang') || 'zh-TW'; } catch (e) {}
+  lang.onchange = () => { try { localStorage.setItem('noteVoiceLang', lang.value); } catch (e) {} };
+  let rec = null;
+  mic.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    const before = input.value;
+    rec = new Speech();
+    rec.lang = lang.value;
+    rec.interimResults = true;
+    rec.onresult = e => {
+      const said = Array.from(e.results, r => r[0].transcript).join('');
+      input.value = (before + said).slice(0, input.maxLength);
+    };
+    rec.onerror = e => {
+      status.textContent = e.error === 'not-allowed' ? '請允許使用麥克風（網站需要 HTTPS）。'
+        : e.error === 'no-speech' ? '沒有聽到聲音，請再試一次。' : '語音辨識失敗：' + e.error;
+    };
+    rec.onend = () => {
+      rec = null; mic.textContent = '🎤 語音輸入'; mic.setAttribute('aria-pressed', 'false');
+      if (status.textContent === '正在聆聽…') status.textContent = '請確認文字後按「新增」。';
+    };
+    rec.start();
+    mic.textContent = '■ 停止'; mic.setAttribute('aria-pressed', 'true'); status.textContent = '正在聆聽…';
+  };
+})();
+</script>
+{% endblock %}

@@ -1213,11 +1213,22 @@ class Material_traceAdmin(admin.ModelAdmin):
 
 
 class Notes_traceAdmin(admin.ModelAdmin):
-    list_display = [field.name for field in Notes_trace._meta.get_fields()]
+    list_display = ('subject_text', 'trace_date', 'incharge_user', 'incharged_text', 'owner',
+                    'repeat_text', 'used_bool')
     search_fields = ('subject_text', 'desc_text')  # 需要指明外鍵的字段
 
     def get_queryset(self, request):
-        return Notes_trace.objects.filter(used_bool=False)
+        return Notes_trace.objects.visible_to(request.user).filter(used_bool=False)
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.owner = request.user
+        if not note_is_manager(request.user) and (not change or 'incharge_user' in form.changed_data):
+            obj.incharge_user = request.user
+        closing = change and obj.used_bool and 'used_bool' in form.changed_data
+        super().save_model(request, obj, form, change)
+        if closing:
+            obj.create_next()
 
 
 class Notes_payableAdmin(ImportExportModelAdmin, admin.ModelAdmin):

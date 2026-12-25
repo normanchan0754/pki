@@ -1,7 +1,9 @@
 from __future__ import unicode_literals
 
 from django.utils.translation import gettext_lazy as _
-from django.db import models
+from django.db import models, transaction
+import calendar as _calendar
+from datetime import date as _date, timedelta as _timedelta
 from django.forms import ModelForm, Textarea
 import os, datetime
 from django.core.files.storage import FileSystemStorage
@@ -1441,21 +1443,103 @@ class Material_trace(models.Model):
         return self.style_text
 
 
+NOTE_LIST_DAYS = 30
+NOTE_SOON_DAYS = 3
+NOTE_MANAGER_GROUP = '主管'
+
+
+def note_is_manager(user):
+    return user.is_superuser or user.groups.filter(name=NOTE_MANAGER_GROUP).exists()
+
+
+def note_default_date():
+    return _date.today() + _timedelta(days=NOTE_LIST_DAYS)
+
+
+class Notes_traceQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        if user.is_superuser:
+            return self
+        return self.filter(Q(owner=user) | Q(incharge_user=user))
+
+    def active(self, include_overdue=False):
+        today = _date.today()
+        dates = Q(trace_date__lte=today + _timedelta(days=NOTE_LIST_DAYS))
+        if not include_overdue:
+            dates &= Q(trace_date__gte=today)
+        return self.filter(dates | Q(trace_date__isnull=True), used_bool=False)
+
+
 class Notes_trace(models.Model):
+    REPEAT_CHOICES = [('', '不重複'), ('weekly', '每週'), ('monthly', '每月')]
+
     used_bool = models.BooleanField(default=False, verbose_name='結案')
-    trace_date = models.DateField(blank=True, null=True, verbose_name='跟蹤日期')
+    trace_date = models.DateField(default=note_default_date, blank=True, null=True, verbose_name='跟蹤日期')
     end_date = models.DateField(blank=True, null=True, verbose_name='結束日期')
     incharged_text = models.CharField(max_length=12, blank=True, null=True, verbose_name='負責人')
     subject_text = models.CharField(max_length=60, blank=True, null=True, verbose_name='主題')
     desc_text = models.TextField(blank=True, null=True, verbose_name='追蹤內容')
     result_text = models.TextField(blank=True, null=True, verbose_name='結果')
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False,
+                              on_delete=models.SET_NULL, related_name='notes_created', verbose_name='登記人')
+    incharge_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                      on_delete=models.SET_NULL, related_name='notes_assigned',
+                                      verbose_name='指派給')
+    repeat_text = models.CharField(max_length=8, blank=True, default='', choices=REPEAT_CHOICES,
+                                   verbose_name='重複')
+    cycle_date = models.DateField(null=True, blank=True, editable=False, verbose_name='本期原定日期')
+    repeat_day = models.PositiveSmallIntegerField(null=True, blank=True, editable=False,
+                                                  verbose_name='每月幾號')
+
+    objects = Notes_traceQuerySet.as_manager()
 
     class Meta:
         verbose_name = u'2.93 事件跟蹤'
         verbose_name_plural = verbose_name
 
     def __str__(self):
-        return self.subject_text
+        return self.subject_text or ''
+
+    def save(self, *args, **kwargs):
+        if self.incharge_user_id:
+            self.incharged_text = self.incharge_user.get_username()[:12]
+        if self.repeat_text and not self.cycle_date:
+            self.cycle_date = self.trace_date or _date.today()
+            self.repeat_day = self.cycle_date.day
+        super().save(*args, **kwargs)
+
+    @property
+    def days_left(self):
+        return (self.trace_date - _date.today()).days if self.trace_date else None
+
+    def postpone(self, days):
+        # 已逾期的從今天起算；不改變重複週期
+        self.trace_date = max(self.trace_date or _date.today(), _date.today()) + _timedelta(days=days)
+        self.save(update_fields=['trace_date'])
+
+    def create_next(self):
+        if not self.repeat_text:
+            return None
+        base = self.cycle_date or self.trace_date or _date.today()
+        if self.repeat_text == 'weekly':
+            due = base + _timedelta(days=7)
+        else:
+            year, month = (base.year + 1, 1) if base.month == 12 else (base.year, base.month + 1)
+            day = min(self.repeat_day or base.day, _calendar.monthrange(year, month)[1])
+            due = _date(year, month, day)
+        return Notes_trace.objects.create(
+            subject_text=self.subject_text, desc_text=self.desc_text, owner=self.owner,
+            incharge_user=self.incharge_user, incharged_text=self.incharged_text,
+            repeat_text=self.repeat_text, repeat_day=self.repeat_day or base.day,
+            cycle_date=due, trace_date=due)
+
+    def close(self):
+        """結案；重複事項建立下一期。重複按結案不會多建。"""
+        with transaction.atomic():
+            done = Notes_trace.objects.filter(pk=self.pk, used_bool=False).update(
+                used_bool=True, end_date=_date.today())
+            if done:
+                self.create_next()
 
 
 class Material_status(models.Model):

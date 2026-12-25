@@ -8,6 +8,7 @@ from django.conf.urls.static import static
 from django.conf import settings
 from pki.search.views import global_search, global_search_api
 from . import views_exception
+from . import views_notes
 from . import plan_target_check_views
 app_name = 'pkiapp'
 
@@ -31,6 +32,9 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     path('prd/processdata/', views.process_data, name='process_data'),
     path('prd/dashboard/', views.dashboard, name='dashboard'),  # 匯總表
     path('prd/jsonnotestrace/', views_json.json_notes_trace, name='json_notes_trace'),  # 記事本
+    path('prd/notes/due-soon/', views_notes.notes_due_soon, name='notes_due_soon'),
+    path('prd/notes/', views_notes.notes_page, name='notes_page'),
+    path('prd/notes/<int:pk>/<str:action>/', views_notes.notes_action, name='notes_action'),
     path('prd/jsonnotesgroup/<fac>/', views_json.json_notes_group, name='json_notes_group'),  # 記事本
     path('prd/calendar/<fac>/', views.calendar, name='calendar'),  # 日历表
     path('prd/json_event/<jsondata>/', views_json.jons_event, name='json_event'),  # 今天轉款

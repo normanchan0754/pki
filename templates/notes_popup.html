@@ -1,0 +1,44 @@
+{% if user.is_authenticated %}
+<dialog id="note-popup" aria-labelledby="note-popup-title" style="width:min(92vw,420px);border:0;border-radius:10px;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,.35)">
+  <h5 id="note-popup-title">即將到期提醒 <small id="note-popup-count"></small></h5>
+  <p id="note-popup-subject" style="font-size:1.15rem;font-weight:600;overflow-wrap:anywhere"></p>
+  <p id="note-popup-desc" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto"></p>
+  <p id="note-popup-due"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <a href="{% url 'pkiapp:notes_page' %}" class="btn btn-link me-auto">查看列表</a>
+    <button type="button" id="note-popup-next" class="btn btn-primary">下一條</button>
+    <button type="button" id="note-popup-close" class="btn btn-secondary">關閉</button>
+  </div>
+</dialog>
+<script>
+(() => {
+  if (window.top !== window) return;  // iframe 內不彈出
+  if (location.pathname === "{% url 'pkiapp:notes_page' %}") return;  // 列表頁本身不彈
+  // 今天已彈過就不再彈（同一瀏覽器的所有分頁共用）
+  const key = 'notePopup:{{ user.pk }}', today = new Date().toDateString();
+  const shownToday = () => { try { return localStorage.getItem(key) === today; } catch (e) { return false; } };
+  if (shownToday()) return;
+  const el = id => document.getElementById('note-popup' + id);
+  fetch("{% url 'pkiapp:notes_due_soon' %}", {credentials: 'same-origin'})
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(({items}) => {
+      if (!items.length || shownToday()) return;
+      let i = 0;
+      const show = () => {
+        const n = items[i];
+        el('-count').textContent = `${i + 1} / ${items.length}`;
+        el('-subject').textContent = n.subject;
+        el('-desc').textContent = n.desc;
+        el('-due').textContent = `到期日：${n.due}（${n.days === 0 ? '今天到期' : '剩 ' + n.days + ' 天'}）`;
+        el('-next').disabled = i === items.length - 1;
+      };
+      el('-next').onclick = () => { i++; show(); };
+      el('-close').onclick = () => el('').close();
+      show();
+      el('').showModal();
+      try { localStorage.setItem(key, today); } catch (e) {}
+    })
+    .catch(err => console.warn('提醒彈窗載入失敗', err));
+})();
+</script>
+{% endif %}

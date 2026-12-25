@@ -1927,9 +1927,10 @@ def json_poprog_cal(request, fac, lt, searchfield, showdetail):  # 欠數
 def json_notes_trace(request):  # 已排金額
     # notes= Notes_trace.objects.filter(used_bool=False,end_date__lt=datetime.datetime.today(),
     # trace_date__gte=datetime.datetime.today())
-    data = pd.DataFrame.from_records(
-        Notes_trace.objects.filter(used_bool=False, end_date__gt=datetime.today()).values())
-    data = data.to_dict('records')
+    data = []
+    if request.user.is_authenticated:
+        data = list(Notes_trace.objects.visible_to(request.user).active().order_by('trace_date').values(
+            'trace_date', 'incharged_text', 'subject_text', 'desc_text', 'result_text'))
     return JsonResponse(data, safe=False,
                         json_dumps_params={'sort_keys': False, 'ensure_ascii': False, })
 def json_notes_group(request, fac):  # 已排金額
