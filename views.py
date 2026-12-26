@@ -2871,7 +2871,7 @@ def style_detail2(request, styleno, seano):  # 12/8 重新格式化 顯示款式
         style_text=styleno,
         # sea_text=seano
     ).values(
-        'customer_text', 'sea_text', 'style_text', 'styletype_text', 'buy_text', 'bulk_text'
+        'sea_text', 'buy_text', 'bulk_text'
     ).annotate(
         FOB=Sum("amt_dec", output_field=IntegerField()),
         QTY=Sum("poqty_int"),
