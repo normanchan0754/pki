@@ -4,7 +4,9 @@
   <h3>提醒事項</h3>
   <p>{% if show_overdue %}<a href="?">隱藏已逾期</a>{% elif overdue_count %}<a href="?overdue=1">顯示已逾期（{{ overdue_count }}）</a>{% endif %}</p>
   {% for m in messages %}<div class="alert alert-info">{{ m }}</div>{% endfor %}
-  <form method="post" class="d-flex flex-wrap gap-2 mb-3">{% csrf_token %}
+  <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mb-3" id="add-form">{% csrf_token %}
+    <button type="button" id="add-file" class="btn btn-outline-secondary" title="附加文件" aria-label="附加文件">+</button>
+    <input type="file" name="files" id="files" multiple hidden>
     <input name="subject_text" class="form-control flex-grow-1 w-auto" maxlength="60" placeholder="要提醒什麼事？" required id="subject">
     <select id="voice-lang" class="form-select w-auto" aria-label="語音語言">
       <option value="zh-TW">國語（繁體）</option><option value="zh-CN">普通话（简体）</option>
@@ -12,6 +14,7 @@
       <option value="en-US">English</option>
     </select>
     <button type="button" id="mic" class="btn btn-outline-secondary" aria-pressed="false">🎤 語音輸入</button>
+    <ul id="file-list" class="w-100 list-unstyled mb-0 small" aria-live="polite"></ul>
     <span id="voice-status" class="w-100 small text-muted" role="status"></span>
     <input type="date" name="trace_date" class="form-control w-auto" title="不填則為 30 天後">
     <select name="repeat_text" class="form-select w-auto">
@@ -28,7 +31,8 @@
     <tbody>
     {% for n in notes %}
       <tr class="{{ n.css }}">
-        <td>{{ n.subject_text|default:"" }}{% if n.repeat_text %} <span class="badge bg-secondary">{{ n.repeat_label }}</span>{% endif %}</td>
+        <td>{{ n.subject_text|default:"" }}{% if n.repeat_text %} <span class="badge bg-secondary">{{ n.repeat_label }}</span>{% endif %}
+          {% for a in n.attachments.all %}<div class="small"><a href="{% url 'pkiapp:notes_file' a.pk %}" target="_blank">📎 {{ a.name }}</a></div>{% endfor %}</td>
         <td><form method="post" action="{% url 'pkiapp:notes_action' n.pk 'date' %}{% if show_overdue %}?overdue=1{% endif %}" class="d-flex gap-1">{% csrf_token %}
           <input type="date" name="trace_date" value="{{ n.trace_date|date:'Y-m-d' }}" class="form-control form-control-sm w-auto" required>
           <button class="btn btn-sm btn-outline-secondary">改期</button></form></td>
@@ -76,6 +80,42 @@
     rec.start();
     mic.textContent = '■ 停止'; mic.setAttribute('aria-pressed', 'true'); status.textContent = '正在聆聽…';
   };
+})();
+</script>
+<script>
+(() => {
+  const input = document.getElementById('files'), list = document.getElementById('file-list');
+  let picked = [];
+  const render = () => {
+    const data = new DataTransfer();
+    picked.forEach(f => data.items.add(f));
+    input.files = data.files;
+    list.replaceChildren(...picked.map((f, i) => {
+      const li = document.createElement('li'), x = document.createElement('button');
+      x.type = 'button'; x.className = 'btn btn-sm btn-link'; x.textContent = '移除';
+      x.onclick = () => { picked.splice(i, 1); render(); };
+      li.append('📎 ' + f.name, x);
+      return li;
+    }));
+  };
+  const add = files => {
+    for (const f of files) {
+      if (picked.length >= 5) { alert('最多 5 個附件'); break; }
+      if (f.size > 10 * 1024 * 1024) { alert(f.name + ' 超過 10 MB'); continue; }
+      picked.push(f);
+    }
+    render();
+  };
+  document.getElementById('add-file').onclick = () => input.click();
+  input.onchange = () => add(Array.from(input.files));
+  document.addEventListener('paste', e => {
+    const files = Array.from(e.clipboardData.files);
+    if (!files.length) return;  // 貼上文字照常處理
+    e.preventDefault();
+    // 截圖的檔名都是 image.png，加上時間區分
+    add(files.map((f, i) => f.name === 'image.png'
+      ? new File([f], `貼上圖片_${Date.now()}_${i}.png`, {type: f.type}) : f));
+  });
 })();
 </script>
 {% endblock %}

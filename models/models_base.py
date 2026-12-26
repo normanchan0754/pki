@@ -1537,11 +1537,14 @@ class Notes_trace(models.Model):
             year, month = (base.year + 1, 1) if base.month == 12 else (base.year, base.month + 1)
             day = min(self.repeat_day or base.day, _calendar.monthrange(year, month)[1])
             due = _date(year, month, day)
-        return Notes_trace.objects.create(
+        note = Notes_trace.objects.create(
             subject_text=self.subject_text, desc_text=self.desc_text, owner=self.owner,
             incharge_user=self.incharge_user, incharged_text=self.incharged_text,
             repeat_text=self.repeat_text, repeat_day=self.repeat_day or base.day,
             cycle_date=due, trace_date=due)
+        for a in self.attachments.all():  # 下一期沿用同一份附件
+            Notes_attach.objects.create(note=note, file=a.file.name, name=a.name)
+        return note
 
     def close(self):
         """結案；重複事項建立下一期。重複按結案不會多建。"""
@@ -1550,6 +1553,23 @@ class Notes_trace(models.Model):
                 used_bool=True, end_date=_date.today())
             if done:
                 self.create_next()
+
+
+class Notes_attach(models.Model):
+    note = models.ForeignKey(Notes_trace, on_delete=models.CASCADE, related_name='attachments',
+                             verbose_name='事項')
+    file = models.FileField(upload_to='notes/%Y/%m/', max_length=255, verbose_name='檔案')
+    name = models.CharField(max_length=200, verbose_name='檔名')
+
+    class Meta:
+        verbose_name = verbose_name_plural = '事件跟蹤附件'
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_image(self):
+        return self.name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp'))
 
 
 class Material_status(models.Model):

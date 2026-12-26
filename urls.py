@@ -10,6 +10,7 @@ from pki.search.views import global_search, global_search_api
 from . import views_exception
 from . import views_notes
 from . import plan_target_check_views
+from . import views_monthpic
 app_name = 'pkiapp'
 
 urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, name="index26"),
@@ -33,6 +34,7 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     path('prd/dashboard/', views.dashboard, name='dashboard'),  # 匯總表
     path('prd/jsonnotestrace/', views_json.json_notes_trace, name='json_notes_trace'),  # 記事本
     path('prd/notes/due-soon/', views_notes.notes_due_soon, name='notes_due_soon'),
+    path('prd/notes/file/<int:pk>/', views_notes.notes_file, name='notes_file'),
     path('prd/notes/', views_notes.notes_page, name='notes_page'),
     path('prd/notes/<int:pk>/<str:action>/', views_notes.notes_action, name='notes_action'),
     path('prd/jsonnotesgroup/<fac>/', views_json.json_notes_group, name='json_notes_group'),  # 記事本
@@ -150,6 +152,7 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     path('prd/tools/polist_pic/', views.polist_pic, name='polist_pic'),  # 一張完整的圖片
     # path('prd/polist_piclist/', views.polist_piclist, name='polist_piclist'),  # 分類的圖片
     path('prd/tools/polist_1piclist/', views.polist_1pic, name='polist1pic'),  # 分類的圖片
+    path('prd/tools/month_style_pic/', views_monthpic.month_style_pic, name='month_style_pic'),  # 月款式圖
     path('prd/tools/poliststyledownload/<orderfield>/', views.Style_polist_download, name='Style_polist_download'),
     path('prd/tools/StyleExcelUploadView/', views.StyleExcelUploadView.as_view(), name='StyleExcelUploadView'),
     # 自动输入STYLE

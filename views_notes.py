@@ -4,15 +4,26 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .models.models_base import NOTE_LIST_DAYS, NOTE_SOON_DAYS, Notes_trace, note_is_manager
+from .models.models_base import NOTE_LIST_DAYS, NOTE_SOON_DAYS, Notes_attach, Notes_trace, note_is_manager
 
 
 NOTE_POPUP_DAYS = 7
+NOTE_MAX_FILES = 5
+NOTE_MAX_MB = 10
+
+
+@login_required
+def notes_file(request, pk):
+    item = get_object_or_404(Notes_attach, pk=pk, note__in=Notes_trace.objects.visible_to(request.user))
+    # 只有圖片在瀏覽器顯示，其他一律下載
+    response = FileResponse(item.file.open('rb'), as_attachment=not item.is_image, filename=item.name)
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @login_required
@@ -39,12 +50,17 @@ def notes_page(request):
         assignee = request.user
         if manager and request.POST.get('incharge_user'):
             assignee = get_object_or_404(users, pk=request.POST['incharge_user'])
-        if text and repeat in dict(Notes_trace.REPEAT_CHOICES):
+        files = request.FILES.getlist('files')
+        if len(files) > NOTE_MAX_FILES or any(f.size > NOTE_MAX_MB * 1024 * 1024 for f in files):
+            messages.error(request, f'最多 {NOTE_MAX_FILES} 個附件，每個不超過 {NOTE_MAX_MB} MB。')
+        elif text and repeat in dict(Notes_trace.REPEAT_CHOICES):
             note = Notes_trace(subject_text=text, repeat_text=repeat, owner=request.user, incharge_user=assignee)
             try:
                 if request.POST.get('trace_date'):
                     note.trace_date = date.fromisoformat(request.POST['trace_date'])
                 note.save()
+                for f in files:
+                    Notes_attach.objects.create(note=note, file=f, name=f.name[-200:])
             except ValueError:
                 messages.error(request, '日期格式不正確。')
         return redirect('pkiapp:notes_page')
@@ -52,7 +68,7 @@ def notes_page(request):
     mine = Notes_trace.objects.visible_to(request.user)
     overdue_count = mine.filter(used_bool=False, trace_date__lt=date.today()).count()
     notes = (mine.active(include_overdue=show_overdue)
-             .select_related('owner', 'incharge_user').order_by(F('trace_date').asc(nulls_first=True)))
+             .select_related('owner', 'incharge_user').prefetch_related('attachments').order_by(F('trace_date').asc(nulls_first=True)))
     for n in notes:
         left = n.days_left
         n.css = '' if left is None or left > NOTE_SOON_DAYS else ('table-danger' if left < 0 else 'table-warning')
