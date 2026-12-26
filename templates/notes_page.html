@@ -28,7 +28,7 @@
     <tbody>
     {% for n in notes %}
       <tr class="{{ n.css }}">
-        <td>{{ n.subject_text|default:"" }}{% if n.repeat_text %} <span class="badge bg-secondary">{{ n.get_repeat_text_display }}</span>{% endif %}</td>
+        <td>{{ n.subject_text|default:"" }}{% if n.repeat_text %} <span class="badge bg-secondary">{{ n.repeat_label }}</span>{% endif %}</td>
         <td><form method="post" action="{% url 'pkiapp:notes_action' n.pk 'date' %}{% if show_overdue %}?overdue=1{% endif %}" class="d-flex gap-1">{% csrf_token %}
           <input type="date" name="trace_date" value="{{ n.trace_date|date:'Y-m-d' }}" class="form-control form-control-sm w-auto" required>
           <button class="btn btn-sm btn-outline-secondary">改期</button></form></td>

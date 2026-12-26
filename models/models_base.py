@@ -1512,6 +1512,16 @@ class Notes_trace(models.Model):
     def days_left(self):
         return (self.trace_date - _date.today()).days if self.trace_date else None
 
+    @property
+    def repeat_label(self):
+        # 按週期原定日期顯示，延期不會改變
+        base = self.cycle_date or self.trace_date
+        if not self.repeat_text or not base:
+            return self.get_repeat_text_display() if self.repeat_text else ''
+        if self.repeat_text == 'weekly':
+            return '每週' + '一二三四五六日'[base.weekday()]
+        return f'每月 {self.repeat_day or base.day} 號'
+
     def postpone(self, days):
         # 已逾期的從今天起算；不改變重複週期
         self.trace_date = max(self.trace_date or _date.today(), _date.today()) + _timedelta(days=days)
