@@ -2869,7 +2869,7 @@ def style_detail2(request, styleno, seano):  # 12/8 重新格式化 顯示款式
     # ==========================================
     base_qs = Polist.objects.filter(
         style_text=styleno,
-        # sea_text=seano
+        sea_text=seano
     ).values(
         'sea_text', 'buy_text', 'bulk_text'
     ).annotate(
