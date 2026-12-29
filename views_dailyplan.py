@@ -508,12 +508,59 @@ def dailyplan_home(request):
 @login_required
 @require_GET
 def dailyplan_plans(request):
-    rows = list(DailyPlan.objects.order_by('-id').values('id', 'name', 'start_date', 'end_date',
-                                                         'sort_mode', 'status')[:100])
+    # 先取最近 100 個 PLAN，再批次統計總排程量及已安排量。
+    rows = list(
+        DailyPlan.objects.order_by('-id').values(
+            'id', 'name', 'start_date', 'end_date', 'sort_mode', 'status'
+        )[:100]
+    )
+
+    plan_ids = [p['id'] for p in rows]
+    if not plan_ids:
+        return JsonResponse({'success': True, 'data': []})
+
+    # 不使用跨兩個一對多關係的 JOIN，避免 PLAN QTY 被 Allocation 筆數放大。
+    plan_qty_map = {
+        row['plan_id']: int(row['total_qty'] or 0)
+        for row in DailyPlanItem.objects.filter(
+            plan_id__in=plan_ids
+        ).values('plan_id').annotate(total_qty=Sum('planqty_int'))
+    }
+
+    allocation_rows = (
+        DailyPlanAllocation.objects.filter(
+            item__plan_id__in=plan_ids,
+            qty_int__gt=0,
+        ).values('item__plan_id').annotate(
+            allocated_qty=Sum('qty_int'),
+            latest_plan_date=Max('plan_date'),
+        )
+    )
+    allocation_map = {
+        row['item__plan_id']: (
+            int(row['allocated_qty'] or 0),
+            row['latest_plan_date'],
+        )
+        for row in allocation_rows
+    }
+
+    # 僅隱藏「全部數量已安排」且「最晚安排日期早於今天」的 PLAN。
+    today = date.today()
+    rows = [
+        p for p in rows
+        if not (
+            plan_qty_map.get(p['id'], 0) > 0
+            and allocation_map.get(p['id'], (0, None))[0] == plan_qty_map.get(p['id'], 0)
+            and allocation_map.get(p['id'], (0, None))[1] is not None
+            and allocation_map[p['id']][1] < today
+        )
+    ]
 
     group_map = dict(
-        DailyPlanItem.objects.filter(plan_id__in=[p['id'] for p in rows]).values_list('plan_id',
-            'actual_group_text').distinct())
+        DailyPlanItem.objects.filter(
+            plan_id__in=[p['id'] for p in rows]
+        ).values_list('plan_id', 'actual_group_text').distinct()
+    )
     for p in rows:
         p['group_text'] = group_map.get(p['id'], '')
     return JsonResponse({'success': True, 'data': rows})
