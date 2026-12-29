@@ -5,6 +5,8 @@ import time
 from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
 from pki.services.common.utils import copy_image,copy_text
+import win32gui
+from datetime import datetime
 
 class ZaloService:
 
@@ -163,6 +165,33 @@ class ZaloService:
         raise RuntimeError(
             "Paste image failed"
         )
+    def send_checked(self, group, message, filename):
+        stamp = datetime.now().strftime("#%m%d-%H%M%S")
+        self.send_txt_and_image(group, f"{message} {stamp}", filename)
+        time.sleep(5)
+
+        # 截圖存證
+        self.window.capture_as_image().save(f"D:/Report/sent_{stamp[1:]}.png")
+
+        # 編號還在輸入框 = 沒發出去
+        box = self._get_chat_input()
+        if any(stamp in c.window_text() for c in box.descendants()):
+            raise RuntimeError(f"Zalo 訊息仍在輸入框 {stamp}")
+
+        # 聊天畫面找不到編號 = 無法確認
+        if not any(stamp in c.window_text() for c in self.window.descendants()):
+            raise RuntimeError(f"Zalo 找不到已發訊息 {stamp}")
+
+    def _ensure_front(self):
+        self.window.set_focus()
+        time.sleep(0.5)
+        if win32gui.GetForegroundWindow() != self.window.handle:
+            raise RuntimeError("Zalo 不在最前面")
+    def _press(self, keys):
+        self._ensure_front()
+        self._get_chat_input().click_input()
+        time.sleep(0.2)
+        send_keys(keys, vk_packet=False)
     def send_txt_and_image(self, group,message,filename):
         self.activate()
         self.search_group(group)
@@ -173,6 +202,7 @@ class ZaloService:
                 copy_text(message)
                 input_box = self._get_chat_input()
                 input_box.click_input()
+                self._press("^a{BACKSPACE}")  # 清掉上次殘留的文字
                 time.sleep(0.2)
                 send_keys(
                     "^v",
@@ -186,6 +216,7 @@ class ZaloService:
                 input_box = self._get_chat_input()
                 input_box.click_input()
                 time.sleep(0.2)
+
                 send_keys(
                     "^v",
                     with_spaces=False,

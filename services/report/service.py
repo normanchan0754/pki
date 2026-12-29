@@ -7,6 +7,7 @@ from pki.services.zalo.zalo_service import get_zalo
 from urllib.parse import urlencode
 from django.urls import reverse
 
+
 HOST = "http://172.22.80.222:8000/"
 HOST = "http://127.0.0.1:8000/"
 class ReportService:
@@ -77,12 +78,17 @@ class ReportService:
         #     report.group,
         #     str(filename),
         # )
-        self.zalo.send_txt_and_image(
+        # self.zalo.send_txt_and_image(
+        #     report.group,
+        #     report.title,
+        #     str(filename),
+        # )
+
+        self.zalo.send_checked(
             report.group,
             report.title,
             str(filename),
         )
-
 _report = None
 
 
