@@ -1660,15 +1660,16 @@
             <td class="text-end fw-bold">${Number(r.qty_int || 0).toLocaleString()}</td>
             <td class="text-end">${Number(r.production_minutes || 0).toFixed(1)}</td>
             <td class="text-end">${Number(r.changeover_minutes || 0).toFixed(1)}</td>
-            <td class="text-center">${locked ? '<span class="badge text-bg-warning">LOCKED</span>' : '<span class="badge text-bg-success">OPEN</span>'}</td></tr>`;
+            <td class="text-center">${locked ? '<span class="badge text-bg-warning">LOCKED</span>' : '<span class="badge text-bg-success">OPEN</span>'}</td>
+            <td class="text-end">${Number(r.sequence || 0)}</td>
+            <td class="text-nowrap">${esc(r.plan_name)}</td>
+            </tr>`;
                 }).join('') || `
             <tr>
                 <td colspan="${columns.length}" class="text-center text-muted py-4">
                 No confirmed schedules in this date range
                 </td>
             </tr>
-            <td class="text-nowrap">${esc(r.plan_name)}</td>
-            <td class="text-end">${Number(r.sequence || 0)}</td>
             `;
                 if (window.jQuery && window.jQuery.fn.bootstrapTable) {
                     const $table = window.jQuery('#globalApsTable');
