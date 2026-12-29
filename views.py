@@ -3187,8 +3187,17 @@ class CartView(TemplateView):
             cart_dict = json.loads(cart_str)
             product_dict = cart_dict.copy()
             for product_id in cart_dict:
-                if product := Style_fty.objects.filter(id=product_id):
-                    product_dict[product_id]["product"] = product.first()
+                if style := Style_fty.objects.filter(id=product_id).first():
+                    ftys = (Polist.objects
+                            .filter(sea_text=style.season_text_id,
+                                    style_text=style.style_text,
+                                    bulk_text='實際單')
+                            .exclude(planfty_text='')
+                            .values_list('planfty_text', flat=True)
+                            .order_by('planfty_text')
+                            .distinct())
+                    product_dict[product_id]["product"] = style
+                    product_dict[product_id]["ftys"] = list(ftys)
                 else:
                     del product_dict[product_id]
         context = self.get_context_data(**kwargs)

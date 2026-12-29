@@ -87,7 +87,13 @@
                     <th class="fs-6">{{ product.product.style_text }}</th>
                     <th class="fs-6">{{ product.product.Similar_text }}</th>
                     <th class="fs-6">{{ product.product.basestyle_text }}</th>
-                    <th class="fs-6">{{ product.product.factoryname_text }}</th>
+                    <th class="fs-6">
+                        {% for fty in product.ftys %}
+                            <div>{{ fty }}</div>
+                        {% empty %}
+                            <div class="text-muted">{{ product.product.factoryname_text|default:"-" }} (款號廠區)</div>
+                        {% endfor %}
+                    </th>
                     <th><a class="fa fa-trash" href="javascript:void(0)"
                            onclick="getAjax('{% url 'pkiapp:delcart' product_id %}', 'HELLO', 'true');"
                            class="product-remove"></a></th>
