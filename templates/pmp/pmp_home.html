@@ -757,7 +757,7 @@
                     <strong><i class="bi bi-clipboard-data"></i> PROCESS DEMAND REPORT</strong>
                     <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
                         <div style="min-width:160px"><label class="small mb-1">PROCESS</label><select id="pmpDemandProcess" class="form-select form-select-sm"><option value="">ALL</option></select></div>
-                        <div style="min-width:220px"><label class="small mb-1 d-block">FTY (PKI)</label><div class="dropdown"><button class="btn btn-outline-secondary btn-sm dropdown-toggle w-100 text-start" type="button" id="pmpDemandFtyToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select FTY</button><div class="dropdown-menu p-2" id="pmpDemandFtyList" style="min-width:220px;max-height:260px;overflow:auto"></div></div></div>
+                        <div style="min-width:220px"><label class="small mb-1 d-block">FTY (PKI)</label><div class="border rounded bg-white p-2" id="pmpDemandFtyList" style="max-height:150px;overflow-y:auto"><div class="form-check"><input class="form-check-input" type="checkbox" id="pmpDemandFtyAll" checked><label class="form-check-label small fw-semibold" for="pmpDemandFtyAll">ALL</label></div><div id="pmpDemandFtyItems"></div></div></div>
                         <div><label class="small mb-1">PLAN DATE FROM</label><input type="date" id="pmpDemandDateFrom" class="form-control form-control-sm"></div>
                         <div><label class="small mb-1">PLAN DATE TO</label><input type="date" id="pmpDemandDateTo" class="form-control form-control-sm"></div>
                         <button type="button" class="btn btn-primary btn-sm" id="pmpDemandSearch"><i class="bi bi-search"></i> Search</button>
@@ -3516,17 +3516,27 @@ $('planSelect').innerHTML = plans.map(p => {
             // PROCESS DEMAND REPORT
             const demandProcess = $('pmpDemandProcess');
             const demandFtyList = $('pmpDemandFtyList');
+            const demandFtyItems = $('pmpDemandFtyItems');
+            const demandFtyAll = $('pmpDemandFtyAll');
             async function loadProcessDemandOptions() {
                 const r = await api(prefix + 'api/process-demand-report/?options=1');
                 demandProcess.innerHTML = '<option value="">ALL</option>' + (r.processes || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
-                demandFtyList.innerHTML = (r.factories || []).map((x,i) => '<label class="dropdown-item small py-1"><input class="form-check-input me-2 pmp-demand-fty-check" type="checkbox" value="'+esc(x)+'" id="pmpDemandFty'+i+'">'+esc(x)+'</label>').join('') || '<span class="text-muted small">No factories</span>';
+                demandFtyItems.innerHTML = (r.factories || []).map((x,i) => '<div class="form-check"><input class="form-check-input pmp-demand-fty-check" type="checkbox" value="'+esc(x)+'" id="pmpDemandFty'+i+'"><label class="form-check-label small" for="pmpDemandFty'+i+'">'+esc(x)+'</label></div>').join('') || '<span class="text-muted small">No factories</span>';
+                demandFtyAll.checked = true;
+                demandFtyAll.addEventListener('change', () => {
+                    demandFtyItems.querySelectorAll('.pmp-demand-fty-check').forEach(el => { el.checked = demandFtyAll.checked; });
+                });
+                demandFtyItems.addEventListener('change', () => {
+                    const checks = [...demandFtyItems.querySelectorAll('.pmp-demand-fty-check')];
+                    demandFtyAll.checked = checks.length > 0 && checks.every(el => el.checked);
+                });
             }
             $('pmpDemandSearch').addEventListener('click', async () => {
                 try {
                     const from = $('pmpDemandDateFrom').value, to = $('pmpDemandDateTo').value;
                     if (!from || !to) throw new Error('Please select PLAN DATE FROM and TO');
                     const params = new URLSearchParams({process:demandProcess.value, date_from:from, date_to:to});
-                    [...demandFtyList.querySelectorAll('.pmp-demand-fty-check:checked')].forEach(o => params.append('fty', o.value));
+                    if (!demandFtyAll.checked) [...demandFtyList.querySelectorAll('.pmp-demand-fty-check:checked')].forEach(o => params.append('fty', o.value));
                     const r = await api(prefix + 'api/process-demand-report/?' + params.toString());
                     const s = r.summary || {}, fmt = n => Number(n || 0).toLocaleString();
                     $('pmpDemandPlanQty').textContent = fmt(s.plan_qty);
@@ -3540,6 +3550,16 @@ $('planSelect').innerHTML = plans.map(p => {
                 } catch (e) { notice(e.message, true); }
             });
             loadProcessDemandOptions().catch(e => notice(e.message, true));
+            // Default PROCESS DEMAND range: first through last day of next month.
+            const demandToday = new Date();
+            const demandNextMonth = new Date(demandToday.getFullYear(), demandToday.getMonth() + 1, 1);
+            const demandLastDay = new Date(demandToday.getFullYear(), demandToday.getMonth() + 2, 0);
+            const demandDateValue = d => {
+                const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+                return y + '-' + m + '-' + day;
+            };
+            $('pmpDemandDateFrom').value = demandDateValue(demandNextMonth);
+            $('pmpDemandDateTo').value = demandDateValue(demandLastDay);
             const today = new Date();
             const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
             $('startDate').value = local;
