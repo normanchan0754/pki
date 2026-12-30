@@ -1861,7 +1861,7 @@ def pmp_process_demand_report(request):
 
         if request.GET.get('options') == '1':
             processes = sorted(set(mc_parts.objects.filter(used_bool=True).values_list('type_text', flat=True)))
-            factories = list(Factory.objects.filter(belong_text='PKI').order_by('name').values_list('name', flat=True))
+            factories = list(Factory.objects.filter(belong_text='PKI', used_bool=True).order_by('name').values_list('name', flat=True))
             return JsonResponse({'ok': True, 'processes': processes, 'factories': factories})
 
         process = (request.GET.get('process') or '').strip()
