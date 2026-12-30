@@ -1192,7 +1192,7 @@ def pmp_global_aps_preview(request):
             is_locked = bool(schedule.is_locked or global_locked)
 
             rows.append({'schedule_id': schedule.pk, 'plan_id': plan.pk, 'plan_name': plan.name,
-                         'process': plan.process, 'task_id': task.pk, 'wd': demand.work_order_no,
+                         'process': plan.process, 'task_id': task.pk, 'source_sequence': task.source_sequence, 'wd': demand.work_order_no,
                          'style': demand.style_text,                 # GROUP
                 'pcgroup': demand.pcgroup_text,
                 'group': demand.group_text, # SOURCE DATE / DUE DATE：只顯示，不修改
@@ -1241,6 +1241,69 @@ def pmp_global_aps_preview(request):
 
     except (ValueError, TypeError) as exc:
         return _error(exc)
+def _validate_global_move_source_order(schedule, target_date, move_qty):
+    """驗證單筆移動／拆分後，該 SEQUENCE 與同 PLAN 前後順序的完成日期關係。"""
+    task = schedule.task
+    plan = task.demand.plan
+    if not plan.source_order_date_required:
+        return
+
+    rows = list(
+        PMPMachineSchedule.objects.filter(
+            status=PMPMachineSchedule.Status.CONFIRMED,
+            task__demand__plan=plan,
+        ).select_related('task').values(
+            'pk', 'task__source_sequence', 'prod_date',
+        )
+    )
+
+    stage_finish = {}
+    for row in rows:
+        # 整筆移動時，舊日期不再屬於來源排程；拆分時原排程仍保留。
+        if row['pk'] == schedule.pk and move_qty >= schedule.qty_int:
+            continue
+        sequence = row['task__source_sequence']
+        stage_finish[sequence] = max(
+            stage_finish.get(sequence, row['prod_date']),
+            row['prod_date'],
+        )
+
+    current_finish = max(
+        stage_finish.get(task.source_sequence, target_date),
+        target_date,
+    )
+    stage_finish[task.source_sequence] = current_finish
+
+    previous = [
+        (sequence, finish) for sequence, finish in stage_finish.items()
+        if sequence < task.source_sequence
+    ]
+    following = [
+        (sequence, finish) for sequence, finish in stage_finish.items()
+        if sequence > task.source_sequence
+    ]
+
+    previous_finish = max((finish for _, finish in previous), default=None)
+    if previous_finish and current_finish < previous_finish:
+        previous_sequence = max(
+            sequence for sequence, finish in previous if finish == previous_finish
+        )
+        raise ValueError(
+            f'SEQUENCE {task.source_sequence} 完成日期 {current_finish} '
+            f'早於前一順序 SEQUENCE {previous_sequence} 的完成日期 {previous_finish}'
+        )
+
+    following_start = min((finish for _, finish in following), default=None)
+    if following_start and current_finish > following_start:
+        following_sequence = min(
+            sequence for sequence, finish in following if finish == following_start
+        )
+        raise ValueError(
+            f'SEQUENCE {task.source_sequence} 完成日期 {current_finish} '
+            f'晚於後一順序 SEQUENCE {following_sequence} 的完成日期 {following_start}'
+        )
+
+
 @login_required
 @require_POST
 def pmp_global_move_preview(request):
@@ -1276,6 +1339,7 @@ def pmp_global_move_preview(request):
             move_qty = schedule.qty_int
         if move_qty > schedule.qty_int:
             raise ValueError(f'移動數量 {move_qty} 大於排程數量 {schedule.qty_int}')
+        _validate_global_move_source_order(schedule, target_date, move_qty)
         is_split = move_qty < schedule.qty_int
         if is_split and schedule.machine_text == target_machine and schedule.prod_date == target_date:
             raise ValueError('拆分時目標設備及日期不可與原排程相同')
@@ -1369,7 +1433,7 @@ def pmp_global_move_preview(request):
         target_sequence = max((row.sequence for row in target_rows), default=0, ) + 1
 
         preview = {'schedule_id': schedule.pk, 'plan_id': plan.pk, 'task_id': task.pk,
-                   'process': process, 'model_text': schedule.model_text,
+                   'process': process, 'source_sequence': task.source_sequence, 'model_text': schedule.model_text,
                    'qty_int': move_qty, 'source_qty_int': schedule.qty_int, 'is_split': is_split,
                    'old_machine': schedule.machine_text,
                    'old_date': schedule.prod_date.isoformat(), 'old_sequence': schedule.sequence,
@@ -1450,6 +1514,7 @@ def pmp_global_move_confirm(request):
             move_qty = int(preview.get('qty_int') or schedule.qty_int)
             if move_qty <= 0 or move_qty > schedule.qty_int:
                 raise ValueError('移動數量無效，請重新預覽')
+            _validate_global_move_source_order(schedule, target_date, move_qty)
             is_split = move_qty < schedule.qty_int
             if is_split and schedule.machine_text == target_machine and schedule.prod_date == target_date:
                 raise ValueError('拆分時目標設備及日期不可與原排程相同')
