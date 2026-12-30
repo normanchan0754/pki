@@ -683,6 +683,10 @@
                                 <div class="border rounded p-2 mb-3">
                                     <div class="row g-2 small">
                                         <div class="col-6">
+                                            <span class="text-muted">SEQUENCE</span>
+                                            <div id="globalMoveSourceSequence" class="fw-semibold">-</div>
+                                        </div>
+                                        <div class="col-6">
                                             <span class="text-muted">PC</span>
                                             <div id="globalMovePCGroup" class="fw-semibold">-</div>
                                         </div>
@@ -2107,6 +2111,7 @@ ${cells}
             function globalMoveFillTargets() {
                 const row = globalMoveRows[Number($('globalMoveRow').value)];
                 // 顯示來源 GROUP 及日期資料（唯讀）
+                $('globalMoveSourceSequence').textContent = row.source_sequence ?? '-';
                 $('globalMovePCGroup').textContent = row.pcgroup || '-';
                 $('globalMoveActualGroup').textContent = row.group || '-';
                 $('globalMoveSourceDate').textContent = row.source_date || '-';
@@ -2210,7 +2215,7 @@ ${cells}
                     globalMovePreview = preview;
                     globalMoveMsg([
                         preview.is_split ? '預覽完成：將拆分並移動，尚未寫入資料庫。' : '預覽完成：將整筆移動，尚未寫入資料庫。',
-                        `MODEL：${preview.model_text}　QTY：${Number(preview.qty_int).toLocaleString()} PCS` +
+                        `SEQUENCE：${preview.source_sequence ?? row.source_sequence ?? '-'}　MODEL：${preview.model_text}　QTY：${Number(preview.qty_int).toLocaleString()} PCS` +
                         (preview.is_split ? `（原 ${Number(preview.source_qty_int).toLocaleString()}，剩餘 ${(preview.source_qty_int - preview.qty_int).toLocaleString()}）` : ''),
                         `${preview.old_machine} / ${preview.old_date}  →  ${preview.new_machine} / ${preview.new_date}`,
                         `目標產能 ${(preview.capacity_minutes / 60).toFixed(2)} H　已使用 ${(preview.used_minutes / 60).toFixed(2)} H　剩餘 ${(preview.remaining_minutes / 60).toFixed(2)} H`,
