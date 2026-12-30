@@ -752,6 +752,24 @@
                     </div>
                 </div>
             </div> <!-- pmp-planning -->
+            <div class="tab-pane fade" id="pmp-demand-report" role="tabpanel" aria-labelledby="pmp-demand-report-tab" tabindex="0">
+                <div class="card shadow-sm"><div class="card-header">
+                    <strong><i class="bi bi-clipboard-data"></i> PROCESS DEMAND REPORT</strong>
+                    <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
+                        <div style="min-width:160px"><label class="small mb-1">PROCESS</label><select id="pmpDemandProcess" class="form-select form-select-sm"><option value="">ALL</option></select></div>
+                        <div style="min-width:220px"><label class="small mb-1">FTY (PKI)</label><select id="pmpDemandFty" class="form-select form-select-sm" multiple size="3"></select></div>
+                        <div><label class="small mb-1">PLAN DATE FROM</label><input type="date" id="pmpDemandDateFrom" class="form-control form-control-sm"></div>
+                        <div><label class="small mb-1">PLAN DATE TO</label><input type="date" id="pmpDemandDateTo" class="form-control form-control-sm"></div>
+                        <button type="button" class="btn btn-primary btn-sm" id="pmpDemandSearch"><i class="bi bi-search"></i> Search</button>
+                    </div></div><div class="card-body">
+                    <div class="d-flex flex-wrap gap-4 small mb-3">
+                        <span>PLAN QTY <b id="pmpDemandPlanQty">—</b></span><span>PROCESS PCS <b id="pmpDemandProcessPcs">—</b></span>
+                        <span>DAILY AVG <b id="pmpDemandAvg">—</b></span><span>DAILY MAX <b id="pmpDemandMax">—</b></span><span>DAILY MIN <b id="pmpDemandMin">—</b></span>
+                    </div><div class="table-responsive" style="max-height:68vh;overflow:auto">
+                    <table class="table table-sm table-striped table-bordered align-middle" id="pmpDemandTable"><thead class="table-light sticky-top"><tr>
+                        <th>PROCESS</th><th>FTY</th><th>PC GROUP</th><th>GROUP</th><th>PLAN DATE</th><th>WD</th><th>STYLE</th><th>BASE</th><th>SIZE</th><th class="text-end">PLAN QTY</th><th>MODEL</th><th class="text-end">QTY</th>
+                    </tr></thead><tbody><tr><td colspan="12" class="text-center text-muted">Select filters and click Search</td></tr></tbody></table></div>
+                </div></div></div>
         </div> <!-- pmpMainTabContent -->
         <div class="modal fade" id="globalRescheduleModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-scrollable">
