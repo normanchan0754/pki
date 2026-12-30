@@ -593,8 +593,9 @@ def _global_reschedule_search(plan):
     for job in movable_jobs:
         # SEQUENCE is retained for traceability, never used as a scheduling constraint.
         # 找出可用設備及日期。
-        candidates = _global_reschedule_candidates(plan, job, machines, compatible, locked_pairs,
-            earliest_after=earliest_after, )
+        candidates = _global_reschedule_candidates(
+            plan, job, machines, compatible, locked_pairs,
+        )
 
         if not candidates:
             raise ValueError(f"TASK #{job['task_id']} 沒有可用的設備日期")
@@ -616,8 +617,6 @@ def _global_reschedule_search(plan):
 
         # 將新排程加入結果，供下一個 TASK 計算產能及順序。
         scheduled_rows.extend(allocated_rows)
-
-    validated = _validate_global_reschedule_rows(plan, jobs, scheduled_rows, compatible, )
 
     validated = _validate_global_reschedule_rows(plan, jobs, scheduled_rows, compatible, )
 
