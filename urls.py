@@ -375,6 +375,7 @@ urlpatterns = [path('', views.index, name="index"), path('26/', views.index26, n
     ############################### pmp ##################################33
     path('pmp/', views_pmp.pmp_home, name='pmp_home'),
     path('pmp/api/sources/', views_pmp.pmp_sources, name='pmp_sources'),
+    path('pmp/api/process-demand-report/', views_pmp.pmp_process_demand_report, name='pmp_process_demand_report'),
     path('pmp/api/plans/', views_pmp.pmp_plans, name='pmp_plans'),
 path(
     'pmp/<int:plan_id>/settings/',
