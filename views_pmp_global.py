@@ -1242,7 +1242,7 @@ def pmp_global_aps_preview(request):
     except (ValueError, TypeError) as exc:
         return _error(exc)
 def _validate_global_move_source_order(schedule, target_date, move_qty):
-    """驗證單筆移動／拆分後，該 SEQUENCE 與同 PLAN 前後順序的完成日期關係。"""
+    """只驗證正在移動的 BAR 日期，不以整個 SEQUENCE 的完成日期限制同日排程。"""
     task = schedule.task
     plan = task.demand.plan
     if not plan.source_order_date_required:
@@ -1252,56 +1252,45 @@ def _validate_global_move_source_order(schedule, target_date, move_qty):
         PMPMachineSchedule.objects.filter(
             status=PMPMachineSchedule.Status.CONFIRMED,
             task__demand__plan=plan,
-        ).select_related('task').values(
-            'pk', 'task__source_sequence', 'prod_date',
+        ).exclude(pk=schedule.pk).values(
+            'task__source_sequence', 'prod_date',
         )
     )
 
-    stage_finish = {}
+    # 每個前置 SEQUENCE 必須全部完成；因此取其最晚日期。
+    previous_finish_by_sequence = {}
+    # 後置 SEQUENCE 的既有排程日期，作為目前 BAR 可移動的上限。
+    following_dates_by_sequence = {}
     for row in rows:
-        # 整筆移動時，舊日期不再屬於來源排程；拆分時原排程仍保留。
-        if row['pk'] == schedule.pk and move_qty >= schedule.qty_int:
-            continue
         sequence = row['task__source_sequence']
-        stage_finish[sequence] = max(
-            stage_finish.get(sequence, row['prod_date']),
-            row['prod_date'],
-        )
+        prod_date = row['prod_date']
+        if sequence < task.source_sequence:
+            previous_finish_by_sequence[sequence] = max(
+                previous_finish_by_sequence.get(sequence, prod_date), prod_date,
+            )
+        elif sequence > task.source_sequence:
+            following_dates_by_sequence.setdefault(sequence, []).append(prod_date)
 
-    current_finish = max(
-        stage_finish.get(task.source_sequence, target_date),
-        target_date,
-    )
-    stage_finish[task.source_sequence] = current_finish
-
-    previous = [
-        (sequence, finish) for sequence, finish in stage_finish.items()
-        if sequence < task.source_sequence
-    ]
-    following = [
-        (sequence, finish) for sequence, finish in stage_finish.items()
-        if sequence > task.source_sequence
-    ]
-
-    previous_finish = max((finish for _, finish in previous), default=None)
-    if previous_finish and current_finish < previous_finish:
+    previous_finish = max(previous_finish_by_sequence.values(), default=None)
+    if previous_finish and target_date < previous_finish:
         previous_sequence = max(
-            sequence for sequence, finish in previous if finish == previous_finish
+            sequence for sequence, finish in previous_finish_by_sequence.items()
+            if finish == previous_finish
         )
         raise ValueError(
-            f'SEQUENCE {task.source_sequence} 完成日期 {current_finish} '
-            f'早於前一順序 SEQUENCE {previous_sequence} 的完成日期 {previous_finish}'
+            f'SEQUENCE {task.source_sequence} 不能移到 {target_date}，'
+            f'前置 SEQUENCE {previous_sequence} 最晚完成日期為 {previous_finish}'
         )
 
-    following_start = min((finish for _, finish in following), default=None)
-    if following_start and current_finish > following_start:
-        following_sequence = min(
-            sequence for sequence, finish in following if finish == following_start
-        )
-        raise ValueError(
-            f'SEQUENCE {task.source_sequence} 完成日期 {current_finish} '
-            f'晚於後一順序 SEQUENCE {following_sequence} 的完成日期 {following_start}'
-        )
+    # 只看最近的後置 SEQUENCE；同一天允許不同 SEQUENCE 並行排程。
+    if following_dates_by_sequence:
+        next_sequence = min(following_dates_by_sequence)
+        next_start = min(following_dates_by_sequence[next_sequence])
+        if target_date > next_start:
+            raise ValueError(
+                f'SEQUENCE {task.source_sequence} 不能移到 {target_date}，'
+                f'後置 SEQUENCE {next_sequence} 已於 {next_start} 開始排程'
+            )
 
 
 @login_required
