@@ -19,7 +19,8 @@ class mc_modelAdmin(admin.ModelAdmin):
 
 @admin.register(mc_list)
 class mc_listAdmin(admin.ModelAdmin):
-    list_display = ('type_text','mc_name_text',)
+    list_display = ('type_text','mc_name_text')
+
     # filter_horizontal = ('type_text',)
 
 
@@ -65,6 +66,7 @@ class mc_partsForm(forms.ModelForm):
 class mc_partsAdmin(admin.ModelAdmin):
     # form = mc_partsForm
     change_list_template = 'admin/mc_parts/change_list.html'
+    search_fields = ('style_text', 'part')
     list_display = ('style_text','part','pcs_int','ie_int','used_bool')
     list_editable = ('used_bool',)
     inlines = [mc_parts_detailInline]
