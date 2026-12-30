@@ -1902,7 +1902,7 @@ def pmp_process_demand_report(request):
         model_map = defaultdict(set)
         for d in mc_parts_detail.objects.filter(
             part_id__in=[p['id'] for p in parts]
-        ).values('part_id', 'size_text', 'model_text__model_text'):
+        ).values('part_id', 'size_text', 'model_text__name_text'):
             model_map[(d['part_id'], d['size_text'])].add(d['model_text__model_text'] or '')
         part_map = defaultdict(list)
         for p in parts:
