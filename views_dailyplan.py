@@ -823,7 +823,7 @@ def dailyplan_workorders(request):
         .filter(
             group_text__in=source_groups,
             created_date__gte=three_months_ago,
-            planstart_date__gt=today,
+            planend_date__gt=today,
             orderqty_int__gt=0
         )
         .filter(~Exists(status_qs))
@@ -951,7 +951,7 @@ def get_work_order_remaining_data(selections):
     qs = work_order.objects.filter(
         selection_filter,
         created_date__gte=three_months_ago,
-        planstart_date__gt=today,
+        planend_date__gt=today,
         orderqty_int__gt=0
     ).filter(~Exists(status_qs))
 
@@ -1195,7 +1195,7 @@ def dailyplan_create_import(request):
                 .filter(
                     selection_filter,
                     created_date__gte=three_months_ago,
-                    planstart_date__gt=today,
+                    planend_date__gt=today,
                     orderqty_int__gt=0
                 )
                 .filter(~Exists(status_qs))
