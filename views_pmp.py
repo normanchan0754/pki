@@ -484,6 +484,16 @@ def pmp_sources(request):
         )
 
         from django.db.models import Min
+        # 每個 DAILY PLAN 可能包含多個款號；下拉選單只顯示其中一個代表款號。
+        styles = {
+            r['item__plan_id']: (r['style'] or '')
+            for r in Source.objects.filter(
+                item__plan_id__in=ids,
+                qty_int__gt=0,
+            ).values('item__plan_id').annotate(
+                style=Min('item__ftystyle_text')
+            )
+        }
         first_dates = {
             r['item__plan_id']: r['first_date']
             for r in Source.objects.filter(
@@ -505,6 +515,7 @@ def pmp_sources(request):
                 {
                     'id': pk,
                     'label': str(names.get(pk) or f'未命名 #{pk}'),
+                    'style': str(styles.get(pk) or '').strip(),
                     'first_demand_date': (
                         first_dates[pk].isoformat()
                         if first_dates.get(pk) else None
