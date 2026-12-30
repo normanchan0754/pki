@@ -1902,8 +1902,8 @@ def pmp_process_demand_report(request):
         model_map = defaultdict(set)
         for d in mc_parts_detail.objects.filter(
             part_id__in=[p['id'] for p in parts]
-        ).values('part_id', 'size_text', 'model_text__name_text'):
-            model_map[(d['part_id'], d['size_text'])].add(d['model_text__name_text'] or '')
+        ).values('part_id', 'size_text', 'length_text', 'model_text__name_text'):
+            model_map[(d['part_id'], d['size_text'])].add((d['model_text__name_text'] or '', d['length_text'] or ''))
         part_map = defaultdict(list)
         for p in parts:
             if not process or p['type_text'] == process:
@@ -1919,16 +1919,18 @@ def pmp_process_demand_report(request):
                 if style != item.ftystyle_text:
                     continue
                 for part in style_parts:
-                    models = sorted(model_map.get((part['id'], item.size_text), set())) or ['']
+                    models = sorted(model_map.get((part['id'], item.size_text), set())) or [('', '')]
                     qty = int(a.qty_int or 0) * max(0, int(part['pcs_int'] or 0))
                     for fty in sorted(ftys):
-                        for model in models:
+                        for model, length in models:
                             rows.append({
                                 'process': proc, 'fty': fty, 'pc_group': item.group_text or '',
                                 'group': item.actual_group_text or '', 'plan_date': a.plan_date.isoformat(),
                                 'wd': item.work_order_no or '', 'style': item.ftystyle_text or '',
                                 'base': item.Similar_text or '', 'size': item.size_text or '',
-                                'plan_qty': int(item.planqty_int or 0), 'model': model, 'qty': qty,
+                                'plan_qty': int(a.qty_int or 0), 'part': part['part'] or '',
+                                'zippers': int(part['pcs_int'] or 0), 'length': length,
+                                'model': model, 'qty': qty,
                             })
                 plan_qty_by_item[item.id] = int(item.planqty_int or 0)
 
