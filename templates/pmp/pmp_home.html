@@ -30,6 +30,11 @@
                 </button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pmp-demand-report-tab" data-bs-toggle="tab" data-bs-target="#pmp-demand-report" type="button" role="tab" aria-controls="pmp-demand-report" aria-selected="false">
+                    <i class="bi bi-clipboard-data"></i> PROCESS DEMAND
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" id="pmp-lock-tab" data-bs-toggle="tab" data-bs-target="#pmp-lock" type="button"
                         role="tab" aria-controls="pmp-lock" aria-selected="false">
                     <i class="bi bi-lock"></i> MACHINE DATE LOCK
@@ -3490,6 +3495,33 @@ $('planSelect').innerHTML = plans.map(p => {
                 $('matrixTable').querySelector('tbody').innerHTML = summary + (rows.join('') || `<tr><td colspan="${fixed.length + dates.length}" class="text-center text-muted">No matching demand</td></tr>`);
             }
             $('demandSearch').addEventListener('input', renderDemandTable);
+            // PROCESS DEMAND REPORT
+            const demandProcess = $('pmpDemandProcess');
+            const demandFty = $('pmpDemandFty');
+            async function loadProcessDemandOptions() {
+                const r = await api(prefix + 'api/process-demand-report/?options=1');
+                demandProcess.innerHTML = '<option value="">ALL</option>' + (r.processes || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+                demandFty.innerHTML = (r.factories || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+            }
+            $('pmpDemandSearch').addEventListener('click', async () => {
+                try {
+                    const from = $('pmpDemandDateFrom').value, to = $('pmpDemandDateTo').value;
+                    if (!from || !to) throw new Error('Please select PLAN DATE FROM and TO');
+                    const params = new URLSearchParams({process:demandProcess.value, date_from:from, date_to:to});
+                    [...demandFty.selectedOptions].forEach(o => params.append('fty', o.value));
+                    const r = await api(prefix + 'api/process-demand-report/?' + params.toString());
+                    const s = r.summary || {}, fmt = n => Number(n || 0).toLocaleString();
+                    $('pmpDemandPlanQty').textContent = fmt(s.plan_qty);
+                    $('pmpDemandProcessPcs').textContent = fmt(s.process_pcs);
+                    $('pmpDemandAvg').textContent = fmt(s.daily_avg);
+                    $('pmpDemandMax').textContent = fmt(s.daily_max);
+                    $('pmpDemandMin').textContent = fmt(s.daily_min);
+                    $('pmpDemandTable').querySelector('tbody').innerHTML = (r.rows || []).map(x =>
+                        '<tr><td>'+esc(x.process)+'</td><td>'+esc(x.fty)+'</td><td>'+esc(x.pc_group)+'</td><td>'+esc(x.group)+'</td><td>'+esc(x.plan_date)+'</td><td>'+esc(x.wd)+'</td><td>'+esc(x.style)+'</td><td>'+esc(x.base)+'</td><td>'+esc(x.size)+'</td><td class="text-end">'+fmt(x.plan_qty)+'</td><td>'+esc(x.model)+'</td><td class="text-end fw-semibold">'+fmt(x.qty)+'</td></tr>'
+                    ).join('') || '<tr><td colspan="12" class="text-center text-muted">No matching data</td></tr>';
+                } catch (e) { notice(e.message, true); }
+            });
+            loadProcessDemandOptions().catch(e => notice(e.message, true));
             const today = new Date();
             const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
             $('startDate').value = local;
