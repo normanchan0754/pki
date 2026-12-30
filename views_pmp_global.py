@@ -276,8 +276,7 @@ def _global_reschedule_jobs(plan, snapshot=None, inputs=None):
     )
 
     return jobs
-def _global_reschedule_candidates(plan, job, machines, compatible, locked_pairs,
-                                  earliest_after=None, ):
+def _global_reschedule_candidates(plan, job, machines, compatible, locked_pairs, ):
     """產生任務可用的設備與日期；不修改資料庫。"""
     task = job['_task']
     due_date = task.source_due.due_date
