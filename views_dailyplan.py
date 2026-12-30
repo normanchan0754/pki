@@ -328,7 +328,7 @@ def get_work_order_data(work_order_nos, group_text=None):
     three_months_ago = date.today() - timedelta(days=90)
 
     qs = work_order.objects.filter(work_order_no__in=work_order_nos,
-        created_date__gte=three_months_ago, planstart_date__gt=date.today(), orderqty_int__gt=0, )
+        created_date__gte=three_months_ago, planend_date__gt=date.today(), orderqty_int__gt=0, )
 
     if group_text:
         qs = qs.filter(group_text=group_text)
