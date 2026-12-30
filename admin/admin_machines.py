@@ -19,10 +19,18 @@ class mc_modelAdmin(admin.ModelAdmin):
 
 @admin.register(mc_list)
 class mc_listAdmin(admin.ModelAdmin):
-    list_display = ('type_text','mc_name_text')
+    list_display = ('mc_name_text', 'type_text', 'get_model_text', 'is_active')
+    list_filter = ('type_text', 'is_active', 'model_text')
+    search_fields = ('mc_name_text', 'model_text__name_text')
+    filter_horizontal = ('model_text',)
 
-    # filter_horizontal = ('type_text',)
+    def get_queryset(self, request):
+        # 預先抓取模具，避免每一列各查一次資料庫
+        return super().get_queryset(request).prefetch_related('model_text')
 
+    @admin.display(description='模具')
+    def get_model_text(self, obj):
+        return ', '.join(sorted(m.name_text for m in obj.model_text.all())) or '-'
 
 
 class mc_parts_detailInline(admin.TabularInline):  # 或使用 admin.StackedInline
