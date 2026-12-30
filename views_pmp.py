@@ -1849,3 +1849,100 @@ def pmp_machine_schedule_lock_set(request, schedule_id):
         return _error(ValueError('找不到已確認的設備排程'))
     except (KeyError, ValueError, TypeError) as exc:
         return _error(exc)
+@login_required
+@require_GET
+def pmp_process_demand_report(request):
+    """Read-only report of process pieces from confirmed Daily Plan allocations."""
+    try:
+        from collections import defaultdict
+        from .models.models_base import Factory
+        from .models.models_daily_production import DailyPlanItemSource
+        from .models.models_pki01 import work_order
+
+        if request.GET.get('options') == '1':
+            processes = sorted(set(mc_parts.objects.filter(used_bool=True).values_list('type_text', flat=True)))
+            factories = list(Factory.objects.filter(belong_text='PKI', used_bool=True).order_by('name').values_list('name', flat=True))
+            return JsonResponse({'ok': True, 'processes': processes, 'factories': factories})
+
+        process = (request.GET.get('process') or '').strip()
+        date_from = parse_date(request.GET.get('date_from') or '')
+        date_to = parse_date(request.GET.get('date_to') or '')
+        if not date_from or not date_to:
+            raise ValueError('請輸入 PLAN DATE FROM 和 PLAN DATE TO')
+        if date_from > date_to:
+            raise ValueError('PLAN DATE FROM 不可晚於 PLAN DATE TO')
+        if (date_to - date_from).days > 730:
+            raise ValueError('日期範圍不可超過 730 天')
+
+        allowed = set(Factory.objects.filter(belong_text='PKI', used_bool=True).values_list('name', flat=True))
+        requested = [x for x in request.GET.getlist('fty') if x in allowed]
+        selected = set(requested) if requested else allowed
+        Source = _source_model()
+        allocations = list(Source.objects.filter(
+            plan_date__gte=date_from, plan_date__lte=date_to, qty_int__gt=0,
+            item__plan__status='CONFIRMED'
+        ).select_related('item').order_by('plan_date', 'id'))
+
+        item_ids = {a.item_id for a in allocations}
+        links = DailyPlanItemSource.objects.filter(item_id__in=item_ids).values_list('item_id', 'work_order_id')
+        item_wo, wo_ids = defaultdict(set), set()
+        for item_id, wo_id in links:
+            item_wo[item_id].add(wo_id)
+            wo_ids.add(wo_id)
+        wo_factory = dict(work_order.objects.filter(
+            id__in=wo_ids, ftyname_text__in=selected
+        ).values_list('id', 'ftyname_text'))
+        item_fty = defaultdict(set)
+        for item_id, ids in item_wo.items():
+            for wo_id in ids:
+                if wo_id in wo_factory:
+                    item_fty[item_id].add(wo_factory[wo_id])
+
+        parts = list(mc_parts.objects.filter(used_bool=True).values('id', 'type_text', 'style_text', 'part', 'pcs_int'))
+        model_map = defaultdict(set)
+        for d in mc_parts_detail.objects.filter(
+            part_id__in=[p['id'] for p in parts]
+        ).values('part_id', 'size_text', 'model_text__model_text'):
+            model_map[(d['part_id'], d['size_text'])].add(d['model_text__model_text'] or '')
+        part_map = defaultdict(list)
+        for p in parts:
+            if not process or p['type_text'] == process:
+                part_map[(p['type_text'], p['style_text'])].append(p)
+
+        rows, plan_qty_by_item = [], {}
+        for a in allocations:
+            item = a.item
+            ftys = item_fty.get(item.id, set())
+            if not ftys:
+                continue
+            for (proc, style), style_parts in part_map.items():
+                if style != item.ftystyle_text:
+                    continue
+                for part in style_parts:
+                    models = sorted(model_map.get((part['id'], item.size_text), set())) or ['']
+                    qty = int(a.qty_int or 0) * max(0, int(part['pcs_int'] or 0))
+                    for fty in sorted(ftys):
+                        for model in models:
+                            rows.append({
+                                'process': proc, 'fty': fty, 'pc_group': item.group_text or '',
+                                'group': item.actual_group_text or '', 'plan_date': a.plan_date.isoformat(),
+                                'wd': item.work_order_no or '', 'style': item.ftystyle_text or '',
+                                'base': item.Similar_text or '', 'size': item.size_text or '',
+                                'plan_qty': int(item.planqty_int or 0), 'model': model, 'qty': qty,
+                            })
+                plan_qty_by_item[item.id] = int(item.planqty_int or 0)
+
+        rows.sort(key=lambda r: (r['plan_date'], r['process'], r['fty'], r['wd'], r['style'], r['size'], r['model']))
+        daily = defaultdict(int)
+        for row in rows:
+            daily[parse_date(row['plan_date'])] += row['qty']
+        values = list(daily.values())
+        return JsonResponse({'ok': True, 'rows': rows, 'summary': {
+            'plan_qty': sum(plan_qty_by_item.values()),
+            'process_pcs': sum(r['qty'] for r in rows),
+            'daily_avg': round(sum(values) / len(values), 2) if values else 0,
+            'daily_max': max(values) if values else 0,
+            'daily_min': min(values) if values else 0,
+        }})
+    except (ValueError, TypeError) as exc:
+        return _error(exc)
