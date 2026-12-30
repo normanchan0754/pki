@@ -1,5 +1,16 @@
 {% extends 'basePRD26.html' %}
 {% block content %}
+    <style>
+        .pmp-demand-ms { position:relative; min-width:180px; }
+        .pmp-demand-ms-btn { width:100%; text-align:left; border:1px solid #ced4da; border-radius:.375rem; background:#fff; padding:.25rem .5rem; font-size:.875rem; min-height:31px; }
+        .pmp-demand-ms-btn::after { content:""; float:right; margin:.45rem .1rem 0 .5rem; border-top:.3em solid; border-right:.3em solid transparent; border-left:.3em solid transparent; }
+        .pmp-demand-ms-menu { display:none; position:absolute; z-index:1050; top:100%; left:0; right:0; max-height:220px; overflow-y:auto; background:#fff; border:1px solid #ced4da; border-radius:.375rem; box-shadow:0 .25rem .5rem rgba(0,0,0,.12); padding:.35rem; }
+        .pmp-demand-ms.open .pmp-demand-ms-menu { display:block; }
+        .pmp-demand-ms-menu label { display:block; padding:.2rem .35rem; margin:0; font-size:.875rem; cursor:pointer; white-space:nowrap; }
+        .pmp-demand-ms-menu label:hover { background:#f1f3f5; }
+        .pmp-demand-ms-menu hr { margin:.25rem 0; }
+    </style>
+
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.23.5/dist/bootstrap-table.min.css">
     <script>
@@ -757,7 +768,7 @@
                     <strong><i class="bi bi-clipboard-data"></i> PROCESS DEMAND REPORT</strong>
                     <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
                         <div style="min-width:160px"><label class="small mb-1">PROCESS</label><select id="pmpDemandProcess" class="form-select form-select-sm"><option value="">ALL</option></select></div>
-                        <div style="min-width:220px"><label class="small mb-1 d-block">FTY (PKI)</label><div class="border rounded bg-white p-2" id="pmpDemandFtyList" style="max-height:150px;overflow-y:auto"><div class="form-check"><input class="form-check-input" type="checkbox" id="pmpDemandFtyAll" checked><label class="form-check-label small fw-semibold" for="pmpDemandFtyAll">ALL</label></div><div id="pmpDemandFtyItems"></div></div></div>
+                        <div style="min-width:180px"><label class="small mb-1 d-block">FTY (PKI)</label><div class="pmp-demand-ms" id="pmpDemandFty"><button type="button" class="pmp-demand-ms-btn">ALL</button><div class="pmp-demand-ms-menu" id="pmpDemandFtyMenu"></div></div></div>
                         <div><label class="small mb-1">PLAN DATE FROM</label><input type="date" id="pmpDemandDateFrom" class="form-control form-control-sm"></div>
                         <div><label class="small mb-1">PLAN DATE TO</label><input type="date" id="pmpDemandDateTo" class="form-control form-control-sm"></div>
                         <button type="button" class="btn btn-primary btn-sm" id="pmpDemandSearch"><i class="bi bi-search"></i> Search</button>
@@ -3515,28 +3526,49 @@ $('planSelect').innerHTML = plans.map(p => {
             $('demandSearch').addEventListener('input', renderDemandTable);
             // PROCESS DEMAND REPORT
             const demandProcess = $('pmpDemandProcess');
-            const demandFtyList = $('pmpDemandFtyList');
-            const demandFtyItems = $('pmpDemandFtyItems');
-            const demandFtyAll = $('pmpDemandFtyAll');
+            const demandFtyRoot = $('pmpDemandFty');
+            const demandFtyBtn = demandFtyRoot.querySelector('.pmp-demand-ms-btn');
+            const demandFtyMenu = $('pmpDemandFtyMenu');
+            let demandFtyOptions = [];
+            let demandFtySelected = new Set();
+            demandFtyBtn.addEventListener('click', event => {
+                event.stopPropagation();
+                document.querySelectorAll('.pmp-demand-ms.open').forEach(el => {
+                    if (el !== demandFtyRoot) el.classList.remove('open');
+                });
+                demandFtyRoot.classList.toggle('open');
+            });
+            demandFtyMenu.addEventListener('click', event => event.stopPropagation());
+            document.addEventListener('click', () => demandFtyRoot.classList.remove('open'));
+            function renderDemandFty() {
+                const all = demandFtySelected.size === 0;
+                demandFtyMenu.innerHTML = '<label><input type="checkbox" data-all="1"' + (all ? ' checked' : '') + '> ALL</label><hr>' +
+                    demandFtyOptions.map(x => '<label><input type="checkbox" value="' + esc(x) + '"' +
+                        (demandFtySelected.has(x) ? ' checked' : '') + '> ' + esc(x) + '</label>').join('');
+                const selected = demandFtyOptions.filter(x => demandFtySelected.has(x));
+                demandFtyBtn.textContent = !selected.length ? 'ALL' :
+                    (selected.length <= 2 ? selected.join(', ') : selected.slice(0, 2).join(', ') + ' +' + (selected.length - 2));
+            }
+            demandFtyMenu.addEventListener('change', event => {
+                const cb = event.target;
+                if (cb.dataset.all) demandFtySelected.clear();
+                else if (cb.checked) demandFtySelected.add(cb.value);
+                else demandFtySelected.delete(cb.value);
+                renderDemandFty();
+            });
             async function loadProcessDemandOptions() {
                 const r = await api(prefix + 'api/process-demand-report/?options=1');
                 demandProcess.innerHTML = '<option value="">ALL</option>' + (r.processes || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
-                demandFtyItems.innerHTML = (r.factories || []).map((x,i) => '<div class="form-check"><input class="form-check-input pmp-demand-fty-check" type="checkbox" value="'+esc(x)+'" id="pmpDemandFty'+i+'"><label class="form-check-label small" for="pmpDemandFty'+i+'">'+esc(x)+'</label></div>').join('') || '<span class="text-muted small">No factories</span>';
-                demandFtyAll.checked = true;
-                demandFtyAll.addEventListener('change', () => {
-                    demandFtyItems.querySelectorAll('.pmp-demand-fty-check').forEach(el => { el.checked = demandFtyAll.checked; });
-                });
-                demandFtyItems.addEventListener('change', () => {
-                    const checks = [...demandFtyItems.querySelectorAll('.pmp-demand-fty-check')];
-                    demandFtyAll.checked = checks.length > 0 && checks.every(el => el.checked);
-                });
+                demandFtyOptions = r.factories || [];
+                demandFtySelected.clear();
+                renderDemandFty();
             }
             $('pmpDemandSearch').addEventListener('click', async () => {
                 try {
                     const from = $('pmpDemandDateFrom').value, to = $('pmpDemandDateTo').value;
                     if (!from || !to) throw new Error('Please select PLAN DATE FROM and TO');
                     const params = new URLSearchParams({process:demandProcess.value, date_from:from, date_to:to});
-                    if (!demandFtyAll.checked) [...demandFtyList.querySelectorAll('.pmp-demand-fty-check:checked')].forEach(o => params.append('fty', o.value));
+                    demandFtyOptions.filter(x => demandFtySelected.has(x)).forEach(x => params.append('fty', x));
                     const r = await api(prefix + 'api/process-demand-report/?' + params.toString());
                     const s = r.summary || {}, fmt = n => Number(n || 0).toLocaleString();
                     $('pmpDemandPlanQty').textContent = fmt(s.plan_qty);
