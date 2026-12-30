@@ -2341,9 +2341,10 @@ $('planSelect').innerHTML = plans.map(p => {
                         prefix + 'api/sources/?process=' + encodeURIComponent(process)
                     );
                     allSources = data.sources || [];
-                    select.innerHTML = allSources.map(p =>
-                        `<option value="${p.id}">${esc(p.label)}</option>`
-                    ).join('') || '<option value="">No available DAILY PLAN</option>';
+                    select.innerHTML = allSources.map(p => {
+                        const styleText = p.style ? ` · ${p.style}` : '';
+                        return `<option value="${p.id}">${esc(p.label + styleText)}</option>`;
+                    }).join('') || '<option value="">No available DAILY PLAN</option>';
                     select.disabled = allSources.length === 0;
                     updateGeneratedName();
                     if (!allSources.length) {
