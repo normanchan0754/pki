@@ -757,7 +757,7 @@
                     <strong><i class="bi bi-clipboard-data"></i> PROCESS DEMAND REPORT</strong>
                     <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
                         <div style="min-width:160px"><label class="small mb-1">PROCESS</label><select id="pmpDemandProcess" class="form-select form-select-sm"><option value="">ALL</option></select></div>
-                        <div style="min-width:220px"><label class="small mb-1">FTY (PKI)</label><select id="pmpDemandFty" class="form-select form-select-sm" multiple size="3"></select></div>
+                        <div style="min-width:220px"><label class="small mb-1 d-block">FTY (PKI)</label><div class="dropdown"><button class="btn btn-outline-secondary btn-sm dropdown-toggle w-100 text-start" type="button" id="pmpDemandFtyToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select FTY</button><div class="dropdown-menu p-2" id="pmpDemandFtyList" style="min-width:220px;max-height:260px;overflow:auto"></div></div></div>
                         <div><label class="small mb-1">PLAN DATE FROM</label><input type="date" id="pmpDemandDateFrom" class="form-control form-control-sm"></div>
                         <div><label class="small mb-1">PLAN DATE TO</label><input type="date" id="pmpDemandDateTo" class="form-control form-control-sm"></div>
                         <button type="button" class="btn btn-primary btn-sm" id="pmpDemandSearch"><i class="bi bi-search"></i> Search</button>
@@ -767,7 +767,7 @@
                         <span>DAILY AVG <b id="pmpDemandAvg">—</b></span><span>DAILY MAX <b id="pmpDemandMax">—</b></span><span>DAILY MIN <b id="pmpDemandMin">—</b></span>
                     </div><div class="table-responsive" style="max-height:68vh;overflow:auto">
                     <table class="table table-sm table-striped table-bordered align-middle" id="pmpDemandTable"><thead class="table-light sticky-top"><tr>
-                        <th>PROCESS</th><th>FTY</th><th>PC GROUP</th><th>GROUP</th><th>PLAN DATE</th><th>WD</th><th>STYLE</th><th>BASE</th><th>SIZE</th><th class="text-end">PLAN QTY</th><th>MODEL</th><th class="text-end">QTY</th>
+                        <th>PROCESS</th><th>FTY</th><th>PC GROUP</th><th>GROUP</th><th>PLAN DATE</th><th>WD</th><th>STYLE</th><th>BASE</th><th>SIZE</th><th class="text-end">PLAN QTY</th><th>PART</th><th class="text-end">ZIPPERS</th><th>Length</th><th>MODEL</th><th class="text-end">QTY</th>
                     </tr></thead><tbody><tr><td colspan="12" class="text-center text-muted">Select filters and click Search</td></tr></tbody></table></div>
                 </div></div></div>
         </div> <!-- pmpMainTabContent -->
@@ -3515,18 +3515,18 @@ $('planSelect').innerHTML = plans.map(p => {
             $('demandSearch').addEventListener('input', renderDemandTable);
             // PROCESS DEMAND REPORT
             const demandProcess = $('pmpDemandProcess');
-            const demandFty = $('pmpDemandFty');
+            const demandFtyList = $('pmpDemandFtyList');
             async function loadProcessDemandOptions() {
                 const r = await api(prefix + 'api/process-demand-report/?options=1');
                 demandProcess.innerHTML = '<option value="">ALL</option>' + (r.processes || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
-                demandFty.innerHTML = (r.factories || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+                demandFtyList.innerHTML = (r.factories || []).map((x,i) => '<label class="dropdown-item small py-1"><input class="form-check-input me-2 pmp-demand-fty-check" type="checkbox" value="'+esc(x)+'" id="pmpDemandFty'+i+'">'+esc(x)+'</label>').join('') || '<span class="text-muted small">No factories</span>';
             }
             $('pmpDemandSearch').addEventListener('click', async () => {
                 try {
                     const from = $('pmpDemandDateFrom').value, to = $('pmpDemandDateTo').value;
                     if (!from || !to) throw new Error('Please select PLAN DATE FROM and TO');
                     const params = new URLSearchParams({process:demandProcess.value, date_from:from, date_to:to});
-                    [...demandFty.selectedOptions].forEach(o => params.append('fty', o.value));
+                    [...demandFtyList.querySelectorAll('.pmp-demand-fty-check:checked')].forEach(o => params.append('fty', o.value));
                     const r = await api(prefix + 'api/process-demand-report/?' + params.toString());
                     const s = r.summary || {}, fmt = n => Number(n || 0).toLocaleString();
                     $('pmpDemandPlanQty').textContent = fmt(s.plan_qty);
@@ -3535,8 +3535,8 @@ $('planSelect').innerHTML = plans.map(p => {
                     $('pmpDemandMax').textContent = fmt(s.daily_max);
                     $('pmpDemandMin').textContent = fmt(s.daily_min);
                     $('pmpDemandTable').querySelector('tbody').innerHTML = (r.rows || []).map(x =>
-                        '<tr><td>'+esc(x.process)+'</td><td>'+esc(x.fty)+'</td><td>'+esc(x.pc_group)+'</td><td>'+esc(x.group)+'</td><td>'+esc(x.plan_date)+'</td><td>'+esc(x.wd)+'</td><td>'+esc(x.style)+'</td><td>'+esc(x.base)+'</td><td>'+esc(x.size)+'</td><td class="text-end">'+fmt(x.plan_qty)+'</td><td>'+esc(x.model)+'</td><td class="text-end fw-semibold">'+fmt(x.qty)+'</td></tr>'
-                    ).join('') || '<tr><td colspan="12" class="text-center text-muted">No matching data</td></tr>';
+                        '<tr><td>'+esc(x.process)+'</td><td>'+esc(x.fty)+'</td><td>'+esc(x.pc_group)+'</td><td>'+esc(x.group)+'</td><td>'+esc(x.plan_date)+'</td><td>'+esc(x.wd)+'</td><td>'+esc(x.style)+'</td><td>'+esc(x.base)+'</td><td>'+esc(x.size)+'</td><td class="text-end">'+fmt(x.plan_qty)+'</td><td>'+esc(x.part)+'</td><td class="text-end">'+fmt(x.zippers)+'</td><td>'+esc(x.length)+'</td><td>'+esc(x.model)+'</td><td class="text-end fw-semibold">'+fmt(x.qty)+'</td></tr>'
+                    ).join('') || '<tr><td colspan="15" class="text-center text-muted">No matching data</td></tr>';
                 } catch (e) { notice(e.message, true); }
             });
             loadProcessDemandOptions().catch(e => notice(e.message, true));
