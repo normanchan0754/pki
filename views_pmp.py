@@ -572,7 +572,6 @@ def pmp_update_settings(request, plan_id):
             plan.start_date = new_start
             plan.early_workdays = early
             plan.mold_change_hours = changeover
-            plan.source_order_date_required = source_order_required
             plan.save(update_fields=[
                 'start_date',
                 'early_workdays',
@@ -1042,7 +1041,8 @@ def build_machine_preview(plan_id, holidays=None):
             raise ValueError(f'TASK #{t.pk} 來源數量不一致')
         jobs.append((t.source_sequence, t.part_no, t.pk,
                      t.source_due.due_date, t.qty_int))
-    jobs.sort()
+    # SEQUENCE is ERP import order only. Schedule by due date, without stage ordering.
+    jobs.sort(key=lambda job: (job[3], job[2], job[1]))
 
     # 全局鎖定日期不可安排新排程
     latest_due = max(job[3] for job in jobs)
@@ -1081,149 +1081,103 @@ def build_machine_preview(plan_id, holidays=None):
         earlier = [d for (m, d) in models_by_day if m == machine and d <= day]
         return models_by_day[(machine, max(earlier))] if earlier else None
 
-    # Strict sequence with intra-day minute offsets. A later source allocation
-    # may start on the SAME date, but never before the preceding stage finishes.
-    # All times are working minutes from the beginning of the factory day.
-    from itertools import groupby
-    cursor_day = plan.start_date
-    cursor_minute = 0
-    for source_sequence, group_iter in groupby(jobs, key=lambda j: j[0]):
-        stage = list(group_iter)
-        stage_due = min(j[3] for j in stage)
-        stage_earliest = plan.start_date
-        if cursor_day > stage_due:
-            for _, _, task_id, _, required in stage:
-                gaps.append({'task_id': task_id, 'date': str(stage_due),
-                             'qty': required, 'reason': '嚴格順序下已超過最遲完成日'})
+    # Each TASK is scheduled independently from PLAN START through its own due date.
+    # ERP source_sequence is metadata only; it does not serialize tasks or PARTs.
+    for _, _, task_id, due_date, required in jobs:
+        task = tasks[task_id]
+        eligible = [m for m in names if task.model_text in compatible[m]]
+        if not eligible:
+            gaps.append({'task_id': task_id, 'date': str(due_date),
+                         'qty': required,
+                         'reason': f'無適用設備：MODEL {task.model_text} 沒有設備支援'})
             continue
 
         candidates = []
-        d = max(cursor_day, stage_earliest, plan.start_date)
-        while d <= stage_due:
-            if _calendar_minutes(d, cache=calendar_cache) > 0:
-                candidates.append(d)
-            d += timedelta(days=1)
+        day = plan.start_date
+        while day <= due_date:
+            if _calendar_minutes(day, cache=calendar_cache) > 0:
+                candidates.append(day)
+            day += timedelta(days=1)
+
         chosen = None
-        # 倒排
-        # for candidate in reversed(candidates):
-        # 正排
         for candidate in candidates:
             trial_occupied = occupied.copy()
             trial_models = models_by_day.copy()
             trial_sequences = sequence_count.copy()
             trial_rows = []
-            success = True
-            # Earliest possible start for this candidate; do not move behind
-            # the end of the preceding DAILY PLAN allocation.
-            task_cursor_day = candidate
-            task_cursor_minute = cursor_minute if candidate == cursor_day else 0
-            for _, _, task_id, due_date, required in stage:
-                task = tasks[task_id]
-                eligible = [m for m in names if task.model_text in compatible[m]]
-                left = required
-                day = task_cursor_day
-                earliest_minute = task_cursor_minute
-                last_finish = None
-                while day <= due_date and left:
-                    limit = _calendar_minutes(day, cache=calendar_cache)
-                    if limit > 0 and earliest_minute < limit:
-                        for machine in sorted(eligible, key=lambda m: (
-                                max(trial_occupied[(m, day)], earliest_minute), m)):
-                            if not left:
-                                break
-                            key = (machine, day)
-                            if key in locked_pairs:
-                                continue
-                            # The machine cannot start before the preceding
-                            # source stage has finished (possibly on another machine).
-                            start_minute = max(trial_occupied[key], earliest_minute)
-                            earlier = [x for x in trial_models if x[0] == machine and x[1] <= day]
-                            previous = trial_models[max(earlier, key=lambda x: x[1])] if earlier else None
-                            change = change_minutes if previous and previous != task.model_text else 0
-                            free = limit - start_minute - change
-                            qty = min(left, max(0, free) * 60 // task.takt_seconds)
-                            if qty <= 0:
-                                continue
-                            prod = _minutes(qty, task.takt_seconds)
-                            if prod > free:
-                                continue
-                            finish_minute = start_minute + change + prod
-                            trial_sequences[key] += 1
-                            # allocation_by_task = defaultdict(list)
-                            trial_rows.append({
-                                'allocation_id': allocation_by_task[task_id][0].pk,
-                                'task_id': task.pk, 'wd': task.demand.work_order_no,
-                                'part': task.part_no, 'size': task.size_text,
-                                'model_text': task.model_text, 'machine_text': machine,
-                                'prod_date': str(day), 'sequence': trial_sequences[key],
-                                'qty_int': qty, 'production_minutes': prod,
-                                'changeover_minutes': change,
-                                'start_minute': start_minute, 'end_minute': finish_minute,
-                                'plan_text': f'{task.demand.work_order_no} / PART {task.part_no} / {task.size_text}',
-                            })
-                            # Include idle time before the start, so subsequent
-                            # tasks cannot be inserted ahead of this stage.
-                            trial_occupied[key] = finish_minute
-                            trial_models[key] = task.model_text
-                            last_finish = max(last_finish or (day, 0), (day, finish_minute))
-                            left -= qty
-                    if left:
-                        day += timedelta(days=1)
-                        earliest_minute = 0
-                if left or last_finish is None:
-                    success = False
-                    break
-                # Within a source allocation, PART tasks are conservatively
-                # serial too. This guarantees strict order without overlap.
-                task_cursor_day, task_cursor_minute = last_finish
-            if success:
-                chosen = (trial_rows, trial_occupied, trial_models,
-                          trial_sequences, task_cursor_day, task_cursor_minute)
+            left = required
+            day = candidate
+
+            while day <= due_date and left:
+                limit = _calendar_minutes(day, cache=calendar_cache)
+                if limit > 0:
+                    machine_order = sorted(
+                        eligible,
+                        key=lambda machine: (trial_occupied[(machine, day)], machine),
+                    )
+                    for machine in machine_order:
+                        if not left:
+                            break
+                        key = (machine, day)
+                        if key in locked_pairs:
+                            continue
+
+                        start_minute = trial_occupied[key]
+                        earlier = [x for x in trial_models
+                                   if x[0] == machine and x[1] <= day]
+                        previous = trial_models[max(earlier, key=lambda x: x[1])] if earlier else None
+                        change = change_minutes if previous and previous != task.model_text else 0
+                        free = limit - start_minute - change
+                        qty = min(left, max(0, free) * 60 // task.takt_seconds)
+                        if qty <= 0:
+                            continue
+
+                        production = _minutes(qty, task.takt_seconds)
+                        if production > free:
+                            continue
+                        finish_minute = start_minute + change + production
+                        trial_sequences[key] += 1
+                        trial_rows.append({
+                            'allocation_id': allocation_by_task[task_id][0].pk,
+                            'task_id': task.pk, 'wd': task.demand.work_order_no,
+                            'part': task.part_no, 'size': task.size_text,
+                            'model_text': task.model_text, 'machine_text': machine,
+                            'prod_date': str(day), 'sequence': trial_sequences[key],
+                            'qty_int': qty, 'production_minutes': production,
+                            'changeover_minutes': change,
+                            'start_minute': start_minute, 'end_minute': finish_minute,
+                            'plan_text': f'{task.demand.work_order_no} / PART {task.part_no} / {task.size_text}',
+                        })
+                        trial_occupied[key] = finish_minute
+                        trial_models[key] = task.model_text
+                        left -= qty
+                day += timedelta(days=1)
+
+            if not left:
+                chosen = (trial_rows, trial_occupied, trial_models, trial_sequences)
                 break
-        # if chosen is None:
-        #     for _, _, task_id, due_date, required in stage:
-        #         gaps.append({'task_id': task_id, 'date': str(due_date),
-        #                      'qty': required, 'reason': '嚴格順序 / 設備產能 / 交期無法同時滿足'})
-        #     continue
+
         if chosen is None:
-            for _, _, task_id, due_date, required in stage:
-                task = tasks[task_id]
-                eligible = [m for m in names if task.model_text in compatible[m]]
-
-                if not eligible:
-                    reason = f'無適用設備：MODEL {task.model_text} 沒有設備支援'
-
-                elif cursor_day > due_date:
-                    reason = f'嚴格生產順序：前序 TASK 尚未完成，已超過交期 {due_date}'
-
-                else:
-                    working_days = [d for d in
-                        range((due_date - max(cursor_day, plan.start_date)).days + 1) if
-                        _calendar_minutes(max(cursor_day, plan.start_date) + timedelta(days=d),
-                            cache=calendar_cache) > 0]
-
-                    if not working_days:
-                        reason = f'沒有可用工作日：交期 {due_date} 前沒有 FactoryCalendar 工作日'
-
-                    else:
-                        available_days = [max(cursor_day, plan.start_date) + timedelta(days=d) for d
-                            in working_days if any((m, max(cursor_day, plan.start_date) + timedelta(
-                                days=d)) not in locked_pairs for m in eligible)]
-
-                        if not available_days:
-                            reason = '設備日期全部被鎖定：適用設備在可排日期內均不可用'
-                        else:
-                            reason = '設備產能不足：交期前可用工時不足，可能受設備佔用及換模時間影響'
-
-                gaps.append({'task_id': task_id, 'date': str(due_date), 'qty': required,
-                    'reason': reason, })
+            available_days = [
+                day for day in candidates
+                if any((machine, day) not in locked_pairs for machine in eligible)
+            ]
+            if not candidates:
+                reason = f'沒有可用工作日：交期 {due_date} 前沒有 FactoryCalendar 工作日'
+            elif not available_days:
+                reason = '設備日期全部被鎖定：適用設備在可排日期內均不可用'
+            else:
+                reason = '設備產能不足：交期前可用工時不足，可能受設備佔用及換模時間影響'
+            gaps.append({
+                'task_id': task_id, 'date': str(due_date),
+                'qty': required, 'reason': reason,
+            })
             continue
-        rows, occupied, models_by_day, sequence_count, cursor_day, cursor_minute = chosen
+
+        rows, occupied, models_by_day, sequence_count = chosen
         planned.extend(rows)
         for row in rows:
             assigned_by_task_date[(row['task_id'], date.fromisoformat(row['prod_date']))] += row['qty_int']
-        # Do NOT advance a whole day: the next SIZE / COL may use remaining
-        # working minutes of the current day.
 
     # Re-evaluate changeovers in actual chronological machine order.
     # Jobs were generated by due-date priority, so the insertion order is not
