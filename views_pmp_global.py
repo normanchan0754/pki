@@ -295,9 +295,6 @@ def _global_reschedule_candidates(plan, job, machines, compatible, locked_pairs,
 
     if task.source_due.earliest_start_date:
         earliest_date = max(earliest_date, task.source_due.earliest_start_date, )
-    # 後續來源順序不得早於前一順序的完成日期。
-    if earliest_after is not None:
-        earliest_date = max(earliest_date, earliest_after)
 
     if due_date < earliest_date:
         return []
@@ -566,51 +563,6 @@ def _validate_global_reschedule_rows(plan, jobs, rows, compatible):
 
     return {'ok': True, 'rows': normalized, 'capacity_summary': capacity_summary,
             'scheduled_qty': sum(int(row['qty_int']) for row in normalized), }
-def _validate_global_source_order(rows):
-    """驗證同一來源順序的任務是否符合先後次序，不修改資料庫。"""
-    from collections import defaultdict
-    # 先按 PLAN、來源順序及 PART 分組。
-    by_plan_sequence = defaultdict(list)
-    for row in rows:
-        task = row.get('_task')
-        if task is None:
-            raise ValueError('排程缺少 TASK，無法驗證來源順序')
-        if not task.demand.plan.source_order_date_required:
-            continue
-        by_plan_sequence[(row['plan_id'], task.source_sequence)].append(row)
-
-    # 同一來源順序內的不同 PART，依日期、設備及序號排序。
-    stage_finish = {}
-    for key, stage_rows in by_plan_sequence.items():
-        stage_rows.sort(
-            key=lambda row: (row['prod_date'], row['machine_text'], int(row.get('sequence') or 0),))
-
-        finish = max(date.fromisoformat(row['prod_date']) for row in stage_rows)
-        stage_finish[key] = finish
-
-    # 後續來源順序不得早於前一來源順序的完成日期。
-    by_plan = defaultdict(list)
-    for (plan_id, source_sequence), finish in stage_finish.items():
-        by_plan[plan_id].append((source_sequence, finish))
-
-    for plan_id, stages in by_plan.items():
-        stages.sort(key=lambda item: item[0])
-
-        previous_sequence = None
-        previous_finish = None
-
-        for source_sequence, finish in stages:
-            if (
-                    previous_finish is not None and source_sequence > previous_sequence and
-                    finish < previous_finish):
-                raise ValueError(f'PLAN #{plan_id} 的來源順序不正確：'
-                                 f'SEQUENCE {source_sequence} 的完成日期 '
-                                 f'早於前一順序')
-
-            previous_sequence = source_sequence
-            previous_finish = max(previous_finish or finish, finish)
-
-    return True
 def _global_reschedule_search(plan):
     """全局排程記憶體試排；任何失敗都不寫入資料庫。"""
     inputs = _validate_global_reschedule_inputs(plan)
@@ -633,21 +585,13 @@ def _global_reschedule_search(plan):
     changeover_minutes = int(Decimal(plan.mold_change_hours) * 60)
 
     movable_jobs = [job for job in jobs if not job['is_fixed']]
+    # SEQUENCE is ERP import order only; prioritize actual due date, not source order.
     movable_jobs.sort(
-        key=lambda job: (job['plan_id'], job['source_sequence'], job['due_date'] or '9999-12-31',
-                         job['part_no'], job['schedule_id'] or 0,))
+        key=lambda job: (job['due_date'] or '9999-12-31', job['plan_id'],
+                         job['part_no'], job['task_id'], job['schedule_id'] or 0,))
 
     for job in movable_jobs:
-        task_plan = job['_task'].demand.plan
-        earliest_after = None
-
-        # 依照各 PLAN 的設定決定是否限制來源順序。
-        if task_plan.source_order_date_required:
-            previous_dates = [date.fromisoformat(row['prod_date']) for row in scheduled_rows if
-                row['plan_id'] == job['plan_id'] and row['source_sequence'] < job[
-                    'source_sequence'] and row.get('prod_date')]
-            earliest_after = max(previous_dates) if previous_dates else None
-
+        # SEQUENCE is retained for traceability, never used as a scheduling constraint.
         # 找出可用設備及日期。
         candidates = _global_reschedule_candidates(plan, job, machines, compatible, locked_pairs,
             earliest_after=earliest_after, )
@@ -676,7 +620,6 @@ def _global_reschedule_search(plan):
     validated = _validate_global_reschedule_rows(plan, jobs, scheduled_rows, compatible, )
 
     validated = _validate_global_reschedule_rows(plan, jobs, scheduled_rows, compatible, )
-    _validate_global_source_order(validated['rows'])
 
     public_rows = [{key: value for key, value in row.items() if key != '_task'} for row in
                    validated['rows']]
@@ -1241,58 +1184,6 @@ def pmp_global_aps_preview(request):
 
     except (ValueError, TypeError) as exc:
         return _error(exc)
-def _validate_global_move_source_order(schedule, target_date, move_qty):
-    """只驗證正在移動的 BAR 日期，不以整個 SEQUENCE 的完成日期限制同日排程。"""
-    task = schedule.task
-    plan = task.demand.plan
-    if not plan.source_order_date_required:
-        return
-
-    rows = list(
-        PMPMachineSchedule.objects.filter(
-            status=PMPMachineSchedule.Status.CONFIRMED,
-            task__demand__plan=plan,
-        ).exclude(pk=schedule.pk).values(
-            'task__source_sequence', 'prod_date',
-        )
-    )
-
-    # 每個前置 SEQUENCE 必須全部完成；因此取其最晚日期。
-    previous_finish_by_sequence = {}
-    # 後置 SEQUENCE 的既有排程日期，作為目前 BAR 可移動的上限。
-    following_dates_by_sequence = {}
-    for row in rows:
-        sequence = row['task__source_sequence']
-        prod_date = row['prod_date']
-        if sequence < task.source_sequence:
-            previous_finish_by_sequence[sequence] = max(
-                previous_finish_by_sequence.get(sequence, prod_date), prod_date,
-            )
-        elif sequence > task.source_sequence:
-            following_dates_by_sequence.setdefault(sequence, []).append(prod_date)
-
-    previous_finish = max(previous_finish_by_sequence.values(), default=None)
-    if previous_finish and target_date < previous_finish:
-        previous_sequence = max(
-            sequence for sequence, finish in previous_finish_by_sequence.items()
-            if finish == previous_finish
-        )
-        raise ValueError(
-            f'SEQUENCE {task.source_sequence} 不能移到 {target_date}，'
-            f'前置 SEQUENCE {previous_sequence} 最晚完成日期為 {previous_finish}'
-        )
-
-    # 只看最近的後置 SEQUENCE；同一天允許不同 SEQUENCE 並行排程。
-    if following_dates_by_sequence:
-        next_sequence = min(following_dates_by_sequence)
-        next_start = min(following_dates_by_sequence[next_sequence])
-        if target_date > next_start:
-            raise ValueError(
-                f'SEQUENCE {task.source_sequence} 不能移到 {target_date}，'
-                f'後置 SEQUENCE {next_sequence} 已於 {next_start} 開始排程'
-            )
-
-
 @login_required
 @require_POST
 def pmp_global_move_preview(request):
@@ -1328,7 +1219,6 @@ def pmp_global_move_preview(request):
             move_qty = schedule.qty_int
         if move_qty > schedule.qty_int:
             raise ValueError(f'移動數量 {move_qty} 大於排程數量 {schedule.qty_int}')
-        _validate_global_move_source_order(schedule, target_date, move_qty)
         is_split = move_qty < schedule.qty_int
         if is_split and schedule.machine_text == target_machine and schedule.prod_date == target_date:
             raise ValueError('拆分時目標設備及日期不可與原排程相同')
@@ -1503,7 +1393,6 @@ def pmp_global_move_confirm(request):
             move_qty = int(preview.get('qty_int') or schedule.qty_int)
             if move_qty <= 0 or move_qty > schedule.qty_int:
                 raise ValueError('移動數量無效，請重新預覽')
-            _validate_global_move_source_order(schedule, target_date, move_qty)
             is_split = move_qty < schedule.qty_int
             if is_split and schedule.machine_text == target_machine and schedule.prod_date == target_date:
                 raise ValueError('拆分時目標設備及日期不可與原排程相同')
