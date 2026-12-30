@@ -1837,20 +1837,26 @@ def pmp_process_demand_report(request):
             item__plan__status='CONFIRMED'
         ).select_related('item').order_by('plan_date', 'id'))
 
-        item_ids = {a.item_id for a in allocations}
-        links = DailyPlanItemSource.objects.filter(item_id__in=item_ids).values_list('item_id', 'work_order_id')
-        item_wo, wo_ids = defaultdict(set), set()
-        for item_id, wo_id in links:
-            item_wo[item_id].add(wo_id)
-            wo_ids.add(wo_id)
+        # WORK_ORDER is refreshed regularly and its database IDs can change.
+        # DailyPlanItem.work_order_no is the stable business key; do not use
+        # DailyPlanItemSource.work_order_id to resolve the current factory.
+        item_wo = defaultdict(set)
+        for a in allocations:
+            wo_no = (a.item.work_order_no or '').strip()
+            if wo_no:
+                item_wo[a.item_id].add(wo_no)
+
+        wo_nos = {wo_no for numbers in item_wo.values() for wo_no in numbers}
         wo_factory = dict(work_order.objects.filter(
-            id__in=wo_ids, ftyname_text__in=selected
-        ).values_list('id', 'ftyname_text'))
+            work_order_no__in=wo_nos, ftyname_text__in=selected
+        ).values_list('work_order_no', 'ftyname_text').distinct())
+
         item_fty = defaultdict(set)
-        for item_id, ids in item_wo.items():
-            for wo_id in ids:
-                if wo_id in wo_factory:
-                    item_fty[item_id].add(wo_factory[wo_id])
+        for item_id, numbers in item_wo.items():
+            for wo_no in numbers:
+                fty = wo_factory.get(wo_no)
+                if fty:
+                    item_fty[item_id].add(fty)
 
         parts = list(mc_parts.objects.filter(used_bool=True).values('id', 'type_text', 'style_text', 'part', 'pcs_int'))
         model_map = defaultdict(set)
