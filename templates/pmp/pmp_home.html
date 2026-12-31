@@ -1683,13 +1683,16 @@
                     String(a.model_text).localeCompare(String(b.model_text))
                 );
                 table.querySelector('tbody').innerHTML = rows.map(r => {
+                    const day = String(r.prod_date || '').slice(0, 10);
+                    const availableHours = Number(globalApsCalendarDetails?.[day]?.hours || 0);
+                    const hoursText = (Number.isInteger(availableHours) ? String(availableHours) : availableHours.toFixed(1)) + 'H';
                     const locked = r.is_locked || r.schedule_locked || r.date_locked;
                     const rowClass = r.date_locked
                         ? 'global-date-locked-row'
                         : (locked ? 'table-warning' : '');
                     return `<tr class="${rowClass}">
             <td>${esc(r.process)}</td>
-            <td class="text-nowrap ${calendarClass(String(r.prod_date || '').slice(0, 10), globalApsCalendarDetails, globalApsCalendar)}">${esc(r.prod_date)}</td>
+            <td class="text-center ${calendarClass(day, globalApsCalendarDetails, globalApsCalendar)}"><div class="text-nowrap">${esc(r.prod_date)}</div><small class="d-block">${hoursText}</small></td>
             <td class="text-nowrap">${esc(r.wd)}</td>
             <td>${esc(r.style)}</td>
             <td>${esc(r.group)}</td>
