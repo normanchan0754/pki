@@ -1780,9 +1780,11 @@
                     if (!grouped[key]) grouped[key] = [];
                     grouped[key].push(r);
                 });
-                const dateHeaders = dates.map(d =>
-                    `<th class="text-center gantt-day pmp-range-head ${calendarClass(d, globalApsCalendarDetails, globalApsCalendar)}">${d.slice(5)}</th>`
-                ).join('');
+                const dateHeaders = dates.map(d => {
+                    const availableHours = Number(globalApsCalendarDetails?.[d]?.hours || 0);
+                    const hoursText = (Number.isInteger(availableHours) ? String(availableHours) : availableHours.toFixed(1)) + 'H';
+                    return `<th class="text-center gantt-day pmp-range-head ${calendarClass(d, globalApsCalendarDetails, globalApsCalendar)}"><div>${d.slice(5)}</div><small class="d-block">${hoursText}</small></th>`;
+                }).join('');
                 const body = machines.map(machine => {
                     const cells = dates.map(day => {
                         const tasks = (grouped[`${machine}|||${day}`] || [])
