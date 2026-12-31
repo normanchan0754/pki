@@ -773,6 +773,7 @@
                     <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
                         <div style="min-width:160px"><label class="small mb-1">PROCESS</label><select id="pmpDemandProcess" class="form-select form-select-sm"><option value="">ALL</option></select></div>
                         <div style="min-width:180px"><label class="small mb-1 d-block">FTY (PKI)</label><div class="pmp-demand-ms" id="pmpDemandFty"><button type="button" class="pmp-demand-ms-btn">ALL</button><div class="pmp-demand-ms-menu" id="pmpDemandFtyMenu"></div></div></div>
+                        <div style="min-width:180px"><label class="small mb-1 d-block">GROUP</label><div class="pmp-demand-ms" id="pmpDemandGroup"><button type="button" class="pmp-demand-ms-btn">ALL</button><div class="pmp-demand-ms-menu" id="pmpDemandGroupMenu"></div></div></div>
                         <div><label class="small mb-1">PLAN DATE FROM</label><input type="date" id="pmpDemandDateFrom" class="form-control form-control-sm"></div>
                         <div><label class="small mb-1">PLAN DATE TO</label><input type="date" id="pmpDemandDateTo" class="form-control form-control-sm"></div>
                         <button type="button" class="btn btn-primary btn-sm" id="pmpDemandSearch"><i class="bi bi-search"></i> Search</button>
@@ -3541,6 +3542,11 @@ $('planSelect').innerHTML = plans.map(p => {
             const demandFtyMenu = $('pmpDemandFtyMenu');
             let demandFtyOptions = [];
             let demandFtySelected = new Set();
+            const demandGroupRoot = $('pmpDemandGroup');
+            const demandGroupBtn = demandGroupRoot.querySelector('.pmp-demand-ms-btn');
+            const demandGroupMenu = $('pmpDemandGroupMenu');
+            let demandGroupOptions = [];
+            let demandGroupSelected = new Set();
             demandFtyBtn.addEventListener('click', event => {
                 event.stopPropagation();
                 document.querySelectorAll('.pmp-demand-ms.open').forEach(el => {
@@ -3549,7 +3555,18 @@ $('planSelect').innerHTML = plans.map(p => {
                 demandFtyRoot.classList.toggle('open');
             });
             demandFtyMenu.addEventListener('click', event => event.stopPropagation());
-            document.addEventListener('click', () => demandFtyRoot.classList.remove('open'));
+            demandGroupBtn.addEventListener('click', event => {
+                event.stopPropagation();
+                document.querySelectorAll('.pmp-demand-ms.open').forEach(el => {
+                    if (el !== demandGroupRoot) el.classList.remove('open');
+                });
+                demandGroupRoot.classList.toggle('open');
+            });
+            demandGroupMenu.addEventListener('click', event => event.stopPropagation());
+            document.addEventListener('click', () => {
+                demandFtyRoot.classList.remove('open');
+                demandGroupRoot.classList.remove('open');
+            });
             function renderDemandFty() {
                 const all = demandFtySelected.size === 0;
                 demandFtyMenu.innerHTML = '<label><input type="checkbox" data-all="1"' + (all ? ' checked' : '') + '> ALL</label><hr>' +
@@ -3566,12 +3583,31 @@ $('planSelect').innerHTML = plans.map(p => {
                 else demandFtySelected.delete(cb.value);
                 renderDemandFty();
             });
+            function renderDemandGroup() {
+                const all = demandGroupSelected.size === 0;
+                demandGroupMenu.innerHTML = '<label><input type="checkbox" data-all="1"' + (all ? ' checked' : '') + '> ALL</label><hr>' +
+                    demandGroupOptions.map(x => '<label><input type="checkbox" value="' + esc(x) + '"' +
+                        (demandGroupSelected.has(x) ? ' checked' : '') + '> ' + esc(x) + '</label>').join('');
+                const selected = demandGroupOptions.filter(x => demandGroupSelected.has(x));
+                demandGroupBtn.textContent = !selected.length ? 'ALL' :
+                    (selected.length <= 2 ? selected.join(', ') : selected.slice(0, 2).join(', ') + ' +' + (selected.length - 2));
+            }
+            demandGroupMenu.addEventListener('change', event => {
+                const cb = event.target;
+                if (cb.dataset.all) demandGroupSelected.clear();
+                else if (cb.checked) demandGroupSelected.add(cb.value);
+                else demandGroupSelected.delete(cb.value);
+                renderDemandGroup();
+            });
             async function loadProcessDemandOptions() {
                 const r = await api(prefix + 'api/process-demand-report/?options=1');
                 demandProcess.innerHTML = '<option value="">ALL</option>' + (r.processes || []).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
                 demandFtyOptions = r.factories || [];
                 demandFtySelected.clear();
                 renderDemandFty();
+                demandGroupOptions = r.groups || [];
+                demandGroupSelected.clear();
+                renderDemandGroup();
             }
             $('pmpDemandExcel').addEventListener('click', () => {
                 const table = $('pmpDemandTable');
@@ -3595,6 +3631,7 @@ $('planSelect').innerHTML = plans.map(p => {
                     if (!from || !to) throw new Error('Please select PLAN DATE FROM and TO');
                     const params = new URLSearchParams({process:demandProcess.value, date_from:from, date_to:to});
                     demandFtyOptions.filter(x => demandFtySelected.has(x)).forEach(x => params.append('fty', x));
+                    demandGroupOptions.filter(x => demandGroupSelected.has(x)).forEach(x => params.append('group', x));
                     const r = await api(prefix + 'api/process-demand-report/?' + params.toString());
                     const s = r.summary || {}, fmt = n => Number(n || 0).toLocaleString();
                     $('pmpDemandPlanQty').textContent = fmt(s.plan_qty);
