@@ -117,7 +117,7 @@ REPORTS = {
             name="DAILYKPI",
             # group="PKI XV Report Center",
             group="_PKI_XV_Reports",
-            url="http://127.0.0.1:8000/pkiapp/prd/dashbaorad26/",
+            url="http://172.22.80.222/:8000/pkiapp/prd/dashbaorad26/",
             url_name="pkiapp:dashbaorad26",
             url_kwargs={},
             query={
@@ -131,7 +131,7 @@ REPORTS = {
             name="HEATMAPA",
             # group="PKI XV Report Center",
             group="_PKI_XV_Reports",
-            url="http://127.0.0.1:8000/pkiapp/prd/cmtheatmap/A/",
+            url="http://172.22.80.222:8000/pkiapp/prd/cmtheatmap/A/",
             url_name="pkiapp:cmtheatmap",
             url_kwargs={
                 "fac": "A",
@@ -147,7 +147,7 @@ REPORTS = {
             name="HEATMAPB",
             # group="PKI XV Report Center",
             group="_PKI_XV_Reports",
-            url="http://127.0.0.1:8000/pkiapp/prd/cmtheatmap/B/",
+            url="http://172.22.80.222:8000/pkiapp/prd/cmtheatmap/B/",
             url_name="pkiapp:cmtheatmap",
             url_kwargs={
                 "fac": "B",
@@ -163,7 +163,7 @@ REPORTS = {
             name="HEATMAPC",
             # group="PKI XV Report Center",
             group="_PKI_XV_Reports",
-            url="http://127.0.0.1:8000/pkiapp/prd/cmtheatmap/C/",
+            url="http://172.22.80.222:8000/pkiapp/prd/cmtheatmap/C/",
             url_name="pkiapp:cmtheatmap",
             url_kwargs={
                 "fac": "C",

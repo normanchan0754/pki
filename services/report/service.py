@@ -9,7 +9,7 @@ from django.urls import reverse
 
 
 HOST = "http://172.22.80.222:8000/"
-HOST = "http://127.0.0.1:8000/"
+# HOST = "http://127.0.0.1:8000/"
 class ReportService:
 
     def __init__(self):
