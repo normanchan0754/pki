@@ -1816,7 +1816,13 @@ def pmp_process_demand_report(request):
         if request.GET.get('options') == '1':
             processes = sorted(set(mc_parts.objects.filter(used_bool=True).values_list('type_text', flat=True)))
             factories = list(Factory.objects.filter(belong_text='PKI', used_bool=True).order_by('name').values_list('name', flat=True))
-            return JsonResponse({'ok': True, 'processes': processes, 'factories': factories})
+            Source = _source_model()
+            groups = list(Source.objects.filter(
+                item__plan__status='CONFIRMED'
+            ).exclude(item__actual_group_text='').values_list(
+                'item__actual_group_text', flat=True
+            ).distinct().order_by('item__actual_group_text'))
+            return JsonResponse({'ok': True, 'processes': processes, 'factories': factories, 'groups': groups})
 
         process = (request.GET.get('process') or '').strip()
         date_from = parse_date(request.GET.get('date_from') or '')
@@ -1832,10 +1838,19 @@ def pmp_process_demand_report(request):
         requested = [x for x in request.GET.getlist('fty') if x in allowed]
         selected = set(requested) if requested else allowed
         Source = _source_model()
-        allocations = list(Source.objects.filter(
+        allowed_groups = set(Source.objects.filter(
+            item__plan__status='CONFIRMED'
+        ).exclude(item__actual_group_text='').values_list(
+            'item__actual_group_text', flat=True
+        ).distinct())
+        requested_groups = [x for x in request.GET.getlist('group') if x in allowed_groups]
+        allocation_qs = Source.objects.filter(
             plan_date__gte=date_from, plan_date__lte=date_to, qty_int__gt=0,
             item__plan__status='CONFIRMED'
-        ).select_related('item').order_by('plan_date', 'id'))
+        )
+        if requested_groups:
+            allocation_qs = allocation_qs.filter(item__actual_group_text__in=requested_groups)
+        allocations = list(allocation_qs.select_related('item').order_by('plan_date', 'id'))
 
         # WORK_ORDER is refreshed regularly and its database IDs can change.
         # DailyPlanItem.work_order_no is the stable business key; do not use
