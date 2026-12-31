@@ -1689,7 +1689,7 @@
                         : (locked ? 'table-warning' : '');
                     return `<tr class="${rowClass}">
             <td>${esc(r.process)}</td>
-            <td class="text-nowrap">${esc(r.prod_date)}</td>
+            <td class="text-nowrap ${calendarClass(String(r.prod_date || '').slice(0, 10), globalApsCalendarDetails, globalApsCalendar)}">${esc(r.prod_date)}</td>
             <td class="text-nowrap">${esc(r.wd)}</td>
             <td>${esc(r.style)}</td>
             <td>${esc(r.group)}</td>
